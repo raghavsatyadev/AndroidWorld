@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarIntent
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarPresentation
@@ -37,6 +39,7 @@ import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBa
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionKind
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionState
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
 
 private fun kindIcon(kind: DeviceConnectionKind): ImageVector = when (kind) {
     DeviceConnectionKind.Usb -> Icons.Filled.Usb
@@ -111,6 +114,26 @@ fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> U
             LoadingIndicator(Modifier.padding(start = 4.dp).size(36.dp))
         } else {
             IconButton(onClick = { onIntent(DeviceBarIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh devices") }
+        }
+    }
+}
+
+@Preview(name = "DeviceBar Light", widthDp = 420, heightDp = 80)
+@Composable
+private fun DeviceBarLightPreview() {
+    AndroidWorldTheme(dark = false) {
+        Surface {
+            DeviceBarContent(state = PreviewFixtures.sampleDeviceBar, onIntent = {})
+        }
+    }
+}
+
+@Preview(name = "DeviceBar Dark", widthDp = 420, heightDp = 80)
+@Composable
+private fun DeviceBarDarkPreview() {
+    AndroidWorldTheme(dark = true) {
+        Surface {
+            DeviceBarContent(state = PreviewFixtures.sampleDeviceBar, onIntent = {})
         }
     }
 }

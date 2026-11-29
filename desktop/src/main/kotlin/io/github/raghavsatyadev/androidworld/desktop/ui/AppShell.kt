@@ -48,13 +48,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarIntent
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
+import io.github.raghavsatyadev.androidworld.core.application.devicefacts.DeviceFactsViewState
 import io.github.raghavsatyadev.androidworld.core.application.feedback.FeedbackIntent
+import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactId
+import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactState
+import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactValue
+import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactsSnapshot
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
@@ -133,6 +140,47 @@ fun AppShellContent(
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
                 content()
+            }
+        }
+    }
+}
+
+@Preview(name = "AppShell Light", widthDp = 1280, heightDp = 840)
+@Composable
+private fun AppShellLightPreview() {
+    AppShellPreview(dark = false, location = Location(Area.Controls, Section.Display))
+}
+
+@Preview(name = "AppShell Dark", widthDp = 1280, heightDp = 840)
+@Composable
+private fun AppShellDarkPreview() {
+    AppShellPreview(dark = true, location = Location(Area.Device, Section.Overview))
+}
+
+@Composable
+private fun AppShellPreview(dark: Boolean, location: Location) {
+    PreviewSurface(dark) {
+        AppShellContent(
+            location = location,
+            mcpStatus = PreviewFixtures.sampleMcpStatus,
+            deviceBarState = PreviewFixtures.sampleDeviceBar,
+            onOpenArea = {},
+            onSelectSection = {},
+            onDeviceBarIntent = {},
+        ) {
+            Box(Modifier.padding(24.dp)) {
+                SectionCard(title = "${location.area.label} · ${location.section.label}") {
+                    val facts = DeviceFactsViewState.Connected(
+                        DeviceFactsSnapshot(
+                            serial = PreviewFixtures.pixelSerial,
+                            facts = mapOf(
+                                DeviceFactId.AndroidVersion to DeviceFactState.Available(DeviceFactValue.AndroidVersion("15", 35)),
+                                DeviceFactId.Resolution to DeviceFactState.Available(DeviceFactValue.Resolution(1344, 2992)),
+                            ),
+                        ),
+                    )
+                    Text("Connected to ${PreviewFixtures.sampleEmulatorDevice.displayName} (${facts.snapshot.serial.value})")
+                }
             }
         }
     }

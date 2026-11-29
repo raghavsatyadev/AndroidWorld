@@ -27,9 +27,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.androidworld.core.application.layout.InspectorCapture
 import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutInspectorState
+import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutSnapshot
+import io.github.raghavsatyadev.androidworld.core.domain.layout.PixelRect
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiHierarchy
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNode
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNodeFlags
 import io.github.raghavsatyadev.androidworld.desktop.di.InspectorModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -171,5 +180,57 @@ fun LayoutInspectorScreenContent(
                 )
             }
         }
+    }
+}
+
+@Preview(name = "Inspector Light", widthDp = 1200, heightDp = 800)
+@Composable
+private fun LayoutInspectorScreenLightPreview() {
+    LayoutInspectorScreenPreview(dark = false)
+}
+
+@Preview(name = "Inspector Dark", widthDp = 1200, heightDp = 800)
+@Composable
+private fun LayoutInspectorScreenDarkPreview() {
+    LayoutInspectorScreenPreview(dark = true)
+}
+
+@Composable
+private fun LayoutInspectorScreenPreview(dark: Boolean) {
+    val root = UiNode(
+        id = 0,
+        className = "android.widget.FrameLayout",
+        packageName = "com.example.shop.debug",
+        bounds = PixelRect(0, 0, 360, 760),
+        children = listOf(
+            UiNode(1, "android.widget.TextView", "com.example.shop.debug:id/title", "Featured Items", packageName = "com.example.shop.debug", bounds = PixelRect(24, 48, 336, 104)),
+            UiNode(2, "android.widget.ImageButton", "com.example.shop.debug:id/cart_button", packageName = "com.example.shop.debug", bounds = PixelRect(24, 132, 60, 168), flags = UiNodeFlags(clickable = true, focusable = true)),
+            UiNode(3, "android.widget.Button", "com.example.shop.debug:id/checkout_btn", "Checkout", packageName = "com.example.shop.debug", bounds = PixelRect(24, 320, 336, 372), flags = UiNodeFlags(clickable = true, focusable = true)),
+        ),
+    )
+    PreviewSurface(dark = dark) {
+        LayoutInspectorScreenContent(
+            state = LayoutInspectorState(
+                capture = InspectorCapture(
+                    snapshot = LayoutSnapshot(PreviewFixtures.sampleScreenPng, UiHierarchy(root, densityDpi = 480)),
+                    serial = PreviewFixtures.pixelSerial,
+                    deviceName = "Pixel 9 Pro API 35",
+                    activity = ".MainActivity",
+                    capturedAtMillis = 1_764_410_000_000L,
+                ),
+                deviceOnline = true,
+                deviceName = "Pixel 9 Pro API 35",
+                selectedNodeId = 2,
+                expanded = setOf(0),
+                highlightIssues = true,
+            ),
+            onHighlightIssuesChange = {},
+            onRecapture = {},
+            onTap = { _, _ -> },
+            onSelectNode = {},
+            onToggleNode = {},
+            onExpandAll = {},
+            onCollapseAll = {},
+        )
     }
 }

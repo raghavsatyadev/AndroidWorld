@@ -25,12 +25,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.sysconfig.DeviceSettingsIntent
 import io.github.raghavsatyadev.androidworld.core.application.sysconfig.DeviceSettingsState
+import io.github.raghavsatyadev.androidworld.core.application.sysconfig.WriteResult
+import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.DeviceSetting
 import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.DeviceSettingsCommands
 import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.SettingsNamespace
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ChoiceGroup
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
@@ -91,6 +95,39 @@ fun DeviceSettingsScreenContent(state: DeviceSettingsState, onIntent: (DeviceSet
             onDismiss = { editing = null },
             onSave = { key, value -> editing = null; onIntent(DeviceSettingsIntent.Put(key, value)) },
             onDelete = edit.key?.let { key -> { editing = null; onIntent(DeviceSettingsIntent.Delete(key)) } },
+        )
+    }
+}
+
+@Preview(name = "DeviceSettings Light", widthDp = 1040, heightDp = 760)
+@Composable
+private fun DeviceSettingsScreenLightPreview() {
+    DeviceSettingsScreenPreview(dark = false)
+}
+
+@Preview(name = "DeviceSettings Dark", widthDp = 1040, heightDp = 760)
+@Composable
+private fun DeviceSettingsScreenDarkPreview() {
+    DeviceSettingsScreenPreview(dark = true)
+}
+
+@Composable
+private fun DeviceSettingsScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        DeviceSettingsScreenContent(
+            state = DeviceSettingsState(
+                serial = "emulator-5554",
+                namespace = SettingsNamespace.Global,
+                entries = listOf(
+                    DeviceSetting("adb_enabled", "1"),
+                    DeviceSetting("animator_duration_scale", "0.0"),
+                    DeviceSetting("stay_on_while_plugged_in", "7"),
+                    DeviceSetting("transition_animation_scale", "0.0"),
+                    DeviceSetting("window_animation_scale", "0.0"),
+                ),
+                result = WriteResult.Applied("Set animator_duration_scale to 0.0"),
+            ),
+            onIntent = {},
         )
     }
 }

@@ -40,8 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.CommandsModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
@@ -67,6 +69,46 @@ fun DumpsysScreenContent(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit)
         VerticalDivider()
         DumpPane(state, onIntent, Modifier.weight(1f).fillMaxHeight())
     }
+}
+
+@Preview(name = "Dumpsys Light", widthDp = 1100, heightDp = 760)
+@Composable
+private fun DumpsysScreenLightPreview() {
+    PreviewSurface(dark = false) {
+        DumpsysScreenContent(state = sampleDumpsysState(), onIntent = {})
+    }
+}
+
+@Preview(name = "Dumpsys Dark", widthDp = 1100, heightDp = 760)
+@Composable
+private fun DumpsysScreenDarkPreview() {
+    PreviewSurface(dark = true) {
+        DumpsysScreenContent(state = sampleDumpsysState(), onIntent = {})
+    }
+}
+
+private fun sampleDumpsysState(): DumpsysState {
+    val lines = listOf(
+        "Current Battery Service state:",
+        "  AC powered: false",
+        "  USB powered: true",
+        "  Wireless powered: false",
+        "  Max charging current: 500000",
+        "  status: 2",
+        "  health: 2",
+        "  present: true",
+        "  level: 84",
+        "  scale: 100",
+        "  temperature: 294",
+        "  technology: Li-ion",
+    )
+    return DumpsysState(
+        serial = "emulator-5554",
+        services = listOf("SurfaceFlinger", "accessibility", "activity", "battery", "connectivity", "display", "package", "window"),
+        service = "battery",
+        lines = lines,
+        visible = lines.indices.toList(),
+    )
 }
 
 @Composable

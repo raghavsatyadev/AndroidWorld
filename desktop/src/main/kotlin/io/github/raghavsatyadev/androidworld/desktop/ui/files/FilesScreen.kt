@@ -31,10 +31,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.awtTransferable
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.files.FileBrowserIntent
+import io.github.raghavsatyadev.androidworld.core.application.files.FileBrowserMessage
 import io.github.raghavsatyadev.androidworld.core.application.files.FileBrowserState
+import io.github.raghavsatyadev.androidworld.core.domain.files.FileScope
+import io.github.raghavsatyadev.androidworld.core.domain.files.RemoteEntry
+import io.github.raghavsatyadev.androidworld.core.domain.files.RemoteEntryType
 import io.github.raghavsatyadev.androidworld.desktop.di.FilesModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 
@@ -100,6 +106,41 @@ fun FilesScreenContent(state: FileBrowserState, onIntent: (FileBrowserIntent) ->
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Preview(name = "Files Light", widthDp = 1100, heightDp = 760)
+@Composable
+private fun FilesScreenLightPreview() {
+    FilesScreenPreview(dark = false)
+}
+
+@Preview(name = "Files Dark", widthDp = 1100, heightDp = 760)
+@Composable
+private fun FilesScreenDarkPreview() {
+    FilesScreenPreview(dark = true)
+}
+
+@Composable
+private fun FilesScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        FilesScreenContent(
+            state = FileBrowserState(
+                serial = "emulator-5554",
+                scope = FileScope.Device,
+                path = "/sdcard/Download",
+                pullFolder = "C:\\Users\\dev\\Downloads\\AndroidWorld",
+                selected = setOf("ui-dump.xml"),
+                message = FileBrowserMessage("Pulled 2 items to C:\\Users\\dev\\Downloads\\AndroidWorld", isError = false, revealPath = "C:\\Users\\dev\\Downloads\\AndroidWorld"),
+                entries = listOf(
+                    RemoteEntry("Screenshots", RemoteEntryType.Directory, "drwxrwx--x", "root", "sdcard_rw", null, "2026-11-29 11:05"),
+                    RemoteEntry("ui-dump.xml", RemoteEntryType.File, "-rw-rw----", "root", "sdcard_rw", 48_120L, "2026-11-29 14:22"),
+                    RemoteEntry("recording-01.mp4", RemoteEntryType.File, "-rw-rw----", "root", "sdcard_rw", 4_820_912L, "2026-11-28 19:40"),
+                    RemoteEntry("latest-apk", RemoteEntryType.Link, "lrwxrwxrwx", "root", "sdcard_rw", null, "2026-11-27 08:15", linkTarget = "/data/local/tmp/app-debug.apk"),
+                ),
+            ),
+            onIntent = {},
+        )
     }
 }
 

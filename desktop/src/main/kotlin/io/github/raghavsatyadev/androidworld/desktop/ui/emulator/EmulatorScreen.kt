@@ -31,15 +31,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.emulator.screen.EmulatorScreenIntent
 import io.github.raghavsatyadev.androidworld.core.application.emulator.screen.EmulatorScreenState
 import io.github.raghavsatyadev.androidworld.core.application.emulator.screen.EmulatorScreenStatus
 import io.github.raghavsatyadev.androidworld.core.domain.device.SelectedDeviceState
+import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.EmulatorFrame
+import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.EmulatorHardware
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.EmulatorKeys
+import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.FoldPosture
+import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.ScreenRotation
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.SkinLayout
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.SkinMatcher
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -236,5 +242,65 @@ fun EmulatorScreenContent(
                 )
             }
         }
+    }
+}
+
+@Preview(name = "Emulator Light", widthDp = 960, heightDp = 820)
+@Composable
+private fun EmulatorScreenLightPreview() {
+    EmulatorScreenPreview(dark = false, showFrame = true)
+}
+
+@Preview(name = "Emulator Dark", widthDp = 960, heightDp = 820)
+@Composable
+private fun EmulatorScreenDarkPreview() {
+    EmulatorScreenPreview(dark = true, showFrame = false)
+}
+
+@Composable
+private fun EmulatorScreenPreview(dark: Boolean, showFrame: Boolean) {
+    val state = remember {
+        val width = 360
+        val height = 760
+        val bytes = ByteArray(width * height * 4)
+        for (y in 0 until height) {
+            val ratio = y.toFloat() / height
+            val r = (24 + ratio * 20).toInt().toByte()
+            val g = (42 + ratio * 95).toInt().toByte()
+            val b = (68 + ratio * 75).toInt().toByte()
+            for (x in 0 until width) {
+                val offset = (y * width + x) * 4
+                bytes[offset] = r
+                bytes[offset + 1] = g
+                bytes[offset + 2] = b
+                bytes[offset + 3] = 0xFF.toByte()
+            }
+        }
+        EmulatorScreenState(
+            serial = "emulator-5554",
+            status = EmulatorScreenStatus.Streaming,
+            frame = EmulatorFrame(width, height, bytes, seq = 42, rotation = ScreenRotation.Portrait),
+            hardware = EmulatorHardware(
+                width = 1080,
+                height = 2400,
+                density = 420,
+                postures = listOf(FoldPosture.Closed, FoldPosture.HalfOpened, FoldPosture.Opened),
+                skinName = "pixel_9_pro",
+            ),
+            rotation = ScreenRotation.Portrait,
+            posture = FoldPosture.Opened,
+            framesPerSecond = 60,
+        )
+    }
+    PreviewSurface(dark = dark) {
+        EmulatorScreenContent(
+            serial = "emulator-5554",
+            state = state,
+            skinLayout = null,
+            skinBackground = null,
+            showFrame = showFrame,
+            onToggleFrame = {},
+            onIntent = {},
+        )
     }
 }

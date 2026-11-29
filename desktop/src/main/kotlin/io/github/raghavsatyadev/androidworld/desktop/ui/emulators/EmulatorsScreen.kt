@@ -36,8 +36,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.EmulatorsModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
@@ -51,6 +53,7 @@ import io.github.raghavsatyadev.androidworld.core.application.emulator.Emulators
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesIntent
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesState
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.Avd
+import io.github.raghavsatyadev.androidworld.core.domain.emulator.AvdStatus
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.FormFactor
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 
@@ -110,6 +113,66 @@ fun EmulatorsScreenContent(
         }
         CreateCard(state, systemImages.installed, onIntent)
         SystemImagesCardContent(systemImages, onSystemImagesIntent)
+    }
+}
+
+@Preview(name = "Emulators Light", widthDp = 1040, heightDp = 1080)
+@Composable
+private fun EmulatorsScreenLightPreview() {
+    EmulatorsScreenPreview(dark = false)
+}
+
+@Preview(name = "Emulators Dark", widthDp = 1040, heightDp = 1080)
+@Composable
+private fun EmulatorsScreenDarkPreview() {
+    EmulatorsScreenPreview(dark = true)
+}
+
+@Composable
+private fun EmulatorsScreenPreview(dark: Boolean) {
+    val installedImage = SystemImage(
+        path = "system-images;android-35;google_apis_playstore;arm64-v8a",
+        apiLevel = "35",
+        extension = null,
+        tag = "google_apis_playstore",
+        abi = "arm64-v8a",
+        version = "9",
+        description = "Google Play ARM 64 v8a System Image",
+        installed = true,
+    )
+    val availableImage = SystemImage(
+        path = "system-images;android-36;google_apis;x86_64",
+        apiLevel = "36",
+        extension = null,
+        tag = "google_apis",
+        abi = "x86_64",
+        version = "2",
+        description = "Google APIs Intel x86_64 Atom System Image",
+        installed = false,
+    )
+    PreviewSurface(dark = dark) {
+        EmulatorsScreenContent(
+            state = EmulatorsState(
+                loading = false,
+                headless = true,
+                avds = listOf(
+                    Avd("Pixel_9_Pro_API_35", "Pixel 9 Pro API 35", "android-35", AvdStatus.Online, "emulator-5554", FormFactor.Phone, "pixel_9_pro"),
+                    Avd("Pixel_Tablet_API_35", "Pixel Tablet API 35", "android-35", AvdStatus.Offline, null, FormFactor.Tablet, "pixel_tablet"),
+                ),
+                profiles = listOf("pixel_9_pro", "pixel_tablet", "tv_4k"),
+                message = EmulatorMessage("Started Pixel 9 Pro API 35 headlessly on emulator-5554.", isError = false),
+            ),
+            selectedSerial = "emulator-5554",
+            systemImages = SystemImagesState(
+                loading = false,
+                loaded = true,
+                images = listOf(installedImage, availableImage),
+                hostAbis = setOf("arm64-v8a", "x86_64"),
+            ),
+            onIntent = {},
+            onUseAvd = {},
+            onSystemImagesIntent = {},
+        )
     }
 }
 

@@ -27,11 +27,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.CommandsModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBrowserIntent
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBrowserState
+import io.github.raghavsatyadev.androidworld.core.application.commands.CommandRun
+import io.github.raghavsatyadev.androidworld.core.application.commands.CurrentValue
+import io.github.raghavsatyadev.androidworld.core.domain.commands.CommandCatalog
 
 @Composable
 fun CommandsScreen(module: CommandsModule) {
@@ -64,6 +69,42 @@ fun CommandsScreenContent(state: CommandBrowserState, onIntent: (CommandBrowserI
             }
         }
     }
+}
+
+@Preview(name = "Commands Light", widthDp = 1100, heightDp = 760)
+@Composable
+private fun CommandsScreenLightPreview() {
+    PreviewSurface(dark = false) {
+        CommandsScreenContent(state = sampleCommandsState(), onIntent = {})
+    }
+}
+
+@Preview(name = "Commands Dark", widthDp = 1100, heightDp = 760)
+@Composable
+private fun CommandsScreenDarkPreview() {
+    PreviewSurface(dark = true) {
+        CommandsScreenContent(state = sampleCommandsState(), onIntent = {})
+    }
+}
+
+private fun sampleCommandsState(): CommandBrowserState {
+    val entries = CommandCatalog.entries.take(6)
+    val firstId = entries.first().id
+    return CommandBrowserState(
+        serial = "emulator-5554",
+        query = "",
+        entries = entries,
+        openId = firstId,
+        currents = mapOf(firstId to CurrentValue.Known("Physical size: 1080x2400")),
+        runs = mapOf(
+            firstId to CommandRun(
+                commandLine = "adb -s emulator-5554 shell wm size",
+                running = false,
+                output = "Physical size: 1080x2400",
+                exitCode = 0,
+            ),
+        ),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -27,14 +27,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.DeviceControlsModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
 import io.github.raghavsatyadev.androidworld.core.application.deeplinks.DeepLinkLauncherIntent
 import io.github.raghavsatyadev.androidworld.core.application.deeplinks.DeepLinkLauncherState
+import io.github.raghavsatyadev.androidworld.core.application.deeplinks.HandlersState
 import io.github.raghavsatyadev.androidworld.core.application.deeplinks.LaunchBanner
+import io.github.raghavsatyadev.androidworld.core.application.deeplinks.LinkHandlers
+import io.github.raghavsatyadev.androidworld.core.application.deeplinks.RecentDeviceLink
 
 /** Opens any URI on the device the way a tapped link would, and keeps a history of what was opened. */
 @Composable
@@ -66,6 +72,47 @@ fun LinkLauncherScreenContent(
             CommandPreview(state, onIntent, onCopy)
         }
         LinkHistory(state, onIntent)
+    }
+}
+
+@Preview(name = "Links Light", widthDp = 1040, heightDp = 820)
+@Composable
+private fun LinkLauncherScreenLightPreview() {
+    LinkLauncherScreenPreview(dark = false)
+}
+
+@Preview(name = "Links Dark", widthDp = 1040, heightDp = 820)
+@Composable
+private fun LinkLauncherScreenDarkPreview() {
+    LinkLauncherScreenPreview(dark = true)
+}
+
+@Composable
+private fun LinkLauncherScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        LinkLauncherScreenContent(
+            eligible = true,
+            state = DeepLinkLauncherState(
+                serial = PreviewFixtures.pixelSerial,
+                uri = "myapp://product/42?ref=home",
+                packageName = "com.example.shop.debug",
+                coldStart = true,
+                handlers = HandlersState.Ready(
+                    LinkHandlers.OpensDirectly(
+                        handler = "com.example.shop.debug/.ProductActivity",
+                        matches = listOf("com.example.shop.debug/.ProductActivity"),
+                    ),
+                ),
+                preview = "adb -s emulator-5554 shell am start -S -a android.intent.action.VIEW -d \"myapp://product/42?ref=home\" com.example.shop.debug",
+                terminalCommand = "adb -s emulator-5554 shell am start -S -a android.intent.action.VIEW -d \"myapp://product/42?ref=home\" com.example.shop.debug",
+                history = listOf(
+                    RecentDeviceLink("myapp://product/42?ref=home", "com.example.shop.debug", 1_764_410_000_000L, "com.example.shop.debug"),
+                    RecentDeviceLink("https://shop.example.com/cart", "", 1_764_390_000_000L, "com.example.shop.debug"),
+                ),
+            ),
+            onIntent = {},
+            onCopy = { _, _ -> },
+        )
     }
 }
 

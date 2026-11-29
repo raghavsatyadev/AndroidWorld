@@ -25,11 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.sysconfig.PropertiesIntent
 import io.github.raghavsatyadev.androidworld.core.application.sysconfig.PropertiesState
 import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.PropertyKind
+import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.SystemProperty
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
@@ -99,6 +102,39 @@ fun PropertiesScreenContent(state: PropertiesState, onIntent: (PropertiesIntent)
             lockReason = edit.name?.let(state::lockReason),
             onDismiss = { editing = null },
             onSave = { name, value -> editing = null; onIntent(PropertiesIntent.Set(name, value)) },
+        )
+    }
+}
+
+@Preview(name = "Properties Light", widthDp = 1040, heightDp = 760)
+@Composable
+private fun PropertiesScreenLightPreview() {
+    PropertiesScreenPreview(dark = false)
+}
+
+@Preview(name = "Properties Dark", widthDp = 1040, heightDp = 760)
+@Composable
+private fun PropertiesScreenDarkPreview() {
+    PropertiesScreenPreview(dark = true)
+}
+
+@Composable
+private fun PropertiesScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        PropertiesScreenContent(
+            state = PropertiesState(
+                serial = "emulator-5554",
+                root = true,
+                properties = listOf(
+                    SystemProperty("debug.hwui.overdraw", "false"),
+                    SystemProperty("persist.sys.locale", "en-US"),
+                    SystemProperty("ro.build.version.release", "15"),
+                    SystemProperty("ro.build.version.sdk", "35"),
+                    SystemProperty("ro.product.model", "Pixel 9 Pro"),
+                    SystemProperty("sys.boot_completed", "1"),
+                ),
+            ),
+            onIntent = {},
         )
     }
 }

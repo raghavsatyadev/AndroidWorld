@@ -34,27 +34,39 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.capture.CaptureIntent
 import io.github.raghavsatyadev.androidworld.core.application.capture.CaptureViewState
 import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppAction
+import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppDisplay
+import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppSnapshot
 import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppViewState
 import io.github.raghavsatyadev.androidworld.core.application.devicefacts.DeviceFactsIntent
 import io.github.raghavsatyadev.androidworld.core.application.devicefacts.DeviceFactsViewState
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlIntent
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlViewState
+import io.github.raghavsatyadev.androidworld.core.domain.capture.CaptureLocation
 import io.github.raghavsatyadev.androidworld.core.domain.devicecontext.ControlPolicy
 import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactId
 import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactState
 import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactValue
 import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactsSnapshot
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
+import io.github.raghavsatyadev.androidworld.core.domain.foreground.ForegroundState
+import io.github.raghavsatyadev.androidworld.core.domain.foreground.PackageDetails
+import io.github.raghavsatyadev.androidworld.core.domain.foreground.ProcessInfo
+import io.github.raghavsatyadev.androidworld.core.domain.packages.AppInfo
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.FactTile
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.HowToInstallLink
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.rememberMissingTool
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 @Composable
 fun DeviceScreen(graph: AppGraph) {
@@ -128,6 +140,66 @@ fun DeviceScreenContent(
         RemoteCardContent(remote, onPress = { onRemoteIntent(RemoteControlIntent.Press(it)) })
         KeyboardCardContent(remote, onRemoteIntent)
         CaptureCard(capture, onCaptureIntent)
+    }
+}
+
+@Preview(name = "Device Light", widthDp = 1100, heightDp = 1100)
+@Composable
+private fun DeviceScreenLightPreview() {
+    DeviceScreenPreview(dark = false)
+}
+
+@Preview(name = "Device Dark", widthDp = 1100, heightDp = 1100)
+@Composable
+private fun DeviceScreenDarkPreview() {
+    DeviceScreenPreview(dark = true)
+}
+
+@Composable
+private fun DeviceScreenPreview(dark: Boolean) {
+    val fg = ForegroundState.App(packageName = "com.example.shop.debug", activity = ".checkout.CheckoutActivity")
+    PreviewSurface(dark = dark) {
+        DeviceScreenContent(
+            facts = DeviceFactsViewState.Connected(
+                DeviceFactsSnapshot(
+                    serial = PreviewFixtures.pixelSerial,
+                    facts = mapOf(
+                        DeviceFactId.AndroidVersion to DeviceFactState.Available(DeviceFactValue.AndroidVersion("15", 35)),
+                        DeviceFactId.Resolution to DeviceFactState.Available(DeviceFactValue.Resolution(1344, 2992)),
+                        DeviceFactId.Density to DeviceFactState.Available(DeviceFactValue.Density(480)),
+                        DeviceFactId.Battery to DeviceFactState.Available(DeviceFactValue.Battery(88, charging = true)),
+                        DeviceFactId.Abi to DeviceFactState.Available(DeviceFactValue.Abi("arm64-v8a")),
+                        DeviceFactId.Uptime to DeviceFactState.Available(DeviceFactValue.Uptime(4.hours + 22.minutes)),
+                    ),
+                ),
+            ),
+            hasKnownDevices = true,
+            missingAdb = false,
+            currentApp = CurrentAppViewState(
+                display = CurrentAppDisplay.App(
+                    snapshot = CurrentAppSnapshot(
+                        foreground = fg,
+                        details = PackageDetails("2.4.0-debug", 20400L, 26, 35, debuggable = true, system = false, emptyList()),
+                        process = ProcessInfo(pid = 14820, runningFor = 18.minutes),
+                        info = AppInfo("com.example.shop.debug", "Sample Shop", isDebuggable = true, icon = null),
+                    ),
+                    app = fg,
+                    killed = false,
+                ),
+                deviceOnline = true,
+            ),
+            remote = RemoteControlViewState(enabled = true),
+            capture = CaptureViewState(
+                controlPolicy = ControlPolicy.Enabled,
+                isCapturing = false,
+                lastCapture = CaptureLocation("C:\\Users\\dev\\Pictures\\AndroidWorld\\pixel-20261129.png"),
+            ),
+            onFactsIntent = {},
+            onRefreshCurrentApp = {},
+            onCurrentAppAction = { _, _ -> },
+            onRemoteIntent = {},
+            onCaptureIntent = {},
+        )
     }
 }
 

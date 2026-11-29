@@ -7,9 +7,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarPresentation
+import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
+import io.github.raghavsatyadev.androidworld.core.application.devicebar.DevicePickerItem
+import io.github.raghavsatyadev.androidworld.core.application.devicebar.DevicePickerState
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpSession
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.device.Device
+import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionKind
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionState
+import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
 import java.awt.Color
 import java.awt.GradientPaint
@@ -18,7 +26,7 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import org.jetbrains.skia.Image as SkiaImage
 
-/** Shared light/dark surface wrapper for Compose Desktop `@Preview` functions. */
+/** Shared light/dark surface wrapper for Compose Desktop preview functions. */
 @Composable
 internal fun PreviewSurface(dark: Boolean, content: @Composable () -> Unit) {
     AndroidWorldTheme(dark = dark) {
@@ -49,6 +57,38 @@ internal object PreviewFixtures {
         product = "e3qxxx",
         model = "SM_S928B",
         device = "e3q",
+    )
+
+    val sampleDeviceBar: DeviceBarViewState = DeviceBarViewState(
+        bar = DeviceBarPresentation.Online(sampleEmulatorDevice, onlineCount = 2),
+        picker = DevicePickerState(
+            isOpen = false,
+            items = listOf(
+                DevicePickerItem(
+                    serial = pixelSerial,
+                    model = "Pixel_9_Pro_API_35",
+                    product = "sdk_gphone64_arm64",
+                    connectionKind = DeviceConnectionKind.Emulator,
+                    connectionState = DeviceConnectionState.Online,
+                    isSelected = true,
+                ),
+                DevicePickerItem(
+                    serial = phoneSerial,
+                    model = "SM_S928B",
+                    product = "e3qxxx",
+                    connectionKind = DeviceConnectionKind.Usb,
+                    connectionState = DeviceConnectionState.Online,
+                    isSelected = false,
+                ),
+            ),
+        ),
+    )
+
+    val sampleMcpStatus: McpStatus = McpStatus(
+        access = McpAccess.FullControl,
+        port = 49152,
+        sessions = listOf(McpSession(id = "s1", clientName = "Claude Code", lastCall = "ui_tree")),
+        toolCount = 24,
     )
 
     val sampleScreenPng: ByteArray by lazy { createSamplePng(width = 360, height = 760) }

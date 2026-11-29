@@ -25,15 +25,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.DeviceControlsModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.network.NetworkThrottleIntent
 import io.github.raghavsatyadev.androidworld.core.application.network.NetworkThrottleViewState
 import io.github.raghavsatyadev.androidworld.core.application.network.ProxyIntent
 import io.github.raghavsatyadev.androidworld.core.application.network.ProxyViewState
 import io.github.raghavsatyadev.androidworld.core.application.network.ThrottleAvailability
+import io.github.raghavsatyadev.androidworld.core.domain.network.NetworkInterfaceCandidate
 import io.github.raghavsatyadev.androidworld.core.domain.network.NetworkThrottle
+import io.github.raghavsatyadev.androidworld.core.domain.network.ProxyEndpoint
+import io.github.raghavsatyadev.androidworld.core.domain.network.ProxyHost
+import io.github.raghavsatyadev.androidworld.core.domain.network.ProxyHostResult
+import io.github.raghavsatyadev.androidworld.core.domain.network.ProxyPort
+import io.github.raghavsatyadev.androidworld.core.domain.network.ProxyPortResult
 import io.github.raghavsatyadev.androidworld.core.domain.network.ProxyReadState
 
 /** The device's global HTTP proxy, and emulator network throttling. */
@@ -64,6 +73,48 @@ fun NetworkScreenContent(
     ControlsPage {
         ProxyCard(proxy, onProxyIntent)
         ThrottleCard(throttle, onThrottleIntent)
+    }
+}
+
+@Preview(name = "Network Light", widthDp = 1040, heightDp = 920)
+@Composable
+private fun NetworkScreenLightPreview() {
+    NetworkScreenPreview(dark = false)
+}
+
+@Preview(name = "Network Dark", widthDp = 1040, heightDp = 920)
+@Composable
+private fun NetworkScreenDarkPreview() {
+    NetworkScreenPreview(dark = true)
+}
+
+@Composable
+private fun NetworkScreenPreview(dark: Boolean) {
+    val endpoint = ProxyEndpoint(
+        host = (ProxyHost.parse("192.168.1.42") as ProxyHostResult.Valid).host,
+        port = (ProxyPort.parse(8888) as ProxyPortResult.Valid).port,
+    )
+    PreviewSurface(dark = dark) {
+        NetworkScreenContent(
+            eligible = true,
+            proxy = ProxyViewState(
+                serial = PreviewFixtures.pixelSerial,
+                readState = ProxyReadState.Active(endpoint),
+                isDeviceEligible = true,
+                hostInput = "192.168.1.42",
+                portInput = "8888",
+                recents = listOf(endpoint),
+                ipChoices = listOf(
+                    NetworkInterfaceCandidate("wlan0", "Wi-Fi", "192.168.1.42", isUp = true, isLoopback = false),
+                ),
+            ),
+            throttle = NetworkThrottleViewState(
+                availability = ThrottleAvailability.Emulator,
+                current = NetworkThrottle.Lte,
+            ),
+            onProxyIntent = {},
+            onThrottleIntent = {},
+        )
     }
 }
 

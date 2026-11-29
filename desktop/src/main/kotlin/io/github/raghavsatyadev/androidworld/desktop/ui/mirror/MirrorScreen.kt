@@ -38,9 +38,12 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.HowToInstallLink
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.rememberMissingTool
 import io.github.raghavsatyadev.androidworld.desktop.mirror.AndroidKey
@@ -59,9 +62,11 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.DesktopRevealInFileManager
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.SettingsBackedCaptureDestination
 import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingIntent
+import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingPresentationState
 import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingViewState
 import io.github.raghavsatyadev.androidworld.core.domain.capture.TimestampFileNamePolicy
 import io.github.raghavsatyadev.androidworld.core.domain.device.SelectedDeviceState
+import io.github.raghavsatyadev.androidworld.core.domain.devicecontext.ControlPolicy
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
 import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackAction
@@ -279,6 +284,47 @@ fun MirrorScreenContent(
                 else -> EmptyState("Share the device screen here. Click and drag on it to tap and swipe.", icon = Icons.Filled.PhoneAndroid)
             }
         }
+    }
+}
+
+@Preview(name = "Mirror Light", widthDp = 1120, heightDp = 820)
+@Composable
+private fun MirrorScreenLightPreview() {
+    MirrorScreenPreview(dark = false)
+}
+
+@Preview(name = "Mirror Dark", widthDp = 1120, heightDp = 820)
+@Composable
+private fun MirrorScreenDarkPreview() {
+    MirrorScreenPreview(dark = true)
+}
+
+@Composable
+private fun MirrorScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        MirrorScreenContent(
+            serial = PreviewFixtures.phoneSerial.value,
+            running = true,
+            frame = PreviewFixtures.sampleScreenBitmap,
+            error = null,
+            missingTool = null,
+            updateWarning = null,
+            options = ShareOptions(maxSize = 1280, maxFps = 60, bitRate = 8_000_000),
+            auto = true,
+            recordingState = RecordingViewState(
+                controlPolicy = ControlPolicy.Enabled,
+                presentationState = RecordingPresentationState.Recording,
+                elapsedLabel = "00:18",
+            ),
+            onToggleShare = {},
+            onKey = {},
+            onTouch = { _, _, _, _, _ -> },
+            onRecordingIntent = {},
+            onAuto = {},
+            onOptions = {},
+            onSnapshot = {},
+            onRotate = {},
+        )
     }
 }
 

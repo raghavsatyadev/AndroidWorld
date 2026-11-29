@@ -24,14 +24,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.mcp.ClaudeCodeConnection
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
+import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveredTool
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
+import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolExecutablePath
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
+import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolSource
+import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolVersion
 import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackSeverity
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -195,6 +202,70 @@ fun SettingsScreenContent(
             onDarkTheme = onDarkTheme,
         )
         AboutCard()
+    }
+}
+
+@Preview(name = "Settings Light", widthDp = 1040, heightDp = 1120)
+@Composable
+private fun SettingsScreenLightPreview() {
+    SettingsScreenPreview(dark = false)
+}
+
+@Preview(name = "Settings Dark", widthDp = 1040, heightDp = 1120)
+@Composable
+private fun SettingsScreenDarkPreview() {
+    SettingsScreenPreview(dark = true)
+}
+
+@Composable
+private fun SettingsScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        SettingsScreenContent(
+            mcpState = McpSettingsUiState(
+                status = PreviewFixtures.sampleMcpStatus,
+                token = "preview-placeholder-token",
+                showToken = false,
+                connecting = false,
+            ),
+            toolsState = ToolsSettingsUiState(
+                adbPath = "",
+                scrcpyPath = "",
+                captureDir = "C:\\Users\\dev\\Pictures\\AndroidWorld",
+                bufferKb = "1024",
+                adbOutcome = DiscoveryOutcome.Found(
+                    DiscoveredTool(
+                        id = ToolId.Adb,
+                        source = ToolSource.AndroidSdk,
+                        path = ToolExecutablePath.of("C:\\Android\\Sdk\\platform-tools\\adb.exe"),
+                        version = ToolVersion.of("35.0.2"),
+                    ),
+                ),
+                scrcpyOutcome = DiscoveryOutcome.Found(
+                    DiscoveredTool(
+                        id = ToolId.Scrcpy,
+                        source = ToolSource.PathFallback,
+                        path = ToolExecutablePath.of("C:\\Tools\\scrcpy\\scrcpy.exe"),
+                        version = ToolVersion.of("3.1"),
+                    ),
+                ),
+            ),
+            copyScreenshots = true,
+            darkTheme = dark,
+            onMcpAccessChange = {},
+            onToggleShowMcpToken = {},
+            onCopyMcpUrl = {},
+            onCopyMcpToken = {},
+            onRegenerateMcpToken = {},
+            onConnectClaudeCode = {},
+            onAdbChange = {},
+            onScrcpyChange = {},
+            onCaptureDirChange = {},
+            onBufferKbChange = {},
+            onHelpTool = {},
+            onSaveTools = {},
+            onCopyScreenshotsChange = {},
+            onDarkTheme = {},
+        )
     }
 }
 

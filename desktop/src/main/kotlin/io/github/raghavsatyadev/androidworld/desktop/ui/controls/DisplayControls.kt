@@ -7,7 +7,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.tooling.preview.Preview
 import io.github.raghavsatyadev.androidworld.desktop.di.DeviceControlsModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.apps.Hint
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.display.QuickToggleFieldState
@@ -22,6 +24,7 @@ import io.github.raghavsatyadev.androidworld.core.application.display.toggles.De
 import io.github.raghavsatyadev.androidworld.core.application.display.valueOrNull
 import io.github.raghavsatyadev.androidworld.core.domain.display.AnimationsSummary
 import io.github.raghavsatyadev.androidworld.core.domain.display.TalkBackProfile
+import io.github.raghavsatyadev.androidworld.core.domain.display.density.DensityReading
 import io.github.raghavsatyadev.androidworld.core.domain.display.fontscale.FontScaleState
 import io.github.raghavsatyadev.androidworld.core.domain.display.toggles.ScreenRotation
 
@@ -71,6 +74,54 @@ fun DisplayScreenContent(
         RotationCard(settings.rotation, onSettingIntent)
         FontScaleCard(font, onFontIntent)
         DensityCard(density, onDensityIntent)
+    }
+}
+
+@Preview(name = "Display Light", widthDp = 1040, heightDp = 1280)
+@Composable
+private fun DisplayScreenLightPreview() {
+    DisplayScreenPreview(dark = false)
+}
+
+@Preview(name = "Display Dark", widthDp = 1040, heightDp = 1280)
+@Composable
+private fun DisplayScreenDarkPreview() {
+    DisplayScreenPreview(dark = true)
+}
+
+@Composable
+private fun DisplayScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        DisplayScreenContent(
+            eligible = true,
+            quick = QuickTogglesViewState(
+                darkTheme = QuickToggleFieldState.Idle(true),
+                showTouches = QuickToggleFieldState.Idle(true),
+                animations = QuickToggleFieldState.Idle(AnimationsSummary.AllOff),
+                talkBack = QuickToggleFieldState.Idle(false),
+                talkBackProfile = TalkBackProfile.Google,
+            ),
+            settings = DeviceSettingTogglesViewState(
+                toggles = mapOf(
+                    DeviceSettingToggle.ShowLayoutBounds to QuickToggleFieldState.Idle(true),
+                    DeviceSettingToggle.GpuOverdraw to QuickToggleFieldState.Idle(false),
+                    DeviceSettingToggle.GpuProfileBars to QuickToggleFieldState.Idle(false),
+                    DeviceSettingToggle.PointerLocation to QuickToggleFieldState.Idle(false),
+                    DeviceSettingToggle.BoldText to QuickToggleFieldState.Idle(false),
+                    DeviceSettingToggle.InvertColors to QuickToggleFieldState.Idle(false),
+                    DeviceSettingToggle.AirplaneMode to QuickToggleFieldState.Idle(false),
+                    DeviceSettingToggle.Wifi to QuickToggleFieldState.Idle(true),
+                    DeviceSettingToggle.MobileData to QuickToggleFieldState.Idle(true),
+                ),
+                rotation = QuickToggleFieldState.Idle(ScreenRotation.Portrait),
+            ),
+            font = FontScaleState.Idle(1.15),
+            density = DensityViewState.Idle(DensityReading(physicalDpi = 480, overrideDpi = 420)),
+            onQuickIntent = {},
+            onSettingIntent = {},
+            onFontIntent = {},
+            onDensityIntent = {},
+        )
     }
 }
 

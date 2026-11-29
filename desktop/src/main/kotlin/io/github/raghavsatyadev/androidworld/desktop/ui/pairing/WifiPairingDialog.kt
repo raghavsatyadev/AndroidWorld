@@ -26,10 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.wifi.QrPairingIntent
 import io.github.raghavsatyadev.androidworld.core.application.wifi.WifiPairStep
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 
 @Composable
 fun WifiPairingDialogHost(graph: AppGraph) {
@@ -137,6 +139,40 @@ fun WifiPairingDialogContent(
             }
         },
     )
+}
+
+@Preview(name = "WifiPairing QR Light", widthDp = 640, heightDp = 560)
+@Composable
+private fun WifiPairingQrLightPreview() {
+    PreviewSurface(dark = false) {
+        WifiPairingDialogContent(
+            selectedTab = 0,
+            onSelectTab = {},
+            step = WifiPairStep.WaitingForScan(
+                qrPayload = "WIFI:T:ADB;S:studio-demo-1234;P:987654;;",
+                serviceName = "studio-demo-1234",
+                polls = 3,
+            ),
+            onStartQr = {},
+            onPair = { _, _, _ -> },
+            onClose = {},
+        )
+    }
+}
+
+@Preview(name = "WifiPairing Code Dark", widthDp = 640, heightDp = 560)
+@Composable
+private fun WifiPairingCodeDarkPreview() {
+    PreviewSurface(dark = true) {
+        WifiPairingDialogContent(
+            selectedTab = 1,
+            onSelectTab = {},
+            step = WifiPairStep.Idle,
+            onStartQr = {},
+            onPair = { _, _, _ -> },
+            onClose = {},
+        )
+    }
 }
 
 @Composable

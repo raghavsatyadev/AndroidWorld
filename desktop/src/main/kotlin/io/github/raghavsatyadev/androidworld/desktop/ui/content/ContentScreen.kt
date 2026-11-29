@@ -41,14 +41,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.content.ContentNotice
 import io.github.raghavsatyadev.androidworld.core.application.content.ContentViewerIntent
 import io.github.raghavsatyadev.androidworld.core.application.content.ContentViewerState
 import io.github.raghavsatyadev.androidworld.core.domain.content.PimTable
+import io.github.raghavsatyadev.androidworld.core.domain.content.PimTableData
 import io.github.raghavsatyadev.androidworld.desktop.di.ContentModule
 import io.github.raghavsatyadev.androidworld.desktop.platform.saveCsvWithDialog
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ChoiceGroup
@@ -95,6 +98,51 @@ fun ContentScreenContent(state: ContentViewerState, exported: String?, onIntent:
             else -> Notice(notice, state.table)
         }
     }
+}
+
+@Preview(name = "Content Light", widthDp = 1100, heightDp = 760)
+@Composable
+private fun ContentScreenLightPreview() {
+    PreviewSurface(dark = false) {
+        ContentScreenContent(
+            state = sampleContentState(),
+            exported = null,
+            onIntent = {},
+            onExport = {},
+        )
+    }
+}
+
+@Preview(name = "Content Dark", widthDp = 1100, heightDp = 760)
+@Composable
+private fun ContentScreenDarkPreview() {
+    PreviewSurface(dark = true) {
+        ContentScreenContent(
+            state = sampleContentState(),
+            exported = "Saved C:\\Users\\dev\\Downloads\\emulator-5554-contacts.csv",
+            onIntent = {},
+            onExport = {},
+        )
+    }
+}
+
+private fun sampleContentState(): ContentViewerState {
+    val rows = listOf(
+        listOf("Aarav Mehta", "+1 415 555 0142", "aarav.mehta@example.com", "2026-11-28 18:30"),
+        listOf("Priya Nair", "+1 650 555 0198", "priya@example.org", "2026-11-27 09:12"),
+        listOf("QA Test Bot", "+1 212 555 0105", "qa@androidworld.dev", "2026-11-25 16:45"),
+    )
+    return ContentViewerState(
+        serial = "emulator-5554",
+        table = PimTable.Contacts,
+        loading = false,
+        notice = null,
+        data = PimTableData(
+            headers = listOf("Name", "Phones", "Emails", "Updated"),
+            rows = rows,
+        ),
+        visible = rows.indices.toList(),
+    )
 }
 
 @Composable

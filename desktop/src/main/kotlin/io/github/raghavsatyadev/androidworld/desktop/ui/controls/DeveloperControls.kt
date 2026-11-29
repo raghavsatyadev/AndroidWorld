@@ -3,7 +3,9 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.controls
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.tooling.preview.Preview
 import io.github.raghavsatyadev.androidworld.desktop.di.DeviceControlsModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.display.QuickToggleFieldState
 import io.github.raghavsatyadev.androidworld.core.application.display.developer.DeveloperOptionsIntent
@@ -55,6 +57,37 @@ fun DeveloperScreenContent(
             field.valueOrNull()?.let { Caption(BackgroundProcessLimit.label(it)) }
             FieldError(field)
         }
+    }
+}
+
+@Preview(name = "Developer Light", widthDp = 1040, heightDp = 760)
+@Composable
+private fun DeveloperScreenLightPreview() {
+    DeveloperScreenPreview(dark = false)
+}
+
+@Preview(name = "Developer Dark", widthDp = 1040, heightDp = 760)
+@Composable
+private fun DeveloperScreenDarkPreview() {
+    DeveloperScreenPreview(dark = true)
+}
+
+@Composable
+private fun DeveloperScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        DeveloperScreenContent(
+            eligible = true,
+            state = DeveloperOptionsViewState(
+                toggles = mapOf(
+                    DeveloperToggle.StayAwake to QuickToggleFieldState.Idle(true),
+                    DeveloperToggle.DontKeepActivities to QuickToggleFieldState.Idle(false),
+                    DeveloperToggle.ShowViewUpdates to QuickToggleFieldState.Idle(false),
+                    DeveloperToggle.ShowSurfaceUpdates to QuickToggleFieldState.Idle(false),
+                ),
+                processLimit = QuickToggleFieldState.Idle(BackgroundProcessLimit.STANDARD),
+            ),
+            onIntent = {},
+        )
     }
 }
 

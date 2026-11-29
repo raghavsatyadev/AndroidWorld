@@ -39,17 +39,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsController
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsIntent
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsState
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatFilterUpdate
+import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogMessage
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogSeverity
+import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogTag
+import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogTimestamp
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogcatEntry
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogcatPauseState
+import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogcatRecord
+import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogcatUnseenState
+import io.github.raghavsatyadev.androidworld.core.domain.logcat.ProcessId
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.SequencedLogcatEntry
+import io.github.raghavsatyadev.androidworld.core.domain.logcat.ThreadId
 
 private const val MAX_ROWS = 50_000
 
@@ -124,6 +134,58 @@ fun LogcatScreenContent(
                 }
             }
         }
+    }
+}
+
+@Preview(name = "Logcat Light", widthDp = 1160, heightDp = 760)
+@Composable
+private fun LogcatScreenLightPreview() {
+    LogcatScreenPreview(dark = false)
+}
+
+@Preview(name = "Logcat Dark", widthDp = 1160, heightDp = 760)
+@Composable
+private fun LogcatScreenDarkPreview() {
+    LogcatScreenPreview(dark = true)
+}
+
+@Composable
+private fun LogcatScreenPreview(dark: Boolean) {
+    fun row(seq: Long, min: Int, sec: Int, sev: LogSeverity, tag: String, msg: String, cont: List<String> = emptyList()) =
+        SequencedLogcatEntry(
+            sequence = seq,
+            entry = LogcatEntry.Record(
+                record = LogcatRecord(LogTimestamp(11, 29, 14, min, sec, 120), ProcessId(14820), ThreadId(14842), sev, LogTag(tag), LogMessage(msg)),
+                continuationLines = cont,
+            ),
+            sizeBytes = msg.length + tag.length,
+        )
+
+    val rows = listOf(
+        SequencedLogcatEntry(1L, LogcatEntry.DaemonMarker("main", "--------- beginning of main"), 27),
+        row(2L, 18, 2, LogSeverity.DEBUG, "ShopPresenter", "Loaded catalog page 1 (24 items in 38ms)"),
+        row(3L, 18, 4, LogSeverity.INFO, "CheckoutRepo", "Created payment intent pi_90210_test"),
+        row(4L, 18, 5, LogSeverity.WARN, "ImageLoader", "Slow decode on main thread for banner_hero.webp (42ms)"),
+        row(5L, 18, 7, LogSeverity.ERROR, "BillingClient", "Purchase verification timed out after 5000ms", listOf("  at com.example.shop.billing.VerifyKt.verify(Verify.kt:84)")),
+    )
+    PreviewSurface(dark = dark) {
+        LogcatScreenContent(
+            state = LogcatControlsState(
+                serial = PreviewFixtures.pixelSerial,
+                isDeviceEligible = true,
+                minSeverity = LogSeverity.DEBUG,
+                packageFilterOn = true,
+                packageFilterLabel = "Sample Shop",
+                wrap = true,
+                pauseState = LogcatPauseState.Resumed,
+                follow = true,
+                unseen = LogcatUnseenState(paused = false, unseenCount = 0, viewTruncated = false),
+                visibleCount = rows.size,
+                totalRetainedCount = rows.size,
+            ),
+            rows = rows,
+            onIntent = {},
+        )
     }
 }
 

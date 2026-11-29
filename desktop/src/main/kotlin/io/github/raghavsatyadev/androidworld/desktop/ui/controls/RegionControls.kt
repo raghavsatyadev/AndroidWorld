@@ -26,15 +26,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.DeviceControlsModule
+import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
+import io.github.raghavsatyadev.androidworld.core.application.locale.DeviceLocaleState
 import io.github.raghavsatyadev.androidworld.core.application.locale.LocaleIntent
 import io.github.raghavsatyadev.androidworld.core.application.locale.LocaleViewState
 import io.github.raghavsatyadev.androidworld.core.application.locale.LocationIntent
 import io.github.raghavsatyadev.androidworld.core.application.locale.LocationViewState
 import io.github.raghavsatyadev.androidworld.core.domain.location.EmulatorLocationCommand
+import io.github.raghavsatyadev.androidworld.core.domain.location.GeoPoint
 
 /** Language & region, and the emulator's GPS location. */
 @Composable
@@ -64,6 +68,37 @@ fun RegionScreenContent(
     ControlsPage {
         LocaleCard(locale, onLocaleIntent)
         LocationCard(location, onLocationIntent)
+    }
+}
+
+@Preview(name = "Region Light", widthDp = 1040, heightDp = 960)
+@Composable
+private fun RegionScreenLightPreview() {
+    RegionScreenPreview(dark = false)
+}
+
+@Preview(name = "Region Dark", widthDp = 1040, heightDp = 960)
+@Composable
+private fun RegionScreenDarkPreview() {
+    RegionScreenPreview(dark = true)
+}
+
+@Composable
+private fun RegionScreenPreview(dark: Boolean) {
+    PreviewSurface(dark = dark) {
+        RegionScreenContent(
+            eligible = true,
+            locale = LocaleViewState(
+                locale = DeviceLocaleState(current = "ar-XB", original = "en-US"),
+                loading = false,
+            ),
+            location = LocationViewState(
+                emulator = true,
+                current = "Tokyo" to GeoPoint.of(35.6762, 139.6503)!!,
+            ),
+            onLocaleIntent = {},
+            onLocationIntent = {},
+        )
     }
 }
 
