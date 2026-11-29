@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -45,6 +46,7 @@ class UiAgentHelper(
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
     private val startTimeoutMs: Long = DEFAULT_START_TIMEOUT_MS,
+    private val idleTimeoutMs: Long = DEFAULT_IDLE_TIMEOUT_MS,
     private val socketFactory: (Int) -> Socket = { port ->
         Socket().apply {
             tcpNoDelay = true
@@ -69,6 +71,8 @@ class UiAgentHelper(
         return UiAgentTreeParser.isOkResponse(response)
     }
 
+    override suspend fun release(serial: DeviceSerial) = disconnect(serial)
+
     /** Stops and cleans up any warm daemon running for [serial]. */
     suspend fun disconnect(serial: DeviceSerial) {
         val lock = locks.computeIfAbsent(serial) { Mutex() }
@@ -81,6 +85,7 @@ class UiAgentHelper(
         val active = sessions.entries.toList()
         sessions.clear()
         for ((_, session) in active) {
+            session.idleJob?.cancel()
             runCatching { session.socket.close() }
             session.daemonJob.cancel()
         }
@@ -92,8 +97,12 @@ class UiAgentHelper(
         return lock.withLock {
             // Try existing warm session first; if it died (device reboot/disconnect), start fresh once.
             sessions[serial]?.let { existing ->
+                existing.idleJob?.cancel()
                 val reply = exchange(existing, command)
-                if (reply != null) return@withLock reply
+                if (reply != null) {
+                    scheduleIdleDisconnect(serial, existing)
+                    return@withLock reply
+                }
                 sessions.remove(serial)
                 teardown(serial, existing)
             }
@@ -103,8 +112,25 @@ class UiAgentHelper(
             if (reply == null) {
                 sessions.remove(serial)
                 teardown(serial, fresh)
+            } else {
+                scheduleIdleDisconnect(serial, fresh)
             }
             reply
+        }
+    }
+
+    private fun scheduleIdleDisconnect(serial: DeviceSerial, session: Session) {
+        session.idleJob?.cancel()
+        if (idleTimeoutMs <= 0L) return
+        session.idleJob = scope.launch {
+            delay(idleTimeoutMs)
+            val lock = locks.computeIfAbsent(serial) { Mutex() }
+            lock.withLock {
+                if (sessions[serial] === session) {
+                    sessions.remove(serial)
+                    teardown(serial, session)
+                }
+            }
         }
     }
 
@@ -164,6 +190,7 @@ class UiAgentHelper(
     }
 
     private suspend fun teardown(serial: DeviceSerial, session: Session) {
+        session.idleJob?.cancel()
         withContext(NonCancellable + ioDispatcher) {
             runCatching {
                 session.writer.write(UiAgentCommand.CMD_QUIT)
@@ -182,11 +209,13 @@ class UiAgentHelper(
         val socket: Socket,
         val reader: BufferedReader,
         val writer: BufferedWriter,
+        @Volatile var idleJob: Job? = null,
     )
 
     private companion object {
         const val DEFAULT_CONNECT_TIMEOUT_MS = 2_000
         const val DEFAULT_READ_TIMEOUT_MS = 10_000
         const val DEFAULT_START_TIMEOUT_MS = 6_000L
+        const val DEFAULT_IDLE_TIMEOUT_MS = 60_000L
     }
 }

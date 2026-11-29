@@ -11,11 +11,17 @@ import kotlin.concurrent.thread
 
 /**
  * Keeps AndroidWorld to one running copy. The first copy holds a file lock and listens on a
- * loopback port; a later launch finds the lock taken, asks the first copy to show its window, and
- * exits. The OS releases the lock when the process ends, even after a crash.
+ * loopback port; a later launch finds the lock taken and coordinates with it:
+ * - GUI launch when GUI is running: asks it to raise its window and exits.
+ * - GUI launch when headless `--mcp` is running: asks the headless server to shut down (`handoff`),
+ *   waits for the lock, and starts the desktop window on the same MCP port.
+ * - `--mcp` launch when any copy is running: exits cleanly without disturbing it.
  */
 object SingleInstance {
     private const val SHOW = "show"
+    private const val HANDOFF = "handoff"
+    private const val REPLY_SHOWN = "shown"
+    private const val REPLY_HANDING_OFF = "handing_off"
     private val dir = File(System.getProperty("user.home"), ".androidworld")
     private val lockFile = File(dir, "instance.lock")
     private val portFile = File(dir, "instance.port")
@@ -23,55 +29,102 @@ object SingleInstance {
     // Held for the life of the process; a dropped reference could let the lock be collected.
     private var channel: FileChannel? = null
     private var lock: FileLock? = null
+    private var server: ServerSocket? = null
 
     /**
-     * Returns `true` when this is the only copy (call [onShow] whenever another launch wants the
-     * window), or `false` after handing off to the copy already running.
+     * Returns `true` when this is the owning copy, or `false` when an existing copy remains owner.
+     * In [headless] mode, a later GUI launch invokes [onHandoff] so headless can exit and release the lock.
      */
-    fun acquire(onShow: () -> Unit): Boolean {
+    fun acquire(
+        headless: Boolean = false,
+        onShow: () -> Unit = {},
+        onHandoff: () -> Unit = {},
+    ): Boolean {
         dir.mkdirs()
-        val opened = FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
-        val held = runCatching { opened.tryLock() }.getOrNull()
-        if (held == null) {
+        repeat(2) { attempt ->
+            val opened = FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+            val held = runCatching { opened.tryLock() }.getOrNull()
+            if (held != null) {
+                channel = opened
+                lock = held
+                listen(headless, onShow, onHandoff)
+                return true
+            }
             opened.close()
-            return !askRunningCopyToShow()
+            if (headless) return false
+            val reply = askRunningCopy(SHOW)
+            if (reply == REPLY_HANDING_OFF && attempt == 0) {
+                if (waitForLockRelease()) return@repeat
+            }
+            return reply == null
         }
-        channel = opened
-        lock = held
-        listen(onShow)
-        return true
+        return false
     }
 
-    private fun listen(onShow: () -> Unit) {
-        val server = runCatching { ServerSocket(0, 10, InetAddress.getLoopbackAddress()) }.getOrNull() ?: return
-        portFile.writeText(server.localPort.toString())
+    fun release() {
+        runCatching { server?.close() }
+        runCatching { lock?.release() }
+        runCatching { channel?.close() }
+        server = null
+        lock = null
+        channel = null
+    }
+
+    private fun listen(headless: Boolean, onShow: () -> Unit, onHandoff: () -> Unit) {
+        val bound = runCatching { ServerSocket(0, 10, InetAddress.getLoopbackAddress()) }.getOrNull() ?: return
+        server = bound
+        portFile.writeText(bound.localPort.toString())
         thread(isDaemon = true, name = "single-instance") {
-            while (true) {
-                val client = runCatching { server.accept() }.getOrNull() ?: break
+            while (!bound.isClosed) {
+                val client = runCatching { bound.accept() }.getOrNull() ?: break
                 client.use {
                     it.soTimeout = 2_000
                     val line = runCatching { it.getInputStream().bufferedReader().readLine() }.getOrNull()
-                    if (line == SHOW) onShow()
+                    if (line == SHOW || line == HANDOFF) {
+                        val reply = if (headless) REPLY_HANDING_OFF else REPLY_SHOWN
+                        runCatching {
+                            it.getOutputStream().write("$reply\n".toByteArray())
+                            it.getOutputStream().flush()
+                        }
+                        if (headless) {
+                            onHandoff()
+                            return@thread
+                        } else {
+                            onShow()
+                        }
+                    }
                 }
             }
         }
     }
 
-    /**
-     * Tells the running copy to show itself. It may still be starting and not have written its port
-     * yet, so retry for about 3 s. Returns `false` if it never answered (then this copy starts anyway).
-     */
-    private fun askRunningCopyToShow(): Boolean {
+    private fun askRunningCopy(command: String): String? {
         repeat(30) {
             val port = runCatching { portFile.readText().trim().toInt() }.getOrNull()
             if (port != null) {
-                val sent = runCatching {
+                val reply = runCatching {
                     Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
-                        socket.getOutputStream().write("$SHOW\n".toByteArray())
+                        socket.soTimeout = 2_000
+                        socket.getOutputStream().write("$command\n".toByteArray())
+                        socket.getOutputStream().flush()
+                        socket.getInputStream().bufferedReader().readLine() ?: REPLY_SHOWN
                     }
-                }.isSuccess
-                if (sent) return true
+                }.getOrNull()
+                if (reply != null) return reply
             }
+            Thread.sleep(100)
+        }
+        return null
+    }
+
+    private fun waitForLockRelease(): Boolean {
+        repeat(30) {
+            val probe = runCatching {
+                FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+            }.getOrNull() ?: return false
+            val free = runCatching { probe.tryLock()?.also { it.release() } != null }.getOrDefault(false)
+            runCatching { probe.close() }
+            if (free) return true
             Thread.sleep(100)
         }
         return false

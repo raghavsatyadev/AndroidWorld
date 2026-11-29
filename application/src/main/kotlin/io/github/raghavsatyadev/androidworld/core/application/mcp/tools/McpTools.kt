@@ -2,8 +2,9 @@ package io.github.raghavsatyadev.androidworld.core.application.mcp.tools
 
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpTool
 
-/** Every MCP tool, grouped See / Act / Device / Apps / Data (design §11). */
-fun mcpTools(env: McpToolEnvironment): List<McpTool> = screenAndInputTools(env) + deviceAppDataTools(env)
+/** Every MCP tool, grouped See / Act / Device / Apps / Data / Diagnostics (design §11). */
+fun mcpTools(env: McpToolEnvironment): List<McpTool> =
+    screenAndInputTools(env) + deviceAppDataTools(env) + diagnosticsTools(env)
 
 /** Tool names and metadata only (Settings' "Exposed tools"), without a device or any use case behind them. */
 fun mcpCatalog(): List<McpTool> = mcpTools(catalogEnvironment)

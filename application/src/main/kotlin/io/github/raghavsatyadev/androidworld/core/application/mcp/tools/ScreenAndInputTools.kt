@@ -20,11 +20,13 @@ import io.github.raghavsatyadev.androidworld.core.domain.layout.AccessibilityAud
 import io.github.raghavsatyadev.androidworld.core.domain.layout.PixelRect
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiHierarchy
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNode
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiTreeDiff
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiTreeText
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 
@@ -126,17 +128,18 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
         readOnly = false,
         inputSchema = schema(
             SERIAL, int("ref", "Element ref from get_ui."), str("text", "Visible text or description."), int("mark", "Mark mN from an annotated screenshot."),
-            num("x", "dp"), num("y", "dp"), bool("long", "Long-press."), RETURN_UI,
+            num("x", "dp"), num("y", "dp"), bool("long", "Long-press."), RETURN_UI, EXPECT_TEXT, EXPECT_GONE, TIMEOUT_MS,
         ),
     ) { args, _ ->
         val serial = env.device(args)
         val target = env.point(serial, args, allowText = true)
+        val before = env.lastHierarchy(serial)
         val h = target.hierarchy
         val x = h.px(target.x).roundToInt()
         val y = h.px(target.y).roundToInt()
         val request = if (args.optionalBoolean("long") == true) InputCommands.longPress(serial, x, y) else InputCommands.tap(serial, x, y)
         env.transport.executeText(request)
-        env.reply(serial, args, "Tapped ${target.label} at ${target.x.roundToInt()},${target.y.roundToInt()} dp.")
+        env.reply(serial, args, "Tapped ${target.label} at ${target.x.roundToInt()},${target.y.roundToInt()} dp.", before)
     },
     SimpleTool(
         "swipe",
@@ -150,10 +153,11 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             int("mark", "Mark to swipe over."),
             num("x", "Start x, dp"), num("y", "Start y, dp"), num("x2", "End x, dp"), num("y2", "End y, dp"),
             int("duration_ms", "Default 300."),
-            RETURN_UI,
+            RETURN_UI, EXPECT_TEXT, EXPECT_GONE, TIMEOUT_MS,
         ),
     ) { args, _ ->
         val serial = env.device(args)
+        val before = env.lastHierarchy(serial)
         val duration = (args.optionalDouble("duration_ms") ?: 300.0).toInt().coerceIn(50, 5_000)
         val x2 = args.optionalDouble("x2")
         val y2 = args.optionalDouble("y2")
@@ -181,15 +185,19 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
         }
         fun px(v: Double) = h.px(v).roundToInt()
         env.transport.executeText(InputCommands.swipe(serial, px(from.first), px(from.second), px(to.first), px(to.second), duration))
-        env.reply(serial, args, "Swiped from ${from.first.roundToInt()},${from.second.roundToInt()} to ${to.first.roundToInt()},${to.second.roundToInt()} dp.")
+        env.reply(serial, args, "Swiped from ${from.first.roundToInt()},${from.second.roundToInt()} to ${to.first.roundToInt()},${to.second.roundToInt()} dp.", before)
     },
     SimpleTool(
         "type_text",
         "Type into the focused field (tap it first). Supports Unicode and multiline text via the on-device helper, falling back to printable ASCII via adb.",
         readOnly = false,
-        inputSchema = schema(SERIAL, str("text", "Text to type.", required = true), bool("submit", "Press Enter after typing."), RETURN_UI),
+        inputSchema = schema(
+            SERIAL, str("text", "Text to type.", required = true), bool("submit", "Press Enter after typing."),
+            RETURN_UI, EXPECT_TEXT, EXPECT_GONE, TIMEOUT_MS,
+        ),
     ) { args, _ ->
         val serial = env.device(args)
+        val before = env.lastHierarchy(serial)
         val text = args.requireString("text")
         val typedViaHelper = env.uiAgent?.typeText(serial, text) == true
         if (!typedViaHelper) {
@@ -199,19 +207,23 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             env.transport.executeText(InputCommands.text(serial, text))
         }
         if (args.optionalBoolean("submit") == true) env.transport.executeText(InputCommands.key(serial, SystemKey.Enter))
-        env.reply(serial, args, "Typed ${text.length} characters.")
+        env.reply(serial, args, "Typed ${text.length} characters.", before)
     },
     SimpleTool(
         "press_key",
         "Press a system key. escape also hides the keyboard; delete is backspace.",
         readOnly = false,
-        inputSchema = schema(SERIAL, str("key", "Key.", required = true, oneOf = SystemKey.entries.map { it.id }), int("times", "Repeat count, 1–50. Default 1."), RETURN_UI),
+        inputSchema = schema(
+            SERIAL, str("key", "Key.", required = true, oneOf = SystemKey.entries.map { it.id }),
+            int("times", "Repeat count, 1–50. Default 1."), RETURN_UI, EXPECT_TEXT, EXPECT_GONE, TIMEOUT_MS,
+        ),
     ) { args, _ ->
         val serial = env.device(args)
+        val before = env.lastHierarchy(serial)
         val key = SystemKey.of(args.requireString("key")) ?: throw McpArgumentException("unknown key")
         val times = (args.optionalDouble("times") ?: 1.0).toInt().coerceIn(1, 50)
         repeat(times) { env.transport.executeText(InputCommands.key(serial, key)) }
-        env.reply(serial, args, "Pressed ${key.id}${if (times > 1) " $times times" else ""}.")
+        env.reply(serial, args, "Pressed ${key.id}${if (times > 1) " $times times" else ""}.", before)
     },
 )
 
@@ -263,10 +275,16 @@ private fun target(node: UiNode, h: UiHierarchy, label: String): GestureTarget {
     return GestureTarget(h.dp(b.centerX), h.dp(b.centerY), h.dp(b.width), h.dp(b.height), label, h)
 }
 
-private val RETURN_UI = bool("return_ui", "After acting, wait for the screen to settle and return its interactive elements (saves a get_ui call).")
+private val RETURN_UI = bool("return_ui", "After acting, wait for the screen to settle and return its diff and interactive elements (saves a get_ui call).")
+private val EXPECT_TEXT = str("expect_text", "Wait until visible text, description or id containing this appears.")
+private val EXPECT_GONE = str("expect_gone", "Wait until visible text, description or id containing this disappears.")
+private val TIMEOUT_MS = int("timeout_ms", "Max wait in ms for expect_text/expect_gone or settle (200–15000, default 3000).")
 
-/** How long the screen gets to react before `return_ui` reads it. */
+/** Fallback settle wait when the warm device helper is unavailable. */
 private val SETTLE = 500.milliseconds
+private val FAST_POLL_INTERVAL = 60.milliseconds
+private const val DEFAULT_EXPECT_TIMEOUT_MS = 3_000
+private const val DEFAULT_SETTLE_TIMEOUT_MS = 900
 
 /** Pixel-found shapes kept per annotated screenshot. */
 private const val MAX_MARKS = 60
@@ -278,17 +296,108 @@ private fun sourceLine(source: String?): String? = source?.let { "Source: $it" }
 private fun McpToolResult.withNote(note: String): McpToolResult = if (note.isBlank()) this else
     copy(content = content.map { if (it is McpContent.Text) McpContent.Text(it.text + "\n" + note) else it })
 
-/** [done], plus the screen's interactive elements when the agent asked for `return_ui` (task 066). */
-private suspend fun McpToolEnvironment.reply(serial: DeviceSerial, args: JsonObject, done: String): McpToolResult {
-    if (args.optionalBoolean("return_ui") != true) return McpToolResult.text(done)
-    delay(SETTLE)
-    val ui = try {
-        val h = hierarchy(serial)
-        UiTreeText.screenSummary(h) + "\n" + UiTreeText.tree(h, interactiveOnly = true)
+/**
+ * [done], plus postcondition verification (`expect_text`/`expect_gone`), screen diff (`appeared`/`gone`),
+ * and optionally the settled interactive tree when `return_ui=true`.
+ */
+private suspend fun McpToolEnvironment.reply(
+    serial: DeviceSerial,
+    args: JsonObject,
+    done: String,
+    before: UiHierarchy? = null,
+): McpToolResult {
+    val returnUi = args.optionalBoolean("return_ui") == true
+    val expectText = args.optionalString("expect_text")?.takeIf { it.isNotBlank() }
+    val expectGone = args.optionalString("expect_gone")?.takeIf { it.isNotBlank() }
+    if (!returnUi && expectText == null && expectGone == null) return McpToolResult.text(done)
+
+    val timeoutMs = (args.optionalDouble("timeout_ms")?.toInt()
+        ?: if (expectText != null || expectGone != null) DEFAULT_EXPECT_TIMEOUT_MS else DEFAULT_SETTLE_TIMEOUT_MS)
+        .coerceIn(200, 15_000)
+
+    val started = TimeSource.Monotonic.markNow()
+    val settled = try {
+        settleHierarchy(serial, before, expectText, expectGone, timeoutMs)
     } catch (failure: McpToolFailure) {
-        "UI not captured: ${failure.message}"
+        return McpToolResult.text("$done\n\nUI not captured: ${failure.message}")
     }
-    return McpToolResult.text("$done\n\n$ui")
+    val elapsedMs = started.elapsedNow().inWholeMilliseconds
+    val diff = UiTreeDiff.diff(before, settled.hierarchy)
+
+    val lines = mutableListOf(done)
+    lines += "Settle: ${elapsedMs} ms | ${diff.formatLine()}"
+    if (expectText != null || expectGone != null) {
+        val status = if (settled.postconditionMatched) "matched" else "timed out after ${timeoutMs} ms"
+        val target = listOfNotNull(expectText?.let { "expect_text=\"$it\"" }, expectGone?.let { "expect_gone=\"$it\"" }).joinToString(", ")
+        lines += "Postcondition ($target): $status"
+    }
+    if (returnUi) {
+        lines += ""
+        lines += UiTreeText.screenSummary(settled.hierarchy)
+        lines += UiTreeText.tree(settled.hierarchy, interactiveOnly = true)
+    }
+    val text = lines.joinToString("\n")
+    return if ((expectText != null || expectGone != null) && !settled.postconditionMatched) {
+        McpToolResult.error(text)
+    } else {
+        McpToolResult.text(text)
+    }
+}
+
+private data class SettledUi(val hierarchy: UiHierarchy, val postconditionMatched: Boolean)
+
+private suspend fun McpToolEnvironment.settleHierarchy(
+    serial: DeviceSerial,
+    before: UiHierarchy?,
+    expectText: String?,
+    expectGone: String?,
+    timeoutMs: Int,
+): SettledUi {
+    fun matches(h: UiHierarchy): Boolean {
+        val textOk = expectText == null || UiTreeDiff.containsText(h, expectText)
+        val goneOk = expectGone == null || !UiTreeDiff.containsText(h, expectGone)
+        return textOk && goneOk
+    }
+
+    if (uiAgent == null) {
+        delay(SETTLE)
+        val h = hierarchy(serial)
+        return SettledUi(h, matches(h))
+    }
+
+    val beforeSig = before?.let(UiTreeDiff::signature)
+    var lastSig: String? = null
+    var stableCount = 0
+    var latest: UiHierarchy? = null
+    val mark = TimeSource.Monotonic.markNow()
+    val maxPolls = (timeoutMs / FAST_POLL_INTERVAL.inWholeMilliseconds.toInt()).coerceAtLeast(1) + 2
+
+    for (attempt in 0 until maxPolls) {
+        delay(FAST_POLL_INTERVAL)
+        val current = hierarchy(serial)
+        latest = current
+        if (expectText != null || expectGone != null) {
+            if (matches(current)) return SettledUi(current, postconditionMatched = true)
+        } else {
+            val sig = UiTreeDiff.signature(current)
+            if (sig == lastSig) {
+                stableCount++
+                // Once changed from before and stable across 2 consecutive polls (~120 ms), stop immediately.
+                if ((beforeSig == null || sig != beforeSig) && stableCount >= 1) {
+                    return SettledUi(current, postconditionMatched = true)
+                }
+                if (attempt >= 3 && stableCount >= 2) {
+                    return SettledUi(current, postconditionMatched = true)
+                }
+            } else {
+                lastSig = sig
+                stableCount = 0
+            }
+        }
+        if (mark.elapsedNow().inWholeMilliseconds >= timeoutMs) break
+    }
+    val finalTree = latest ?: hierarchy(serial)
+    return SettledUi(finalTree, matches(finalTree))
 }
 
 /**

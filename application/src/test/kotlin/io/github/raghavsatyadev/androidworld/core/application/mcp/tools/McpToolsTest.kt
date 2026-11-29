@@ -183,10 +183,12 @@ class McpToolsTest {
             "list_devices", "get_device_state", "set_device_settings", "list_apps", "open_app", "manage_app",
             "list_permissions", "set_permission", "logcat",
             "read_preferences", "query_database",
+            "release_ui_agent", "get_work_jobs", "get_last_crash",
         )
         tools.values.filter { it.readOnly }.map { it.name }.toSet() shouldBe setOf(
             "screenshot", "get_ui", "accessibility_audit", "list_devices", "get_device_state", "list_apps", "list_permissions", "logcat",
             "read_preferences", "query_database",
+            "get_work_jobs", "get_last_crash",
         )
         tools.getValue("manage_app").destructive shouldBe true
     }
@@ -314,13 +316,31 @@ class McpToolsTest {
     }
 
     @Test
-    fun `return_ui appends the interactive elements after the screen settles`() = runTest {
+    fun `return_ui appends the settle diff and interactive elements after the screen settles`() = runTest {
         val start = currentTime
         val text = call("tap", "x" to 100, "y" to 200, "return_ui" to true).text()
 
-        text shouldStartWith "Tapped point at 100,200 dp.\n\nScreen 393x753 dp, 440 dpi\n["
+        text shouldStartWith "Tapped point at 100,200 dp.\nSettle: "
+        text shouldContain "\n\nScreen 393x753 dp, 440 dpi\n["
         currentTime - start shouldBe 500
         call("press_key", "key" to "back").text() shouldBe "Pressed back."
+    }
+
+    @Test
+    fun `expect_text and expect_gone verify postconditions and release_ui_agent succeeds`() = runTest {
+        val matched = call("tap", "x" to 100, "y" to 200, "expect_text" to "Display")
+        matched.isError shouldBe false
+        matched.text() shouldContain "Postcondition (expect_text=\"Display\"): matched"
+
+        val missed = call("tap", "x" to 100, "y" to 200, "expect_text" to "DoesNotExist")
+        missed.isError shouldBe true
+        missed.text() shouldContain "timed out"
+
+        val gone = call("tap", "x" to 100, "y" to 200, "expect_gone" to "DoesNotExist")
+        gone.isError shouldBe false
+        gone.text() shouldContain "Postcondition (expect_gone=\"DoesNotExist\"): matched"
+
+        call("release_ui_agent").text() shouldContain "Released on-device UI agent"
     }
 
     @Test

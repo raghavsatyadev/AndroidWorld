@@ -15,4 +15,7 @@ interface DeviceUiAgent {
 
     /** Injects arbitrary UTF-8 [text] (including Unicode, spaces, and newlines) into the focused field. */
     suspend fun typeText(serial: DeviceSerial, text: String): Boolean
+
+    /** Releases any warm on-device `UiAutomation` connection (e.g. before running Espresso tests). */
+    suspend fun release(serial: DeviceSerial) = Unit
 }
