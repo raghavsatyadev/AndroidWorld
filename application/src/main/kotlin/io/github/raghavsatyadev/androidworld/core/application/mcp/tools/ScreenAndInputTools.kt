@@ -185,14 +185,19 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
     },
     SimpleTool(
         "type_text",
-        "Type into the focused field (tap it first). Printable ASCII on one line only, an adb limit.",
+        "Type into the focused field (tap it first). Supports Unicode and multiline text via the on-device helper, falling back to printable ASCII via adb.",
         readOnly = false,
         inputSchema = schema(SERIAL, str("text", "Text to type.", required = true), bool("submit", "Press Enter after typing."), RETURN_UI),
     ) { args, _ ->
         val serial = env.device(args)
         val text = args.requireString("text")
-        if (!InputCommands.canType(text)) throw McpArgumentException("adb can type printable ASCII only, on one line. Use submit for Enter.")
-        env.transport.executeText(InputCommands.text(serial, text))
+        val typedViaHelper = env.uiAgent?.typeText(serial, text) == true
+        if (!typedViaHelper) {
+            if (!InputCommands.canType(text)) {
+                throw McpArgumentException("adb can type printable ASCII only, on one line. Use submit for Enter.")
+            }
+            env.transport.executeText(InputCommands.text(serial, text))
+        }
         if (args.optionalBoolean("submit") == true) env.transport.executeText(InputCommands.key(serial, SystemKey.Enter))
         env.reply(serial, args, "Typed ${text.length} characters.")
     },

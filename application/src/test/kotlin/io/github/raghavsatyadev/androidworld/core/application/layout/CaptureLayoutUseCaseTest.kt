@@ -8,6 +8,10 @@ import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbRequest
 import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbTextResult
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.adb.FakeAdbTransport
+import io.github.raghavsatyadev.androidworld.core.domain.layout.DeviceUiAgent
+import io.github.raghavsatyadev.androidworld.core.domain.layout.PixelRect
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiHierarchy
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNode
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.currentTime
@@ -106,5 +110,28 @@ class CaptureLayoutUseCaseTest {
 
         screen.png.toList() shouldBe listOf<Byte>(1, 2, 3)
         screen.densityDpi shouldBe 440
+    }
+
+    @Test
+    fun `uses device helper first and falls back to uiautomator when helper returns null`() = runTest {
+        val helperRoot = UiNode(id = 0, className = "android.widget.FrameLayout", text = "Fast", bounds = PixelRect(0, 0, 1080, 2400))
+        val workingAgent = object : DeviceUiAgent {
+            override suspend fun readTree(serial: DeviceSerial): UiNode = helperRoot
+            override suspend fun typeText(serial: DeviceSerial, text: String): Boolean = true
+        }
+        val captured = CaptureLayoutUseCase(transport(mutableListOf()), uiAgent = workingAgent)
+            .hierarchy(serial)
+            .shouldBeInstanceOf<LayoutCapture.Captured<UiHierarchy>>()
+        captured.source shouldBe CaptureLayoutUseCase.SOURCE_DEVICE_HELPER
+        captured.value.root.text shouldBe "Fast"
+
+        val nullAgent = object : DeviceUiAgent {
+            override suspend fun readTree(serial: DeviceSerial): UiNode? = null
+            override suspend fun typeText(serial: DeviceSerial, text: String): Boolean = false
+        }
+        val fallback = CaptureLayoutUseCase(transport(mutableListOf(DUMP)), uiAgent = nullAgent)
+            .hierarchy(serial)
+            .shouldBeInstanceOf<LayoutCapture.Captured<UiHierarchy>>()
+        fallback.source shouldBe CaptureLayoutUseCase.SOURCE_UIAUTOMATOR
     }
 }

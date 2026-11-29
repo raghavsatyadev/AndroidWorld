@@ -90,7 +90,11 @@ AndroidWorld builds on three projects, used with their authors' permission:
 
 The device core in turn ports parts of [Oh My Android](https://github.com/ateymoori/oh-my-android)
 (layout snapshot, UI tree text, accessibility traversal, input, foreground app, setting toggles,
-locale, emulator location and MCP tools), MIT. H.264 decoding for screen share uses
+locale, emulator location and MCP tools), MIT. The warm on-device `UiAutomation` + clipboard text
+helper (`UiAgentMain`) adapts the `app_process` `UiAutomation` caching/prefetch and clipboard-paste
+patterns from [phonedriver](https://github.com/hridaya423/phonedriver) and
+[scrcpy](https://github.com/Genymobile/scrcpy) (`ShellContext` `ClipboardManager` `mContext` patch).
+H.264 decoding for screen share uses
 [JCodec](https://github.com/jcodec/jcodec) 0.2.5, BSD 2-Clause. The embedded emulator screen uses
 `adapters-emulator/src/main/proto/emulator_controller.proto` from the Android Emulator (AOSP), Apache 2.0.
 

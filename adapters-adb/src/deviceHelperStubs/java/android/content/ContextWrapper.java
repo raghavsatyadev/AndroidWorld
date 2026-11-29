@@ -13,6 +13,11 @@ public class ContextWrapper extends Context {
         throw new UnsupportedOperationException("stub");
     }
 
+    @Override
+    public Object getSystemService(String name) {
+        throw new UnsupportedOperationException("stub");
+    }
+
     public String getPackageName() {
         throw new UnsupportedOperationException("stub");
     }

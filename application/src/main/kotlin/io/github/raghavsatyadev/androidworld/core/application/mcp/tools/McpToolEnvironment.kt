@@ -21,6 +21,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceRepository
 import io.github.raghavsatyadev.androidworld.core.domain.device.SelectedDeviceState
 import io.github.raghavsatyadev.androidworld.core.domain.device.selectedSerialOrNull
 import io.github.raghavsatyadev.androidworld.core.domain.foreground.ForegroundState
+import io.github.raghavsatyadev.androidworld.core.domain.layout.DeviceUiAgent
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiHierarchy
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
@@ -52,6 +53,7 @@ class McpToolEnvironment(
     val location: EmulatorLocationUseCase,
     val appData: AppDataReader,
     val confirmation: McpConfirmation,
+    val uiAgent: DeviceUiAgent? = null,
 ) {
     /** Latest hierarchy per device, so `tap` by ref uses the tree the agent saw in `get_ui`. */
     private val lastHierarchy = mutableMapOf<DeviceSerial, UiHierarchy>()

@@ -8,6 +8,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.display.density.DensityCommands
 import io.github.raghavsatyadev.androidworld.core.domain.display.density.DensityParseResult
 import io.github.raghavsatyadev.androidworld.core.domain.display.density.parseDensityText
+import io.github.raghavsatyadev.androidworld.core.domain.layout.DeviceUiAgent
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiAutomatorDumpCommand
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiDumpRead
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiHierarchy
@@ -39,12 +40,15 @@ sealed interface LayoutCapture<out T> {
  */
 class CaptureLayoutUseCase(
     private val adbTransport: AdbTransport,
-    /** Tried first for the tree and the PNG; adb (uiautomator, screencap) is the fallback. */
+    /** Tried after [uiAgent] for the tree and first for the PNG; adb (uiautomator, screencap) is the fallback. */
     private val androidCli: AndroidCli? = null,
+    /** Warm on-device `UiAutomation` helper tried first for fast hierarchy reads. */
+    private val uiAgent: DeviceUiAgent? = null,
 ) {
 
     suspend fun hierarchy(serial: DeviceSerial): LayoutCapture<UiHierarchy> {
         val density = density(serial) ?: return LayoutCapture.Failed("Could not read the display density.")
+        uiAgent?.readTree(serial)?.let { return LayoutCapture.Captured(UiHierarchy(it, density), SOURCE_DEVICE_HELPER) }
         androidCli?.layout(serial)?.let { return LayoutCapture.Captured(UiHierarchy(it, density), SOURCE_CLI_LAYOUT) }
         ATTEMPT_DELAYS.forEach { wait ->
             delay(wait)
@@ -96,6 +100,7 @@ class CaptureLayoutUseCase(
         }
 
     companion object {
+        const val SOURCE_DEVICE_HELPER = "device helper"
         const val SOURCE_CLI_LAYOUT = "android layout"
         const val SOURCE_UIAUTOMATOR = "uiautomator"
         const val SOURCE_CLI_CAPTURE = "android screen capture"

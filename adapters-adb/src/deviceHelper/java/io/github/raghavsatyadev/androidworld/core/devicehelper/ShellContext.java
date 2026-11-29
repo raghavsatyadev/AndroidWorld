@@ -3,6 +3,7 @@ package io.github.raghavsatyadev.androidworld.core.devicehelper;
 import android.content.AttributionSource;
 import android.content.Context;
 import android.content.ContextWrapper;
+import java.lang.reflect.Field;
 
 /**
  * The system context, presented as the {@code com.android.shell} package the helper's uid owns.
@@ -48,5 +49,20 @@ final class ShellContext extends ContextWrapper {
     @Override
     public Context getApplicationContext() {
         return this;
+    }
+
+    @Override
+    public Object getSystemService(String name) {
+        Object service = super.getSystemService(name);
+        if (service != null && (Context.CLIPBOARD_SERVICE.equals(name) || "semclipboard".equals(name))) {
+            try {
+                Field field = service.getClass().getDeclaredField("mContext");
+                field.setAccessible(true);
+                field.set(service, this);
+            } catch (Throwable ignored) {
+                // Keep service as-is if the platform layout differs.
+            }
+        }
+        return service;
     }
 }

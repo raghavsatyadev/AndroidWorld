@@ -23,7 +23,11 @@ final class SystemContext {
         if (instance != null) {
             return instance;
         }
-        Looper.prepareMainLooper();
+        try {
+            Looper.prepareMainLooper();
+        } catch (RuntimeException alreadyPrepared) {
+            // Caller already prepared the main looper.
+        }
         Class<?> activityThreadClass = Class.forName("android.app.ActivityThread");
         Constructor<?> constructor = activityThreadClass.getDeclaredConstructor();
         constructor.setAccessible(true);

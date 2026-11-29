@@ -1,0 +1,192 @@
+package io.github.raghavsatyadev.androidworld.core.adapters.adb.packages
+
+import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbStreamEvent
+import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbTransport
+import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
+import io.github.raghavsatyadev.androidworld.core.domain.layout.DeviceUiAgent
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiAgentCommand
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiAgentTreeParser
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNode
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * [DeviceUiAgent] backed by a warm on-device `UiAgentMain` daemon pushed through the shared
+ * [DeviceHelperDeployment].
+ *
+ * Keeps one `app_process` + `UiAutomation` session alive per connected device over an abstract
+ * UNIX socket forwarded via `adb forward tcp:0 localabstract:...`. Subsequent [readTree] and
+ * [typeText] calls reuse the warm connection over localhost TCP in tens of milliseconds.
+ */
+class UiAgentHelper(
+    private val transport: AdbTransport,
+    private val deployment: DeviceHelperDeployment,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
+    private val readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
+    private val startTimeoutMs: Long = DEFAULT_START_TIMEOUT_MS,
+    private val socketFactory: (Int) -> Socket = { port ->
+        Socket().apply {
+            tcpNoDelay = true
+            soTimeout = readTimeoutMs
+            connect(InetSocketAddress("127.0.0.1", port), connectTimeoutMs)
+        }
+    },
+) : DeviceUiAgent, AutoCloseable {
+
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val locks = ConcurrentHashMap<DeviceSerial, Mutex>()
+    private val sessions = ConcurrentHashMap<DeviceSerial, Session>()
+    private val socketSeq = AtomicInteger(0)
+
+    override suspend fun readTree(serial: DeviceSerial): UiNode? {
+        val response = sendCommand(serial, UiAgentCommand.CMD_TREE) ?: return null
+        return UiAgentTreeParser.parseTree(response)
+    }
+
+    override suspend fun typeText(serial: DeviceSerial, text: String): Boolean {
+        val response = sendCommand(serial, UiAgentCommand.encodeTypeCommand(text)) ?: return false
+        return UiAgentTreeParser.isOkResponse(response)
+    }
+
+    /** Stops and cleans up any warm daemon running for [serial]. */
+    suspend fun disconnect(serial: DeviceSerial) {
+        val lock = locks.computeIfAbsent(serial) { Mutex() }
+        lock.withLock {
+            sessions.remove(serial)?.let { teardown(serial, it) }
+        }
+    }
+
+    override fun close() {
+        val active = sessions.entries.toList()
+        sessions.clear()
+        for ((_, session) in active) {
+            runCatching { session.socket.close() }
+            session.daemonJob.cancel()
+        }
+        scope.cancel()
+    }
+
+    private suspend fun sendCommand(serial: DeviceSerial, command: String): String? {
+        val lock = locks.computeIfAbsent(serial) { Mutex() }
+        return lock.withLock {
+            // Try existing warm session first; if it died (device reboot/disconnect), start fresh once.
+            sessions[serial]?.let { existing ->
+                val reply = exchange(existing, command)
+                if (reply != null) return@withLock reply
+                sessions.remove(serial)
+                teardown(serial, existing)
+            }
+            val fresh = startSession(serial) ?: return@withLock null
+            sessions[serial] = fresh
+            val reply = exchange(fresh, command)
+            if (reply == null) {
+                sessions.remove(serial)
+                teardown(serial, fresh)
+            }
+            reply
+        }
+    }
+
+    private suspend fun startSession(serial: DeviceSerial): Session? {
+        val remotePath = deployment.ensureDeployed(serial) ?: return null
+        val socketName = "androidworld-ui-${ProcessHandle.current().pid()}-${socketSeq.incrementAndGet()}"
+        val ready = CompletableDeferred<Boolean>()
+        val daemonJob = scope.launch {
+            try {
+                transport.executeStream(UiAgentCommand.serveRequest(serial, remotePath, socketName)).collect { event ->
+                    if (event is AdbStreamEvent.Line && event.text.trim() == UiAgentCommand.READY_HEADER) {
+                        ready.complete(true)
+                    }
+                }
+            } finally {
+                if (!ready.isCompleted) ready.complete(false)
+            }
+        }
+
+        val started = withTimeoutOrNull(startTimeoutMs) { ready.await() } == true
+        if (!started) {
+            daemonJob.cancel()
+            deployment.forget(serial)
+            return null
+        }
+
+        val port = UiAgentCommand.parseForwardPort(transport.executeText(UiAgentCommand.forwardRequest(serial, socketName)))
+        if (port == null) {
+            daemonJob.cancel()
+            return null
+        }
+
+        val socket = withContext(ioDispatcher) {
+            runCatching { socketFactory(port) }.getOrNull()
+        }
+        if (socket == null) {
+            daemonJob.cancel()
+            runCatching { transport.executeText(UiAgentCommand.removeForwardRequest(serial, port)) }
+            return null
+        }
+
+        val reader = BufferedReader(InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))
+        val writer = BufferedWriter(OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8))
+        return Session(daemonJob, port, socket, reader, writer)
+    }
+
+    private suspend fun exchange(session: Session, command: String): String? {
+        if (!session.daemonJob.isActive || session.socket.isClosed) return null
+        return withContext(ioDispatcher) {
+            runCatching {
+                session.writer.write(command)
+                session.writer.write('\n'.code)
+                session.writer.flush()
+                session.reader.readLine()
+            }.getOrNull()
+        }
+    }
+
+    private suspend fun teardown(serial: DeviceSerial, session: Session) {
+        withContext(NonCancellable + ioDispatcher) {
+            runCatching {
+                session.writer.write(UiAgentCommand.CMD_QUIT)
+                session.writer.write('\n'.code)
+                session.writer.flush()
+            }
+            runCatching { session.socket.close() }
+            session.daemonJob.cancel()
+            runCatching { transport.executeText(UiAgentCommand.removeForwardRequest(serial, session.localPort)) }
+        }
+    }
+
+    private class Session(
+        val daemonJob: Job,
+        val localPort: Int,
+        val socket: Socket,
+        val reader: BufferedReader,
+        val writer: BufferedWriter,
+    )
+
+    private companion object {
+        const val DEFAULT_CONNECT_TIMEOUT_MS = 2_000
+        const val DEFAULT_READ_TIMEOUT_MS = 10_000
+        const val DEFAULT_START_TIMEOUT_MS = 6_000L
+    }
+}

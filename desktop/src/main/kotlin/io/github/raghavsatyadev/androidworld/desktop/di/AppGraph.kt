@@ -20,6 +20,7 @@ import io.github.raghavsatyadev.androidworld.core.adapters.adb.packages.AppInfoH
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.packages.DeviceHelperDeployment
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.packages.FullShotHelper
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.packages.LocaleHelper
+import io.github.raghavsatyadev.androidworld.core.adapters.adb.packages.UiAgentHelper
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.DesktopRevealInFileManager
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.SettingsBackedCaptureDestination
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.diagnostics.FileDiagnosticsLog
@@ -175,6 +176,7 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
 
     internal val helperDeployment = DeviceHelperDeployment(adbTransport)
     internal val appInfoHelper = AppInfoHelper(adbTransport, deployment = helperDeployment)
+    internal val uiAgentHelper = UiAgentHelper(adbTransport, helperDeployment)
 
     val capture = CaptureViewModel(
         scope = childScope(),
@@ -283,7 +285,7 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
                     transport = adbTransport,
                     devices = deviceRepositoryImpl,
                     selected = selectedDevice.state,
-                    layout = CaptureLayoutUseCase(adbTransport, androidCli),
+                    layout = CaptureLayoutUseCase(adbTransport, androidCli, uiAgentHelper),
                     imageScaler = AwtImageScaler(),
                     marker = AwtScreenMarker(),
                     lifecycle = lifecycle,
@@ -294,6 +296,7 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
                     location = location,
                     appData = AppDataReader(adbTransport, AdbAppDatabaseTransfer(adbTransport), JdbcSqliteEngine()),
                     confirmation = controller,
+                    uiAgent = uiAgentHelper,
                 ),
             ),
         )
@@ -327,6 +330,7 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
 
     fun dispose() {
         runCatching { mcp.stop() }
+        runCatching { uiAgentHelper.close() }
         feedback.dispose()
         rootScope.cancel()
     }
