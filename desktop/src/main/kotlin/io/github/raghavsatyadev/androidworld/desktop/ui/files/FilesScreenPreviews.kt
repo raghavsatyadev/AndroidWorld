@@ -13,9 +13,9 @@ private val sampleFilesState = FileBrowserState(
     serial = "emulator-5554",
     scope = FileScope.Device,
     path = "/sdcard/Download",
-    pullFolder = "C:\\Users\\Raghav\\Downloads\\AndroidWorld",
+    pullFolder = "C:\\Users\\dev\\Downloads\\AndroidWorld",
     selected = setOf("ui-dump.xml"),
-    message = FileBrowserMessage("Pulled 2 items to C:\\Users\\Raghav\\Downloads\\AndroidWorld", isError = false, revealPath = "C:\\Users\\Raghav\\Downloads\\AndroidWorld"),
+    message = FileBrowserMessage("Pulled 2 items to C:\\Users\\dev\\Downloads\\AndroidWorld", isError = false, revealPath = "C:\\Users\\dev\\Downloads\\AndroidWorld"),
     entries = listOf(
         RemoteEntry("Screenshots", RemoteEntryType.Directory, "drwxrwx--x", "root", "sdcard_rw", null, "2026-11-29 11:05"),
         RemoteEntry("ui-dump.xml", RemoteEntryType.File, "-rw-rw----", "root", "sdcard_rw", 48_120L, "2026-11-29 14:22"),

@@ -74,7 +74,7 @@ private val sampleRemoteState = RemoteControlViewState(enabled = true)
 private val sampleCaptureState = CaptureViewState(
     controlPolicy = ControlPolicy.Enabled,
     isCapturing = false,
-    lastCapture = CaptureLocation("C:\\Users\\Raghav\\Pictures\\AndroidWorld\\pixel-20261129.png"),
+    lastCapture = CaptureLocation("C:\\Users\\dev\\Pictures\\AndroidWorld\\pixel-20261129.png"),
 )
 
 @Preview(name = "Device Light", widthDp = 1100, heightDp = 1100)

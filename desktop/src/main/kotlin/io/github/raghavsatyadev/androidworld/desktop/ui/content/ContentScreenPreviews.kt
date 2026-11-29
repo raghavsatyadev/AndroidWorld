@@ -44,7 +44,7 @@ fun ContentScreenDarkPreview() {
     PreviewSurface(dark = true) {
         ContentScreenContent(
             state = sampleContentState,
-            exported = "Saved C:\\Users\\Raghav\\Downloads\\emulator-5554-contacts.csv",
+            exported = "Saved C:\\Users\\dev\\Downloads\\emulator-5554-contacts.csv",
             onIntent = {},
             onExport = {},
         )

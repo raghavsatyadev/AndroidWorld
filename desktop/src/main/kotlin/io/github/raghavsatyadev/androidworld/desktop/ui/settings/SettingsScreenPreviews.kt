@@ -20,7 +20,7 @@ private val sampleMcpUiState = McpSettingsUiState(
         sessions = listOf(McpSession(id = "s1", clientName = "Claude Code", lastCall = "ui_tree")),
         toolCount = 24,
     ),
-    token = "aw_live_9e7c3f01b4a82d12",
+    token = "preview-placeholder-token",
     showToken = false,
     connecting = false,
 )
@@ -28,7 +28,7 @@ private val sampleMcpUiState = McpSettingsUiState(
 private val sampleToolsUiState = ToolsSettingsUiState(
     adbPath = "",
     scrcpyPath = "",
-    captureDir = "C:\\Users\\Raghav\\Pictures\\AndroidWorld",
+    captureDir = "C:\\Users\\dev\\Pictures\\AndroidWorld",
     bufferKb = "1024",
     adbOutcome = DiscoveryOutcome.Found(
         DiscoveredTool(
