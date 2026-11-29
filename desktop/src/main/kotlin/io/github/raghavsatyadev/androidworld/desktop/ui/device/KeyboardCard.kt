@@ -38,20 +38,27 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlIntent
+import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlViewState
 import io.github.raghavsatyadev.androidworld.core.domain.input.SystemKey
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KeyboardCard(graph: AppGraph) {
     val vm = graph.remote.remote
     val state by vm.state.collectAsState()
+    KeyboardCardContent(state = state, onIntent = vm::handle)
+}
+
+/** Stateless device keyboard card. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun KeyboardCardContent(state: RemoteControlViewState, onIntent: (RemoteControlIntent) -> Unit) {
     var text by remember { mutableStateOf("") }
 
     fun sendText() {
         if (state.enabled && text.isNotEmpty() && !state.busy) {
-            vm.handle(RemoteControlIntent.Type(text))
+            onIntent(RemoteControlIntent.Type(text))
             text = ""
         }
     }
@@ -98,7 +105,7 @@ fun KeyboardCard(graph: AppGraph) {
             }
 
             OutlinedButton(
-                onClick = { vm.handle(RemoteControlIntent.Press(SystemKey.Enter)) },
+                onClick = { onIntent(RemoteControlIntent.Press(SystemKey.Enter)) },
                 enabled = state.enabled && !state.busy,
             ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardReturn, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -107,7 +114,7 @@ fun KeyboardCard(graph: AppGraph) {
             }
 
             OutlinedButton(
-                onClick = { vm.handle(RemoteControlIntent.Press(SystemKey.Delete)) },
+                onClick = { onIntent(RemoteControlIntent.Press(SystemKey.Delete)) },
                 enabled = state.enabled && !state.busy,
             ) {
                 Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -116,7 +123,7 @@ fun KeyboardCard(graph: AppGraph) {
             }
 
             OutlinedButton(
-                onClick = { vm.handle(RemoteControlIntent.Press(SystemKey.Tab)) },
+                onClick = { onIntent(RemoteControlIntent.Press(SystemKey.Tab)) },
                 enabled = state.enabled && !state.busy,
             ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardTab, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -125,7 +132,7 @@ fun KeyboardCard(graph: AppGraph) {
             }
 
             OutlinedButton(
-                onClick = { vm.handle(RemoteControlIntent.Press(SystemKey.Space)) },
+                onClick = { onIntent(RemoteControlIntent.Press(SystemKey.Space)) },
                 enabled = state.enabled && !state.busy,
             ) {
                 Icon(Icons.Filled.SpaceBar, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -150,7 +157,7 @@ fun KeyboardCard(graph: AppGraph) {
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { vm.handle(RemoteControlIntent.DismissError) }) {
+                TextButton(onClick = { onIntent(RemoteControlIntent.DismissError) }) {
                     Text("Dismiss", color = MaterialTheme.colorScheme.error)
                 }
             }

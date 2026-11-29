@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -47,6 +48,9 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
 import io.github.raghavsatyadev.androidworld.core.application.emulator.EmulatorMessage
 import io.github.raghavsatyadev.androidworld.core.application.emulator.EmulatorsIntent
 import io.github.raghavsatyadev.androidworld.core.application.emulator.EmulatorsState
+import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesIntent
+import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesState
+import io.github.raghavsatyadev.androidworld.core.domain.emulator.Avd
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.FormFactor
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 
@@ -61,6 +65,29 @@ fun EmulatorsScreen(module: EmulatorsModule) {
         vm.handle(EmulatorsIntent.SetVisible(true))
         onDispose { vm.handle(EmulatorsIntent.SetVisible(false)) }
     }
+    LaunchedEffect(module.systemImages) {
+        module.systemImages.handle(SystemImagesIntent.Load)
+    }
+    EmulatorsScreenContent(
+        state = state,
+        selectedSerial = selected,
+        systemImages = systemImagesState,
+        onIntent = vm::handle,
+        onUseAvd = module::use,
+        onSystemImagesIntent = module.systemImages::handle,
+    )
+}
+
+/** Stateless AVD management and system-image installation screen. */
+@Composable
+fun EmulatorsScreenContent(
+    state: EmulatorsState,
+    selectedSerial: String?,
+    systemImages: SystemImagesState,
+    onIntent: (EmulatorsIntent) -> Unit,
+    onUseAvd: (Avd) -> Unit,
+    onSystemImagesIntent: (SystemImagesIntent) -> Unit,
+) {
     if (state.cliMissing) {
         return EmptyState(
             "Google's android CLI isn't installed, so emulators can't be managed here. Install it from developer.android.com/tools/agents.",
@@ -68,26 +95,26 @@ fun EmulatorsScreen(module: EmulatorsModule) {
         )
     }
     ControlsPage {
-        MessageBanner(state.message) { vm.handle(EmulatorsIntent.DismissMessage) }
+        MessageBanner(state.message) { onIntent(EmulatorsIntent.DismissMessage) }
         SectionCard(
             "Virtual devices",
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Without a window", style = MaterialTheme.typography.labelLarge)
-                    Switch(state.headless, { vm.handle(EmulatorsIntent.SetHeadless(it)) })
-                    RefreshButton { vm.handle(EmulatorsIntent.Refresh) }
+                    Switch(state.headless, { onIntent(EmulatorsIntent.SetHeadless(it)) })
+                    RefreshButton { onIntent(EmulatorsIntent.Refresh) }
                 }
             },
         ) {
-            AvdList(state, selected, vm::handle, module)
+            AvdList(state, selectedSerial, onIntent, onUseAvd)
         }
-        CreateCard(state, systemImagesState.installed, vm::handle)
-        SystemImagesCard(module.systemImages)
+        CreateCard(state, systemImages.installed, onIntent)
+        SystemImagesCardContent(systemImages, onSystemImagesIntent)
     }
 }
 
 @Composable
-private fun AvdList(state: EmulatorsState, selected: String?, onIntent: (EmulatorsIntent) -> Unit, module: EmulatorsModule) {
+private fun AvdList(state: EmulatorsState, selected: String?, onIntent: (EmulatorsIntent) -> Unit, onUseAvd: (Avd) -> Unit) {
     when {
         state.loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LoadingIndicator(Modifier.size(32.dp))
@@ -106,7 +133,7 @@ private fun AvdList(state: EmulatorsState, selected: String?, onIntent: (Emulato
                         busy = state.busy[avd.id],
                         inUse = avd.serial != null && avd.serial == selected,
                         onIntent = onIntent,
-                        onUse = { module.use(avd) },
+                        onUse = { onUseAvd(avd) },
                     )
                 }
             }

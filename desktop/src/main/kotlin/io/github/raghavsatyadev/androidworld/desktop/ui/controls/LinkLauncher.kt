@@ -40,15 +40,30 @@ import io.github.raghavsatyadev.androidworld.core.application.deeplinks.LaunchBa
 @Composable
 fun LinkLauncherScreen(controls: DeviceControlsModule) {
     val eligible by controls.eligible.collectAsState()
-    if (!eligible) return NoDevice()
     val state by controls.links.state.collectAsState()
-    val onIntent = controls.links::handle
+    LinkLauncherScreenContent(
+        eligible = eligible,
+        state = state,
+        onIntent = controls.links::handle,
+        onCopy = controls.copy,
+    )
+}
+
+/** Stateless deep-link launcher and history screen. */
+@Composable
+fun LinkLauncherScreenContent(
+    eligible: Boolean,
+    state: DeepLinkLauncherState,
+    onIntent: (DeepLinkLauncherIntent) -> Unit,
+    onCopy: (String, String) -> Unit,
+) {
+    if (!eligible) return NoDevice()
     ControlsPage {
         SectionCard("Open a link") {
             LinkForm(state, onIntent)
             HandlersLine(state)
-            ResultBanner(state, onIntent, controls.copy)
-            CommandPreview(state, onIntent, controls.copy)
+            ResultBanner(state, onIntent, onCopy)
+            CommandPreview(state, onIntent, onCopy)
         }
         LinkHistory(state, onIntent)
     }

@@ -97,11 +97,24 @@ fun rememberInstallGuideState() = remember { InstallGuideState() }
 /** Shows the guide dialog while [state] has a tool open. */
 @Composable
 fun InstallGuideHost(graph: AppGraph, state: InstallGuideState) {
-    state.open?.let { tool -> ToolInstallGuideDialog(graph, tool) { state.open = null } }
+    InstallGuideHost(state = state, onCommandCopied = { graph.toast("Command copied") })
+}
+
+/** Stateless host showing the install guide dialog while [state] has a tool open. */
+@Composable
+fun InstallGuideHost(state: InstallGuideState, onCommandCopied: () -> Unit) {
+    state.open?.let { tool ->
+        ToolInstallGuideDialog(tool = tool, onCommandCopied = onCommandCopied) { state.open = null }
+    }
 }
 
 @Composable
 fun ToolInstallGuideDialog(graph: AppGraph, tool: ToolId, onDismiss: () -> Unit) {
+    ToolInstallGuideDialog(tool = tool, onCommandCopied = { graph.toast("Command copied") }, onDismiss = onDismiss)
+}
+
+@Composable
+fun ToolInstallGuideDialog(tool: ToolId, onCommandCopied: () -> Unit, onDismiss: () -> Unit) {
     val guide = guideFor(tool)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -113,11 +126,11 @@ fun ToolInstallGuideDialog(graph: AppGraph, tool: ToolId, onDismiss: () -> Unit)
             ) {
                 Text(guide.what, style = MaterialTheme.typography.bodyMedium)
                 GuideHeading("Windows")
-                CommandRow(graph, guide.winget)
+                CommandRow(guide.winget, onCommandCopied)
                 GuideHeading("macOS (Homebrew)")
-                CommandRow(graph, guide.brew)
+                CommandRow(guide.brew, onCommandCopied)
                 GuideHeading("Linux (Debian, Ubuntu)")
-                CommandRow(graph, guide.apt)
+                CommandRow(guide.apt, onCommandCopied)
                 guide.aptNote?.let { Hint(it) }
                 GuideHeading("Or download it")
                 TextButton(onClick = { openInBrowser(guide.downloadUrl) }) {
@@ -152,7 +165,7 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun CommandRow(graph: AppGraph, command: String) {
+private fun CommandRow(command: String, onCommandCopied: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
@@ -162,7 +175,7 @@ private fun CommandRow(graph: AppGraph, command: String) {
         SelectionContainer(Modifier.weight(1f)) {
             Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
         }
-        IconButton(onClick = { copyText(command); graph.toast("Command copied") }) {
+        IconButton(onClick = { copyText(command); onCommandCopied() }) {
             Icon(Icons.Filled.ContentCopy, "Copy command", Modifier.size(18.dp))
         }
     }
@@ -171,9 +184,15 @@ private fun CommandRow(graph: AppGraph, command: String) {
 /** A "How to install" link that opens the install guide for [tool]. */
 @Composable
 fun HowToInstallLink(graph: AppGraph, tool: ToolId) {
+    HowToInstallLink(tool = tool, onCommandCopied = { graph.toast("Command copied") })
+}
+
+/** A stateless-backed "How to install" link that opens the install guide for [tool]. */
+@Composable
+fun HowToInstallLink(tool: ToolId, onCommandCopied: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) { Text("How to install ${tool.name.lowercase()}") }
-    if (open) ToolInstallGuideDialog(graph, tool) { open = false }
+    if (open) ToolInstallGuideDialog(tool = tool, onCommandCopied = onCommandCopied) { open = false }
 }
 
 /** Returns the first of [tools] the app cannot find, re-checked whenever [key] changes; null while checking or when all are found. */

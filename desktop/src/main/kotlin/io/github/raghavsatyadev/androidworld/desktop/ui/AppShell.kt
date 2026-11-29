@@ -49,17 +49,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarIntent
+import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
+import io.github.raghavsatyadev.androidworld.core.application.feedback.FeedbackIntent
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
-import io.github.raghavsatyadev.androidworld.desktop.ui.pairing.WifiPairingDialogHost
+import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
-import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Area
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Location
-import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Navigator
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Section
-import io.github.raghavsatyadev.androidworld.core.application.feedback.FeedbackIntent
+import io.github.raghavsatyadev.androidworld.desktop.ui.pairing.WifiPairingDialogHost
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -67,11 +69,42 @@ import kotlinx.coroutines.launch
 fun AppShell(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Unit) {
     val location by graph.navigator.location.collectAsState()
     val mcpStatus by graph.mcp.status.collectAsState()
+    val deviceBarState by graph.deviceBar.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     Toasts(graph, snackbar)
 
+    AppShellContent(
+        location = location,
+        mcpStatus = mcpStatus,
+        deviceBarState = deviceBarState,
+        onOpenArea = graph.navigator::open,
+        onSelectSection = graph.navigator::select,
+        onDeviceBarIntent = graph.deviceBar::handle,
+        snackbar = snackbar,
+    ) {
+        AnimatedContent(location, transitionSpec = fadeThrough(), contentKey = { it.encode() }) { at ->
+            Destinations(graph, at, darkTheme, onDarkTheme)
+        }
+    }
+    ConfirmDialogHost(graph.confirmations)
+    WifiPairingDialogHost(graph)
+}
+
+/** Stateless shell chrome: navigation rail, top header with MCP status & device bar, section tabs, and content area. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun AppShellContent(
+    location: Location,
+    mcpStatus: McpStatus,
+    deviceBarState: DeviceBarViewState,
+    onOpenArea: (Area) -> Unit,
+    onSelectSection: (Section) -> Unit,
+    onDeviceBarIntent: (DeviceBarIntent) -> Unit,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    content: @Composable () -> Unit,
+) {
     Row(Modifier.fillMaxSize()) {
-        Rail(graph.navigator, location, mcpRunning = mcpStatus.running)
+        Rail(location = location, mcpRunning = mcpStatus.running, onOpenArea = onOpenArea)
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
@@ -89,29 +122,25 @@ fun AppShell(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Un
                                     modifier = Modifier.padding(end = 16.dp),
                                 )
                             }
-                            DeviceBar(graph.deviceBar)
+                            DeviceBarContent(deviceBarState, onDeviceBarIntent)
                         }
                         AnimatedVisibility(location.area.sections.size > 1, enter = reveal(), exit = conceal()) {
-                            SectionTabs(location, graph.navigator::select)
+                            SectionTabs(location, onSelectSection)
                         }
                     }
                 }
             },
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
-                AnimatedContent(location, transitionSpec = fadeThrough(), contentKey = { it.encode() }) { at ->
-                    Destinations(graph, at, darkTheme, onDarkTheme)
-                }
+                content()
             }
         }
     }
-    ConfirmDialogHost(graph.confirmations)
-    WifiPairingDialogHost(graph)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Rail(navigator: Navigator, location: Location, mcpRunning: Boolean) {
+private fun Rail(location: Location, mcpRunning: Boolean, onOpenArea: (Area) -> Unit) {
     val state = rememberWideNavigationRailState(WideNavigationRailValue.Collapsed)
     val scope = rememberCoroutineScope()
     val expanded = state.targetValue == WideNavigationRailValue.Expanded
@@ -135,7 +164,7 @@ private fun Rail(navigator: Navigator, location: Location, mcpRunning: Boolean) 
                 WideNavigationRailItem(
                     railExpanded = expanded,
                     selected = location.area == area,
-                    onClick = { navigator.open(area) },
+                    onClick = { onOpenArea(area) },
                     icon = {
                         if (area == Area.Settings && mcpRunning) {
                             BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { Icon(area.icon, null) }

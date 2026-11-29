@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsController
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsIntent
+import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsState
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatFilterUpdate
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogSeverity
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogcatEntry
@@ -58,7 +59,6 @@ fun LogcatScreen(controller: LogcatControlsController) {
     val state by controller.state.collectAsState()
     // One immutable list swapped per batch: SnapshotStateList.removeAll is quadratic and froze the UI on busy devices.
     var rows by remember { mutableStateOf(controller.snapshot().takeLast(MAX_ROWS)) }
-    val listState = rememberLazyListState()
 
     LaunchedEffect(controller) {
         controller.filterUpdates.collect { update ->
@@ -72,13 +72,38 @@ fun LogcatScreen(controller: LogcatControlsController) {
             }
         }
     }
+
+    LogcatScreenContent(
+        state = state,
+        rows = rows,
+        onIntent = controller::handle,
+    )
+}
+
+/** Stateless logcat toolbar and streaming log list. */
+@Composable
+fun LogcatScreenContent(
+    state: LogcatControlsState,
+    rows: List<SequencedLogcatEntry>,
+    onIntent: (LogcatControlsIntent) -> Unit,
+) {
+    val listState = rememberLazyListState()
     LaunchedEffect(rows.size, state.follow) {
         if (state.follow && rows.isNotEmpty()) listState.scrollToItem(rows.lastIndex)
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Toolbar(controller, state.query, state.minSeverity, state.packageFilterOn, state.packageFilterLabel,
-            state.wrap, state.pauseState is LogcatPauseState.Paused, state.follow, state.unseen.unseenCount.toInt())
+        Toolbar(
+            onIntent = onIntent,
+            query = state.query,
+            min = state.minSeverity,
+            packageOn = state.packageFilterOn,
+            packageLabel = state.packageFilterLabel,
+            wrap = state.wrap,
+            paused = state.pauseState is LogcatPauseState.Paused,
+            follow = state.follow,
+            unseen = state.unseen.unseenCount.toInt(),
+        )
         Surface(
             Modifier.fillMaxSize(),
             shape = MaterialTheme.shapes.large,
@@ -104,7 +129,7 @@ fun LogcatScreen(controller: LogcatControlsController) {
 
 @Composable
 private fun Toolbar(
-    c: LogcatControlsController,
+    onIntent: (LogcatControlsIntent) -> Unit,
     query: String,
     min: LogSeverity?,
     packageOn: Boolean,
@@ -117,7 +142,7 @@ private fun Toolbar(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = query,
-            onValueChange = { c.handle(LogcatControlsIntent.SetQuery(it)) },
+            onValueChange = { onIntent(LogcatControlsIntent.SetQuery(it)) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             placeholder = { Text("Filter: text, tag:Foo, level:W") },
             singleLine = true,
@@ -127,28 +152,28 @@ private fun Toolbar(
         listOf(LogSeverity.VERBOSE, LogSeverity.DEBUG, LogSeverity.INFO, LogSeverity.WARN, LogSeverity.ERROR).forEach { level ->
             FilterChip(
                 selected = (min ?: LogSeverity.VERBOSE) == level,
-                onClick = { c.handle(LogcatControlsIntent.SetMinSeverity(if (level == LogSeverity.VERBOSE) null else level)) },
+                onClick = { onIntent(LogcatControlsIntent.SetMinSeverity(if (level == LogSeverity.VERBOSE) null else level)) },
                 label = { Text(level.name.first().toString()) },
             )
         }
         FilterChip(
             selected = packageOn,
-            onClick = { c.handle(LogcatControlsIntent.TogglePackageFilter) },
+            onClick = { onIntent(LogcatControlsIntent.TogglePackageFilter) },
             leadingIcon = { Icon(Icons.Filled.FilterAlt, null) },
             label = { Text(packageLabel ?: "All apps", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
         Row(Modifier.weight(1f)) {}
-        IconToggleButton(checked = wrap, onCheckedChange = { c.handle(LogcatControlsIntent.ToggleWrap) }) {
+        IconToggleButton(checked = wrap, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleWrap) }) {
             Icon(Icons.AutoMirrored.Filled.WrapText, "Wrap lines")
         }
-        IconToggleButton(checked = paused, onCheckedChange = { c.handle(LogcatControlsIntent.TogglePause) }) {
+        IconToggleButton(checked = paused, onCheckedChange = { onIntent(LogcatControlsIntent.TogglePause) }) {
             Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (paused) "Resume" else "Pause")
         }
-        IconToggleButton(checked = follow, onCheckedChange = { c.handle(LogcatControlsIntent.ToggleFollow) }) {
+        IconToggleButton(checked = follow, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleFollow) }) {
             Icon(Icons.Filled.VerticalAlignBottom, "Follow")
         }
         if (unseen > 0) Text("$unseen new", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        IconButton(onClick = { c.handle(LogcatControlsIntent.ClearLocal) }) { Icon(Icons.Filled.ClearAll, "Clear") }
+        IconButton(onClick = { onIntent(LogcatControlsIntent.ClearLocal) }) { Icon(Icons.Filled.ClearAll, "Clear") }
     }
 }
 

@@ -59,22 +59,27 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlIntent
+import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlViewState
 import io.github.raghavsatyadev.androidworld.core.domain.input.SystemKey
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RemoteCard(graph: AppGraph) {
     val vm = graph.remote.remote
     val state by vm.state.collectAsState()
-    fun press(k: SystemKey) = vm.handle(RemoteControlIntent.Press(k))
+    RemoteCardContent(state = state, onPress = { vm.handle(RemoteControlIntent.Press(it)) })
+}
 
+/** Stateless remote control card with D-pad, navigation, volume, power, and media keys. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RemoteCardContent(state: RemoteControlViewState, onPress: (SystemKey) -> Unit) {
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
 
     fun pressAndRefocus(k: SystemKey) {
-        press(k)
+        onPress(k)
         focus.requestFocus()
     }
 
@@ -88,7 +93,7 @@ fun RemoteCard(graph: AppGraph) {
                             false
                         } else {
                             remoteKeyFor(e.key)?.let {
-                                press(it)
+                                onPress(it)
                                 true
                             } ?: false
                         }

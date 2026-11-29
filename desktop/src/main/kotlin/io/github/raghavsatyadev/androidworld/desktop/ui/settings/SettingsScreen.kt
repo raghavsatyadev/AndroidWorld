@@ -15,6 +15,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,48 +25,103 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.androidworld.core.application.mcp.ClaudeCodeConnection
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
+import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
+import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackSeverity
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** UI snapshot for the MCP card inside [SettingsScreenContent]. */
+data class McpSettingsUiState(
+    val status: McpStatus = McpStatus(),
+    val token: String = "",
+    val showToken: Boolean = false,
+    val connecting: Boolean = false,
+)
+
+/** UI snapshot for the Tools & capture card inside [SettingsScreenContent]. */
+data class ToolsSettingsUiState(
+    val adbPath: String = "",
+    val scrcpyPath: String = "",
+    val captureDir: String = "",
+    val bufferKb: String = "",
+    val adbOutcome: DiscoveryOutcome? = null,
+    val scrcpyOutcome: DiscoveryOutcome? = null,
+)
 
 @Composable
 fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 900.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        McpSettingsCard(graph)
-        ToolsCard(graph)
-        AppearanceCard(graph, darkTheme, onDarkTheme)
-        AboutCard()
-    }
-}
+    val mcp = graph.mcp
+    val mcpStatus by mcp.status.collectAsState()
+    val scope = rememberCoroutineScope()
+    var mcpConnecting by remember { mutableStateOf(false) }
+    var mcpToken by remember { mutableStateOf(mcp.token()) }
+    var showMcpToken by remember { mutableStateOf(false) }
 
-@Composable
-private fun ToolsCard(graph: AppGraph) {
     val initial = remember { graph.adapters.readSettingsNow() }
     var adb by remember { mutableStateOf(initial.adbPathOverride.orEmpty()) }
     var scrcpy by remember { mutableStateOf(initial.scrcpyPathOverride.orEmpty()) }
     var captureDir by remember { mutableStateOf(initial.captureDirectory.orEmpty()) }
     var bufferKb by remember { mutableStateOf(initial.logcatBufferSizeKb.toString()) }
     var refresh by remember { mutableStateOf(0) }
+    var adbOutcome by remember { mutableStateOf<DiscoveryOutcome?>(null) }
+    var scrcpyOutcome by remember { mutableStateOf<DiscoveryOutcome?>(null) }
+    LaunchedEffect(refresh) {
+        withContext(Dispatchers.IO) {
+            adbOutcome = runCatching { graph.toolLocator.locate(ToolId.Adb, forceRefresh = refresh > 0) }.getOrNull()
+            scrcpyOutcome = runCatching { graph.toolLocator.locate(ToolId.Scrcpy, forceRefresh = refresh > 0) }.getOrNull()
+        }
+    }
+
+    var copyScreenshots by remember { mutableStateOf(graph.store.state.copyScreenshotsToClipboard) }
     val guide = rememberInstallGuideState()
-    val scope = rememberCoroutineScope()
     InstallGuideHost(graph, guide)
-    SectionCard(title = "Tools and capture") {
-        Text(
-            "Leave a path empty to find it from ANDROID_HOME, the default SDK folder or PATH.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ToolPathField(graph, ToolId.Adb, "adb path", adb, { adb = it }, refresh) { guide.open = ToolId.Adb }
-        ToolPathField(graph, ToolId.Scrcpy, "scrcpy path", scrcpy, { scrcpy = it }, refresh) { guide.open = ToolId.Scrcpy }
-        OutlinedTextField(captureDir, { captureDir = it }, label = { Text("Screenshot folder") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            bufferKb, { bufferKb = it.filter(Char::isDigit) }, label = { Text("Logcat buffer (KB)") }, singleLine = true,
-            modifier = Modifier.widthIn(max = 240.dp),
-        )
-        Button(onClick = {
+
+    SettingsScreenContent(
+        mcpState = McpSettingsUiState(mcpStatus, mcpToken, showMcpToken, mcpConnecting),
+        toolsState = ToolsSettingsUiState(adb, scrcpy, captureDir, bufferKb, adbOutcome, scrcpyOutcome),
+        copyScreenshots = copyScreenshots,
+        darkTheme = darkTheme,
+        onMcpAccessChange = mcp::setAccess,
+        onToggleShowMcpToken = { showMcpToken = !showMcpToken },
+        onCopyMcpUrl = {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(mcpStatus.url.orEmpty()), null)
+            graph.toast("URL copied")
+        },
+        onCopyMcpToken = {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(mcpToken), null)
+            graph.toast("Token copied")
+        },
+        onRegenerateMcpToken = {
+            mcpToken = mcp.regenerateToken()
+            graph.toast("New token; connected agents must reconnect")
+        },
+        onConnectClaudeCode = {
+            mcpConnecting = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { mcp.connectClaudeCode() }
+                mcpConnecting = false
+                when (result) {
+                    ClaudeCodeConnection.Connected -> graph.toast("Added to Claude Code as \"androidworld\"", FeedbackSeverity.Success)
+                    ClaudeCodeConnection.CliNotFound -> graph.toast("Claude Code CLI not found on PATH", FeedbackSeverity.Warning)
+                    is ClaudeCodeConnection.Failed -> graph.toast(result.reason, FeedbackSeverity.Error)
+                }
+            }
+        },
+        onAdbChange = { adb = it },
+        onScrcpyChange = { scrcpy = it },
+        onCaptureDirChange = { captureDir = it },
+        onBufferKbChange = { bufferKb = it.filter(Char::isDigit) },
+        onHelpTool = { guide.open = it },
+        onSaveTools = {
             val saving = graph.saveSettings {
                 it.copy(
                     adbPathOverride = adb.trim().ifEmpty { null },
@@ -75,20 +132,109 @@ private fun ToolsCard(graph: AppGraph) {
             }
             graph.toast("Settings saved")
             scope.launch { saving?.join(); refresh++ }
-        }) { Text("Save") }
+        },
+        onCopyScreenshotsChange = { value ->
+            copyScreenshots = value
+            graph.store.update { it.copy(copyScreenshotsToClipboard = value) }
+        },
+        onDarkTheme = onDarkTheme,
+    )
+}
+
+/** Stateless Settings screen showing MCP server, tool paths, appearance, and about cards. */
+@Composable
+fun SettingsScreenContent(
+    mcpState: McpSettingsUiState,
+    toolsState: ToolsSettingsUiState,
+    copyScreenshots: Boolean,
+    darkTheme: Boolean?,
+    onMcpAccessChange: (McpAccess) -> Unit,
+    onToggleShowMcpToken: () -> Unit,
+    onCopyMcpUrl: () -> Unit,
+    onCopyMcpToken: () -> Unit,
+    onRegenerateMcpToken: () -> Unit,
+    onConnectClaudeCode: () -> Unit,
+    onAdbChange: (String) -> Unit,
+    onScrcpyChange: (String) -> Unit,
+    onCaptureDirChange: (String) -> Unit,
+    onBufferKbChange: (String) -> Unit,
+    onHelpTool: (ToolId) -> Unit,
+    onSaveTools: () -> Unit,
+    onCopyScreenshotsChange: (Boolean) -> Unit,
+    onDarkTheme: (Boolean?) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 900.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        McpSettingsCardContent(
+            status = mcpState.status,
+            token = mcpState.token,
+            showToken = mcpState.showToken,
+            connecting = mcpState.connecting,
+            onAccessChange = onMcpAccessChange,
+            onToggleShowToken = onToggleShowMcpToken,
+            onCopyUrl = onCopyMcpUrl,
+            onCopyToken = onCopyMcpToken,
+            onRegenerateToken = onRegenerateMcpToken,
+            onConnectClaudeCode = onConnectClaudeCode,
+        )
+        ToolsCardContent(
+            state = toolsState,
+            onAdbChange = onAdbChange,
+            onScrcpyChange = onScrcpyChange,
+            onCaptureDirChange = onCaptureDirChange,
+            onBufferKbChange = onBufferKbChange,
+            onHelpTool = onHelpTool,
+            onSave = onSaveTools,
+        )
+        AppearanceCardContent(
+            copyScreenshots = copyScreenshots,
+            darkTheme = darkTheme,
+            onCopyScreenshotsChange = onCopyScreenshotsChange,
+            onDarkTheme = onDarkTheme,
+        )
+        AboutCard()
     }
 }
 
 @Composable
-private fun AppearanceCard(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Unit) {
-    var copy by remember { mutableStateOf(graph.store.state.copyScreenshotsToClipboard) }
+private fun ToolsCardContent(
+    state: ToolsSettingsUiState,
+    onAdbChange: (String) -> Unit,
+    onScrcpyChange: (String) -> Unit,
+    onCaptureDirChange: (String) -> Unit,
+    onBufferKbChange: (String) -> Unit,
+    onHelpTool: (ToolId) -> Unit,
+    onSave: () -> Unit,
+) {
+    SectionCard(title = "Tools and capture") {
+        Text(
+            "Leave a path empty to find it from ANDROID_HOME, the default SDK folder or PATH.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ToolPathFieldContent(ToolId.Adb, "adb path", state.adbPath, onAdbChange, state.adbOutcome) { onHelpTool(ToolId.Adb) }
+        ToolPathFieldContent(ToolId.Scrcpy, "scrcpy path", state.scrcpyPath, onScrcpyChange, state.scrcpyOutcome) { onHelpTool(ToolId.Scrcpy) }
+        OutlinedTextField(state.captureDir, onCaptureDirChange, label = { Text("Screenshot folder") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            state.bufferKb, onBufferKbChange, label = { Text("Logcat buffer (KB)") }, singleLine = true,
+            modifier = Modifier.widthIn(max = 240.dp),
+        )
+        Button(onClick = onSave) { Text("Save") }
+    }
+}
+
+@Composable
+private fun AppearanceCardContent(
+    copyScreenshots: Boolean,
+    darkTheme: Boolean?,
+    onCopyScreenshotsChange: (Boolean) -> Unit,
+    onDarkTheme: (Boolean?) -> Unit,
+) {
     SectionCard(title = "Appearance and behaviour") {
-        SwitchRow("Copy screenshots to the clipboard", copy) { v ->
-            copy = v
-            graph.store.update { it.copy(copyScreenshotsToClipboard = v) }
-        }
+        SwitchRow("Copy screenshots to the clipboard", copyScreenshots, onCopyScreenshotsChange)
         SwitchRow("Follow system theme", darkTheme == null) { follow -> onDarkTheme(if (follow) null else false) }
-        if (darkTheme != null) SwitchRow("Dark theme", darkTheme) { onDarkTheme(it) }
+        if (darkTheme != null) SwitchRow("Dark theme", darkTheme, onDarkTheme)
     }
 }
 

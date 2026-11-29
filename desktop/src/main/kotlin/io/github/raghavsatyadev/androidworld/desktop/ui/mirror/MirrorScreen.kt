@@ -58,12 +58,14 @@ import io.github.raghavsatyadev.androidworld.desktop.persistence.StoredState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.DesktopRevealInFileManager
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.SettingsBackedCaptureDestination
+import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingIntent
+import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingViewState
 import io.github.raghavsatyadev.androidworld.core.domain.capture.TimestampFileNamePolicy
-import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackAction
-import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackSeverity
 import io.github.raghavsatyadev.androidworld.core.domain.device.SelectedDeviceState
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
+import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackAction
+import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackSeverity
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -76,8 +78,27 @@ import kotlinx.coroutines.withContext
 fun MirrorScreen(graph: AppGraph) {
     val selected by graph.selectedDevice.state.collectAsState()
     val serial = (selected as? SelectedDeviceState.Online)?.device?.serial?.value
+    val recordingState by graph.recording.state.collectAsState()
     if (serial == null) {
-        EmptyState("Pick an online device from the menu at the top right to share its screen.", icon = Icons.Filled.PhoneAndroid)
+        MirrorScreenContent(
+            serial = null,
+            running = false,
+            frame = null,
+            error = null,
+            missingTool = null,
+            updateWarning = null,
+            options = ShareOptions(),
+            auto = true,
+            recordingState = recordingState,
+            onToggleShare = {},
+            onKey = {},
+            onTouch = { _, _, _, _, _ -> },
+            onRecordingIntent = {},
+            onAuto = {},
+            onOptions = {},
+            onSnapshot = {},
+            onRotate = {},
+        )
         return
     }
     val mirror = remember(serial) { ScrcpyMirror() }
@@ -153,21 +174,87 @@ fun MirrorScreen(graph: AppGraph) {
         }
     }
 
+    MirrorScreenContent(
+        serial = serial,
+        running = running,
+        frame = frame,
+        error = error,
+        missingTool = missing,
+        updateWarning = updateWarning,
+        options = options,
+        auto = auto,
+        recordingState = recordingState,
+        onToggleShare = {
+            if (running) {
+                running = false
+                frame = null
+            } else {
+                running = true
+            }
+        },
+        onKey = mirror::key,
+        onTouch = mirror::touch,
+        onRecordingIntent = graph.recording::handle,
+        onAuto = { on ->
+            auto = on
+            graph.store.update { it.copy(shareAuto = on) }
+        },
+        onOptions = { picked ->
+            // A hand-picked setting would be overwritten at the next check, so it turns Auto off.
+            auto = false
+            graph.store.update { it.copy(shareAuto = false) }
+            apply(picked)
+        },
+        onSnapshot = { frame?.let { image -> scope.launch { saveFrame(graph, image) } } },
+        onRotate = mirror::rotate,
+        onViewSizeChange = { viewSize = it },
+        onCommandCopied = { graph.toast("Command copied") },
+    )
+}
+
+/** Stateless screen-sharing workspace: toolbar, stream controls, recording strip, and device canvas. */
+@Composable
+fun MirrorScreenContent(
+    serial: String?,
+    running: Boolean,
+    frame: ImageBitmap?,
+    error: String?,
+    missingTool: ToolId?,
+    updateWarning: String?,
+    options: ShareOptions,
+    auto: Boolean,
+    recordingState: RecordingViewState,
+    onToggleShare: () -> Unit,
+    onKey: (Int) -> Unit,
+    onTouch: (Int, Int, Int, Int, Int) -> Unit,
+    onRecordingIntent: (RecordingIntent) -> Unit,
+    onAuto: (Boolean) -> Unit,
+    onOptions: (ShareOptions) -> Unit,
+    onSnapshot: () -> Unit,
+    onRotate: () -> Unit,
+    onViewSizeChange: (IntSize) -> Unit = {},
+    onCommandCopied: () -> Unit = {},
+) {
+    if (serial == null) {
+        EmptyState("Pick an online device from the menu at the top right to share its screen.", icon = Icons.Filled.PhoneAndroid)
+        return
+    }
+
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (running) {
-                OutlinedButton(onClick = { running = false; frame = null }) {
+                OutlinedButton(onClick = onToggleShare) {
                     Icon(Icons.Filled.Stop, null); Text("  Stop sharing")
                 }
             } else {
-                Button(onClick = { running = true }) { Icon(Icons.Filled.PlayArrow, null); Text("  Share screen") }
+                Button(onClick = onToggleShare) { Icon(Icons.Filled.PlayArrow, null); Text("  Share screen") }
             }
-            FilledTonalIconButton(onClick = { mirror.key(AndroidKey.BACK) }, enabled = running) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            FilledTonalIconButton(onClick = { mirror.key(AndroidKey.HOME) }, enabled = running) { Icon(Icons.Filled.Home, "Home") }
-            FilledTonalIconButton(onClick = { mirror.key(AndroidKey.APP_SWITCH) }, enabled = running) { Icon(Icons.Filled.Apps, "Recent apps") }
-            RecordingControls(graph.recording)
+            FilledTonalIconButton(onClick = { onKey(AndroidKey.BACK) }, enabled = running) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            FilledTonalIconButton(onClick = { onKey(AndroidKey.HOME) }, enabled = running) { Icon(Icons.Filled.Home, "Home") }
+            FilledTonalIconButton(onClick = { onKey(AndroidKey.APP_SWITCH) }, enabled = running) { Icon(Icons.Filled.Apps, "Recent apps") }
+            RecordingControlsContent(recordingState, onRecordingIntent)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            missing?.let { HowToInstallLink(graph, it) }
+            missingTool?.let { HowToInstallLink(it, onCommandCopied = onCommandCopied) }
         }
         updateWarning?.let {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -180,23 +267,14 @@ fun MirrorScreen(graph: AppGraph) {
             canSnapshot = frame != null,
             options = options,
             auto = auto,
-            onAuto = { on ->
-                auto = on
-                graph.store.update { it.copy(shareAuto = on) }
-            },
-            onOptions = { picked ->
-                // A hand-picked setting would be overwritten at the next check, so it turns Auto off.
-                auto = false
-                graph.store.update { it.copy(shareAuto = false) }
-                apply(picked)
-            },
-            onSnapshot = { frame?.let { image -> scope.launch { saveFrame(graph, image) } } },
-            onRotate = mirror::rotate,
+            onAuto = onAuto,
+            onOptions = onOptions,
+            onSnapshot = onSnapshot,
+            onRotate = onRotate,
         )
-        Box(Modifier.fillMaxSize().onSizeChanged { viewSize = it }, contentAlignment = Alignment.Center) {
-            val image = frame
+        Box(Modifier.fillMaxSize().onSizeChanged(onViewSizeChange), contentAlignment = Alignment.Center) {
             when {
-                image != null && running -> DeviceFrame(image, mirror)
+                frame != null && running -> DeviceFrame(frame, onTouch)
                 running -> EmptyState("Starting screen share…", loading = true)
                 else -> EmptyState("Share the device screen here. Click and drag on it to tap and swipe.", icon = Icons.Filled.PhoneAndroid)
             }
@@ -205,7 +283,7 @@ fun MirrorScreen(graph: AppGraph) {
 }
 
 @Composable
-private fun DeviceFrame(image: ImageBitmap, mirror: ScrcpyMirror) {
+private fun DeviceFrame(image: ImageBitmap, onTouch: (Int, Int, Int, Int, Int) -> Unit) {
     var box by remember { mutableStateOf(IntSize.Zero) }
     // Maps a pointer position in the view to device-frame pixels, following ContentScale.Fit.
     fun toFrame(p: Offset): Pair<Int, Int>? {
@@ -233,15 +311,15 @@ private fun DeviceFrame(image: ImageBitmap, mirror: ScrcpyMirror) {
                         when (event.type) {
                             PointerEventType.Press -> point?.let { (x, y) ->
                                 down = true
-                                mirror.touch(TouchAction.DOWN, x, y, image.width, image.height)
+                                onTouch(TouchAction.DOWN, x, y, image.width, image.height)
                             }
                             PointerEventType.Move -> if (down && point != null) {
-                                mirror.touch(TouchAction.MOVE, point.first, point.second, image.width, image.height)
+                                onTouch(TouchAction.MOVE, point.first, point.second, image.width, image.height)
                             }
                             PointerEventType.Release -> if (down) {
                                 down = false
                                 val (x, y) = point ?: clampToFrame(change.position, box, image)
-                                mirror.touch(TouchAction.UP, x, y, image.width, image.height)
+                                onTouch(TouchAction.UP, x, y, image.width, image.height)
                             }
                         }
                         change.consume()

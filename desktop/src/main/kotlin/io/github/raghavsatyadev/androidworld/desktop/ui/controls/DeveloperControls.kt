@@ -7,6 +7,7 @@ import io.github.raghavsatyadev.androidworld.desktop.di.DeviceControlsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.display.QuickToggleFieldState
 import io.github.raghavsatyadev.androidworld.core.application.display.developer.DeveloperOptionsIntent
+import io.github.raghavsatyadev.androidworld.core.application.display.developer.DeveloperOptionsViewState
 import io.github.raghavsatyadev.androidworld.core.application.display.developer.DeveloperToggle
 import io.github.raghavsatyadev.androidworld.core.application.display.valueOrNull
 import io.github.raghavsatyadev.androidworld.core.domain.display.developer.BackgroundProcessLimit
@@ -15,9 +16,22 @@ import io.github.raghavsatyadev.androidworld.core.domain.display.developer.Backg
 @Composable
 fun DeveloperScreen(controls: DeviceControlsModule) {
     val eligible by controls.eligible.collectAsState()
-    if (!eligible) return NoDevice()
     val state by controls.developer.state.collectAsState()
-    val onIntent = controls.developer::handle
+    DeveloperScreenContent(
+        eligible = eligible,
+        state = state,
+        onIntent = controls.developer::handle,
+    )
+}
+
+/** Stateless developer options controls page. */
+@Composable
+fun DeveloperScreenContent(
+    eligible: Boolean,
+    state: DeveloperOptionsViewState,
+    onIntent: (DeveloperOptionsIntent) -> Unit,
+) {
+    if (!eligible) return NoDevice()
     ControlsPage {
         SectionCard("Developer options", trailing = { RefreshButton { onIntent(DeveloperOptionsIntent.Refresh) } }) {
             DEVELOPER_TOGGLES.forEach { (toggle, label, description) ->

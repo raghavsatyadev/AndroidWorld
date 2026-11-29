@@ -36,12 +36,12 @@ import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBr
 @Composable
 fun CommandsScreen(module: CommandsModule) {
     val state by module.browser.state.collectAsState()
-    CommandBrowser(state, module.browser::handle)
+    CommandsScreenContent(state, module.browser::handle)
 }
 
 /** The command catalog: search, category chips, and one expandable card per command. Stateless. */
 @Composable
-internal fun CommandBrowser(state: CommandBrowserState, onIntent: (CommandBrowserIntent) -> Unit) {
+fun CommandsScreenContent(state: CommandBrowserState, onIntent: (CommandBrowserIntent) -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
         BrowserHeader(state, onIntent)
         if (state.entries.isEmpty()) {

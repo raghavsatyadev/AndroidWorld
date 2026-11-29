@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarIntent
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarPresentation
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewModel
+import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionKind
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionState
 
@@ -47,6 +48,12 @@ private fun kindIcon(kind: DeviceConnectionKind): ImageVector = when (kind) {
 @Composable
 fun DeviceBar(viewModel: DeviceBarViewModel) {
     val state by viewModel.state.collectAsState()
+    DeviceBarContent(state = state, onIntent = viewModel::handle)
+}
+
+/** Stateless device selector pill, dropdown picker, and refresh indicator. */
+@Composable
+fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> Unit) {
     val (label, icon) = when (val bar = state.bar) {
         DeviceBarPresentation.Loading -> "Looking for devices…" to Icons.Filled.PhoneAndroid
         DeviceBarPresentation.NoDevice -> "No device connected" to Icons.Filled.PhoneAndroid
@@ -58,7 +65,7 @@ fun DeviceBar(viewModel: DeviceBarViewModel) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box {
-            FilledTonalButton(onClick = { viewModel.handle(DeviceBarIntent.OpenPicker) }) {
+            FilledTonalButton(onClick = { onIntent(DeviceBarIntent.OpenPicker) }) {
                 Icon(icon, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(label, maxLines = 1)
@@ -66,7 +73,7 @@ fun DeviceBar(viewModel: DeviceBarViewModel) {
             }
             DropdownMenu(
                 expanded = state.picker.isOpen,
-                onDismissRequest = { viewModel.handle(DeviceBarIntent.ClosePicker) },
+                onDismissRequest = { onIntent(DeviceBarIntent.ClosePicker) },
                 shape = MaterialTheme.shapes.large,
             ) {
                 if (state.picker.items.isEmpty()) {
@@ -86,7 +93,7 @@ fun DeviceBar(viewModel: DeviceBarViewModel) {
                                 )
                             }
                         },
-                        onClick = { viewModel.handle(DeviceBarIntent.SelectDevice(item.serial)) },
+                        onClick = { onIntent(DeviceBarIntent.SelectDevice(item.serial)) },
                     )
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -94,8 +101,8 @@ fun DeviceBar(viewModel: DeviceBarViewModel) {
                     leadingIcon = { Icon(Icons.Filled.Wifi, null) },
                     text = { Text("Pair device over Wi-Fi…") },
                     onClick = {
-                        viewModel.handle(DeviceBarIntent.ClosePicker)
-                        viewModel.handle(DeviceBarIntent.RequestPairOverWifi)
+                        onIntent(DeviceBarIntent.ClosePicker)
+                        onIntent(DeviceBarIntent.RequestPairOverWifi)
                     },
                 )
             }
@@ -103,7 +110,7 @@ fun DeviceBar(viewModel: DeviceBarViewModel) {
         if (state.isRefreshing) {
             LoadingIndicator(Modifier.padding(start = 4.dp).size(36.dp))
         } else {
-            IconButton(onClick = { viewModel.handle(DeviceBarIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh devices") }
+            IconButton(onClick = { onIntent(DeviceBarIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh devices") }
         }
     }
 }

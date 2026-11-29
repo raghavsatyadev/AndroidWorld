@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.emulator.screen.EmulatorScreenIntent
+import io.github.raghavsatyadev.androidworld.core.application.emulator.screen.EmulatorScreenState
 import io.github.raghavsatyadev.androidworld.core.application.emulator.screen.EmulatorScreenStatus
 import io.github.raghavsatyadev.androidworld.core.domain.device.SelectedDeviceState
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.EmulatorKeys
@@ -52,17 +53,15 @@ import kotlinx.coroutines.withContext
 fun EmulatorScreen(graph: AppGraph) {
     val selected by graph.selectedDevice.state.collectAsState()
     val serial = (selected as? SelectedDeviceState.Online)?.device?.serial?.value
-    if (serial == null) {
-        EmptyState(
-            "Pick an online device from the menu at the top right to share its screen.",
-            icon = Icons.Filled.PhoneAndroid,
-        )
-        return
-    }
-    if (!serial.startsWith("emulator-")) {
-        EmptyState(
-            "The embedded screen works with emulators only. Use Share for phones.",
-            icon = Icons.Filled.PhoneAndroid,
+    if (serial == null || !serial.startsWith("emulator-")) {
+        EmulatorScreenContent(
+            serial = serial,
+            state = EmulatorScreenState(),
+            skinLayout = null,
+            skinBackground = null,
+            showFrame = true,
+            onToggleFrame = {},
+            onIntent = {},
         )
         return
     }
@@ -108,6 +107,43 @@ fun EmulatorScreen(graph: AppGraph) {
     }
     val (skinLayout, skinBackground) = skinPair
 
+    EmulatorScreenContent(
+        serial = serial,
+        state = state,
+        skinLayout = skinLayout,
+        skinBackground = skinBackground,
+        showFrame = showFrame,
+        onToggleFrame = { showFrame = !showFrame },
+        onIntent = vm::handle,
+    )
+}
+
+/** Stateless embedded emulator screen viewer, controls, and foldable posture strip. */
+@Composable
+fun EmulatorScreenContent(
+    serial: String?,
+    state: EmulatorScreenState,
+    skinLayout: SkinLayout?,
+    skinBackground: ImageBitmap?,
+    showFrame: Boolean,
+    onToggleFrame: () -> Unit,
+    onIntent: (EmulatorScreenIntent) -> Unit,
+) {
+    if (serial == null) {
+        EmptyState(
+            "Pick an online device from the menu at the top right to share its screen.",
+            icon = Icons.Filled.PhoneAndroid,
+        )
+        return
+    }
+    if (!serial.startsWith("emulator-")) {
+        EmptyState(
+            "The embedded screen works with emulators only. Use Share for phones.",
+            icon = Icons.Filled.PhoneAndroid,
+        )
+        return
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -117,24 +153,24 @@ fun EmulatorScreen(graph: AppGraph) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalIconButton(onClick = { vm.handle(EmulatorScreenIntent.Key(EmulatorKeys.BACK)) }) {
+            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.BACK)) }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
             }
-            FilledTonalIconButton(onClick = { vm.handle(EmulatorScreenIntent.Key(EmulatorKeys.HOME)) }) {
+            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.HOME)) }) {
                 Icon(Icons.Filled.Home, "Home")
             }
-            FilledTonalIconButton(onClick = { vm.handle(EmulatorScreenIntent.Key(EmulatorKeys.RECENTS)) }) {
+            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.RECENTS)) }) {
                 Icon(Icons.Filled.Apps, "Recent apps")
             }
-            FilledTonalIconButton(onClick = { vm.handle(EmulatorScreenIntent.RotateLeft) }) {
+            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateLeft) }) {
                 Icon(Icons.Filled.RotateLeft, "Rotate left")
             }
-            FilledTonalIconButton(onClick = { vm.handle(EmulatorScreenIntent.RotateRight) }) {
+            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateRight) }) {
                 Icon(Icons.Filled.RotateRight, "Rotate right")
             }
             FilterChip(
                 selected = showFrame,
-                onClick = { showFrame = !showFrame },
+                onClick = onToggleFrame,
                 label = { Text("Frame") },
             )
             when (val status = state.status) {
@@ -164,7 +200,7 @@ fun EmulatorScreen(graph: AppGraph) {
                 for (posture in hw.postures) {
                     FilterChip(
                         selected = state.posture == posture,
-                        onClick = { vm.handle(EmulatorScreenIntent.SetPosture(posture)) },
+                        onClick = { onIntent(EmulatorScreenIntent.SetPosture(posture)) },
                         label = { Text(posture.label) },
                     )
                 }
@@ -182,9 +218,9 @@ fun EmulatorScreen(graph: AppGraph) {
                     skin = if (showFrame) skinLayout else null,
                     background = if (showFrame) skinBackground else null,
                     onPointer = { x, y, shown, pressed ->
-                        vm.handle(EmulatorScreenIntent.Pointer(x, y, shown, pressed))
+                        onIntent(EmulatorScreenIntent.Pointer(x, y, shown, pressed))
                     },
-                    onKey = { vm.handle(it) },
+                    onKey = onIntent,
                 )
                 state.status is EmulatorScreenStatus.Connecting -> EmptyState(
                     "Connecting to emulator…",

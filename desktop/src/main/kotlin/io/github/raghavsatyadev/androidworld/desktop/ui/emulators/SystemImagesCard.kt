@@ -44,6 +44,7 @@ import io.github.raghavsatyadev.androidworld.core.application.sdk.ImageMessage
 import io.github.raghavsatyadev.androidworld.core.application.sdk.ImageTask
 import io.github.raghavsatyadev.androidworld.core.application.sdk.ImageTaskKind
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesIntent
+import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesState
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesViewModel
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
@@ -60,6 +61,12 @@ import kotlinx.coroutines.delay
 fun SystemImagesCard(vm: SystemImagesViewModel) {
     val state by vm.state.collectAsState()
     LaunchedEffect(vm) { vm.handle(SystemImagesIntent.Load) }
+    SystemImagesCardContent(state = state, onIntent = vm::handle)
+}
+
+/** Stateless system images card. */
+@Composable
+fun SystemImagesCardContent(state: SystemImagesState, onIntent: (SystemImagesIntent) -> Unit) {
     if (state.cliMissing) {
         SectionCard("System images") {
             Caption(
@@ -74,13 +81,13 @@ fun SystemImagesCard(vm: SystemImagesViewModel) {
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("All ABIs", style = MaterialTheme.typography.labelLarge)
-                Switch(state.showAllAbis, { vm.handle(SystemImagesIntent.SetShowAllAbis(it)) })
-                RefreshButton { vm.handle(SystemImagesIntent.Refresh) }
+                Switch(state.showAllAbis, { onIntent(SystemImagesIntent.SetShowAllAbis(it)) })
+                RefreshButton { onIntent(SystemImagesIntent.Refresh) }
             }
         },
     ) {
-        MessageBanner(state.message) { vm.handle(SystemImagesIntent.DismissMessage) }
-        RunningTaskRow(state.task) { vm.handle(SystemImagesIntent.Cancel) }
+        MessageBanner(state.message) { onIntent(SystemImagesIntent.DismissMessage) }
+        RunningTaskRow(state.task) { onIntent(SystemImagesIntent.Cancel) }
         if (state.loading && !state.loaded) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LoadingIndicator(Modifier.size(32.dp))
@@ -90,13 +97,13 @@ fun SystemImagesCard(vm: SystemImagesViewModel) {
             InstalledSection(
                 installed = state.installed,
                 taskRunning = state.task != null,
-                onRemove = { vm.handle(SystemImagesIntent.Remove(it)) },
+                onRemove = { onIntent(SystemImagesIntent.Remove(it)) },
             )
             AvailableSection(
                 downloadable = state.downloadable,
                 showAllAbis = state.showAllAbis,
                 taskRunning = state.task != null,
-                onInstall = { vm.handle(SystemImagesIntent.Install(it)) },
+                onInstall = { onIntent(SystemImagesIntent.Install(it)) },
             )
         }
     }

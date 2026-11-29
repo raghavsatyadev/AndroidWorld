@@ -40,12 +40,30 @@ import io.github.raghavsatyadev.androidworld.core.domain.location.EmulatorLocati
 @Composable
 fun RegionScreen(controls: DeviceControlsModule) {
     val eligible by controls.eligible.collectAsState()
-    if (!eligible) return NoDevice()
     val locale by controls.locale.state.collectAsState()
     val location by controls.location.state.collectAsState()
+    RegionScreenContent(
+        eligible = eligible,
+        locale = locale,
+        location = location,
+        onLocaleIntent = controls.locale::handle,
+        onLocationIntent = controls.location::handle,
+    )
+}
+
+/** Stateless language, region, and emulator location controls page. */
+@Composable
+fun RegionScreenContent(
+    eligible: Boolean,
+    locale: LocaleViewState,
+    location: LocationViewState,
+    onLocaleIntent: (LocaleIntent) -> Unit,
+    onLocationIntent: (LocationIntent) -> Unit,
+) {
+    if (!eligible) return NoDevice()
     ControlsPage {
-        LocaleCard(locale, controls.locale::handle)
-        LocationCard(location, controls.location::handle)
+        LocaleCard(locale, onLocaleIntent)
+        LocationCard(location, onLocationIntent)
     }
 }
 

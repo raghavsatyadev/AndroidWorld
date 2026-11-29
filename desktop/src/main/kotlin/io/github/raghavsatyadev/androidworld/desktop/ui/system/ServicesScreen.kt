@@ -46,12 +46,12 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
 @Composable
 fun ServicesScreen(module: SystemModule) {
     val state by module.services.state.collectAsState()
-    Services(state, module.services::handle)
+    ServicesScreenContent(state, module.services::handle)
 }
 
 /** Running services (from `service list` and `dumpsys -l`) on the left; the chosen one's dumpsys on the right. */
 @Composable
-internal fun Services(state: ServicesState, onIntent: (ServicesIntent) -> Unit) {
+fun ServicesScreenContent(state: ServicesState, onIntent: (ServicesIntent) -> Unit) {
     if (state.serial == null) {
         EmptyState("Pick a connected device to list its running services.", icon = Icons.Filled.Storage)
         return

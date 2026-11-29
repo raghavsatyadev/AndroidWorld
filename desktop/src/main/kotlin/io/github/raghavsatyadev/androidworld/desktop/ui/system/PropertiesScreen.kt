@@ -37,7 +37,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
 @Composable
 fun PropertiesScreen(module: SystemModule) {
     val state by module.properties.state.collectAsState()
-    Properties(state, module.properties::handle)
+    PropertiesScreenContent(state, module.properties::handle)
 }
 
 /** A property being edited; [name] null means a new one. */
@@ -45,7 +45,7 @@ private data class PropEdit(val name: String?, val value: String)
 
 /** Every `getprop` value, searchable by name or value; click one to `setprop` it. Stateless apart from the open dialog. */
 @Composable
-internal fun Properties(state: PropertiesState, onIntent: (PropertiesIntent) -> Unit) {
+fun PropertiesScreenContent(state: PropertiesState, onIntent: (PropertiesIntent) -> Unit) {
     if (state.serial == null) {
         EmptyState("Pick a connected device to see its system properties.", icon = Icons.Filled.Memory)
         return

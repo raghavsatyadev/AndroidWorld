@@ -21,16 +21,23 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingIntent
 import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingPresentationState
 import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingViewModel
+import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingViewState
 import io.github.raghavsatyadev.androidworld.core.domain.devicecontext.ControlPolicy
 
 /** Record / Stop & save toggle, elapsed time and a Reveal button for the last saved recording. */
 @Composable
 fun RecordingControls(recording: RecordingViewModel) {
     val state by recording.state.collectAsState()
+    RecordingControlsContent(state = state, onIntent = recording::handle)
+}
+
+/** Stateless screen-recording controls strip. */
+@Composable
+fun RecordingControlsContent(state: RecordingViewState, onIntent: (RecordingIntent) -> Unit) {
     val enabled = state.controlPolicy is ControlPolicy.Enabled
     when (val presentation = state.presentationState) {
         RecordingPresentationState.Recording -> {
-            OutlinedButton(onClick = { recording.handle(RecordingIntent.Toggle) }) {
+            OutlinedButton(onClick = { onIntent(RecordingIntent.Toggle) }) {
                 Icon(Icons.Filled.Stop, null, tint = MaterialTheme.colorScheme.error)
                 Text("  Stop & save")
             }
@@ -53,12 +60,12 @@ fun RecordingControls(recording: RecordingViewModel) {
             )
         }
         else -> {
-            FilledTonalButton(onClick = { recording.handle(RecordingIntent.Toggle) }, enabled = enabled) {
+            FilledTonalButton(onClick = { onIntent(RecordingIntent.Toggle) }, enabled = enabled) {
                 Icon(Icons.Filled.FiberManualRecord, null, tint = MaterialTheme.colorScheme.error)
                 Text("  Record")
             }
             if (state.lastRecording != null) {
-                TextButton(onClick = { recording.handle(RecordingIntent.RevealLastRecording) }) {
+                TextButton(onClick = { onIntent(RecordingIntent.RevealLastRecording) }) {
                     Icon(Icons.Filled.FolderOpen, null)
                     Text("  Show recording")
                 }

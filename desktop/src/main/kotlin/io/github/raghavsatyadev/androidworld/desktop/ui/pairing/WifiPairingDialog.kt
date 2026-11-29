@@ -55,11 +55,50 @@ fun WifiPairingDialogHost(graph: AppGraph) {
         open = false
     }
 
+    WifiPairingDialogContent(
+        selectedTab = selectedTab,
+        onSelectTab = { tab ->
+            if (selectedTab != tab) {
+                selectedTab = tab
+                if (tab == 0) {
+                    if (step !is WifiPairStep.WaitingForScan) {
+                        pairing.handle(QrPairingIntent.StartQr)
+                    }
+                } else {
+                    pairing.handle(QrPairingIntent.Cancel)
+                }
+            }
+        },
+        step = step,
+        onStartQr = { pairing.handle(QrPairingIntent.StartQr) },
+        onPair = { pairingEndpoint, code, connectEndpoint ->
+            pairing.handle(
+                QrPairingIntent.PairWithCode(
+                    pairingEndpoint = pairingEndpoint,
+                    code = code,
+                    connectEndpoint = connectEndpoint,
+                ),
+            )
+        },
+        onClose = close,
+    )
+}
+
+/** Stateless Wi-Fi pairing dialog body for QR and manual pairing-code flows. */
+@Composable
+fun WifiPairingDialogContent(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    step: WifiPairStep,
+    onStartQr: () -> Unit,
+    onPair: (pairingEndpoint: String, code: String, connectEndpoint: String) -> Unit,
+    onClose: () -> Unit,
+) {
     AlertDialog(
-        onDismissRequest = close,
+        onDismissRequest = onClose,
         title = { Text("Pair device over Wi-Fi") },
         confirmButton = {
-            TextButton(onClick = close) {
+            TextButton(onClick = onClose) {
                 Text("Close")
             }
         },
@@ -74,24 +113,12 @@ fun WifiPairingDialogHost(graph: AppGraph) {
                 PrimaryTabRow(selectedTabIndex = selectedTab) {
                     Tab(
                         selected = selectedTab == 0,
-                        onClick = {
-                            if (selectedTab != 0) {
-                                selectedTab = 0
-                                if (step !is WifiPairStep.WaitingForScan) {
-                                    pairing.handle(QrPairingIntent.StartQr)
-                                }
-                            }
-                        },
+                        onClick = { onSelectTab(0) },
                         text = { Text("QR code") },
                     )
                     Tab(
                         selected = selectedTab == 1,
-                        onClick = {
-                            if (selectedTab != 1) {
-                                selectedTab = 1
-                                pairing.handle(QrPairingIntent.Cancel)
-                            }
-                        },
+                        onClick = { onSelectTab(1) },
                         text = { Text("Pairing code") },
                     )
                 }
@@ -99,20 +126,12 @@ fun WifiPairingDialogHost(graph: AppGraph) {
                 if (selectedTab == 0) {
                     QrTabContent(
                         step = step,
-                        onStartQr = { pairing.handle(QrPairingIntent.StartQr) },
+                        onStartQr = onStartQr,
                     )
                 } else {
                     PairingCodeTabContent(
                         step = step,
-                        onPair = { pairingEndpoint, code, connectEndpoint ->
-                            pairing.handle(
-                                QrPairingIntent.PairWithCode(
-                                    pairingEndpoint = pairingEndpoint,
-                                    code = code,
-                                    connectEndpoint = connectEndpoint,
-                                ),
-                            )
-                        },
+                        onPair = onPair,
                     )
                 }
             }

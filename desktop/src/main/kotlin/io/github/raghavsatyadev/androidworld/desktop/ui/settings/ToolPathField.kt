@@ -59,6 +59,26 @@ internal fun ToolPathField(
     LaunchedEffect(refreshKey) {
         outcome = withContext(Dispatchers.IO) { runCatching { graph.toolLocator.locate(tool, forceRefresh = refreshKey > 0) }.getOrNull() }
     }
+    ToolPathFieldContent(
+        tool = tool,
+        label = label,
+        value = value,
+        onValueChange = onValueChange,
+        outcome = outcome,
+        onHelp = onHelp,
+    )
+}
+
+/** Stateless tool path field showing detected path placeholder and discovery status. */
+@Composable
+internal fun ToolPathFieldContent(
+    tool: ToolId,
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    outcome: DiscoveryOutcome?,
+    onHelp: () -> Unit,
+) {
     val found = (outcome as? DiscoveryOutcome.Found)?.tool
     val (status, isError) = outcome?.describe() ?: ("Detecting…" to false)
     OutlinedTextField(

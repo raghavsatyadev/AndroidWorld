@@ -29,63 +29,116 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.androidworld.core.application.capture.CaptureIntent
+import io.github.raghavsatyadev.androidworld.core.application.capture.CaptureViewState
+import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppAction
+import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppViewState
+import io.github.raghavsatyadev.androidworld.core.application.devicefacts.DeviceFactsIntent
+import io.github.raghavsatyadev.androidworld.core.application.devicefacts.DeviceFactsViewState
+import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlIntent
+import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlViewState
+import io.github.raghavsatyadev.androidworld.core.domain.devicecontext.ControlPolicy
+import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactId
+import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactState
+import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactValue
+import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactsSnapshot
+import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.FactTile
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.HowToInstallLink
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.rememberMissingTool
-import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
-import io.github.raghavsatyadev.androidworld.core.application.capture.CaptureIntent
-import io.github.raghavsatyadev.androidworld.core.application.devicefacts.DeviceFactsIntent
-import io.github.raghavsatyadev.androidworld.core.application.devicefacts.DeviceFactsViewState
-import io.github.raghavsatyadev.androidworld.core.domain.devicecontext.ControlPolicy
-import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactId
-import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactState
-import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactValue
-import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactsSnapshot
 
 @Composable
 fun DeviceScreen(graph: AppGraph) {
     val facts by graph.deviceFacts.state.collectAsState()
     val bar by graph.deviceBar.state.collectAsState()
+    val currentAppVm = graph.currentApp
+    val currentApp by currentAppVm.state.collectAsState()
+    val remote by graph.remote.remote.state.collectAsState()
+    val capture by graph.capture.state.collectAsState()
+    val missingAdb = if (facts is DeviceFactsViewState.NoDevice) rememberMissingTool(graph, ToolId.Adb) else null
+
+    DisposableEffect(currentAppVm, facts !is DeviceFactsViewState.NoDevice) {
+        if (facts !is DeviceFactsViewState.NoDevice) {
+            currentAppVm.setVisible(true)
+            currentAppVm.setWindowFocused(true)
+        }
+        onDispose { currentAppVm.setVisible(false) }
+    }
+
+    DeviceScreenContent(
+        facts = facts,
+        hasKnownDevices = bar.picker.items.isNotEmpty(),
+        missingAdb = missingAdb != null,
+        currentApp = currentApp,
+        remote = remote,
+        capture = capture,
+        onFactsIntent = graph.deviceFacts::handle,
+        onRefreshCurrentApp = currentAppVm::refreshNow,
+        onCurrentAppAction = currentAppVm::perform,
+        onRemoteIntent = graph.remote.remote::handle,
+        onCaptureIntent = graph.capture::handle,
+        onCommandCopied = { graph.toast("Command copied") },
+    )
+}
+
+/** Stateless device overview screen showing facts, current app, remote, keyboard, and screenshot controls. */
+@Composable
+fun DeviceScreenContent(
+    facts: DeviceFactsViewState,
+    hasKnownDevices: Boolean,
+    missingAdb: Boolean,
+    currentApp: CurrentAppViewState,
+    remote: RemoteControlViewState,
+    capture: CaptureViewState,
+    onFactsIntent: (DeviceFactsIntent) -> Unit,
+    onRefreshCurrentApp: () -> Unit,
+    onCurrentAppAction: (CurrentAppAction, String) -> Unit,
+    onRemoteIntent: (RemoteControlIntent) -> Unit,
+    onCaptureIntent: (CaptureIntent) -> Unit,
+    onCommandCopied: () -> Unit = {},
+) {
     if (facts is DeviceFactsViewState.NoDevice) {
-        val text = if (bar.picker.items.isEmpty()) "Connect a device with USB debugging on, or start an emulator."
+        val text = if (!hasKnownDevices) "Connect a device with USB debugging on, or start an emulator."
         else "Pick a device from the menu at the top right."
-        val missingAdb = rememberMissingTool(graph, ToolId.Adb)
-        if (missingAdb != null) {
+        if (missingAdb) {
             Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
                 Text("adb was not found, so AndroidWorld cannot see any device.", style = MaterialTheme.typography.bodyLarge)
-                HowToInstallLink(graph, ToolId.Adb)
+                HowToInstallLink(tool = ToolId.Adb, onCommandCopied = onCommandCopied)
             }
-        } else EmptyState(text, icon = Icons.Filled.PhoneAndroid)
+        } else {
+            EmptyState(text, icon = Icons.Filled.PhoneAndroid)
+        }
         return
     }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        FactsCard(graph, facts)
-        CurrentAppCard(graph)
-        RemoteCard(graph)
-        KeyboardCard(graph)
-        CaptureCard(graph)
+        FactsCard(facts, onFactsIntent)
+        CurrentAppCardContent(currentApp, onRefreshCurrentApp, onCurrentAppAction)
+        RemoteCardContent(remote, onPress = { onRemoteIntent(RemoteControlIntent.Press(it)) })
+        KeyboardCardContent(remote, onRemoteIntent)
+        CaptureCard(capture, onCaptureIntent)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FactsCard(graph: AppGraph, state: DeviceFactsViewState) {
+private fun FactsCard(state: DeviceFactsViewState, onIntent: (DeviceFactsIntent) -> Unit) {
     SectionCard(
         title = "Device",
         trailing = {
-            IconButton(onClick = { graph.deviceFacts.handle(DeviceFactsIntent.CopyReport) }) { Icon(Icons.Filled.ContentCopy, "Copy report") }
-            IconButton(onClick = { graph.deviceFacts.handle(DeviceFactsIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh facts") }
+            IconButton(onClick = { onIntent(DeviceFactsIntent.CopyReport) }) { Icon(Icons.Filled.ContentCopy, "Copy report") }
+            IconButton(onClick = { onIntent(DeviceFactsIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh facts") }
         },
     ) {
         when (state) {
@@ -130,15 +183,14 @@ private fun factText(state: DeviceFactState?): String = when (state) {
 }
 
 @Composable
-private fun CaptureCard(graph: AppGraph) {
-    val state by graph.capture.state.collectAsState()
+private fun CaptureCard(state: CaptureViewState, onIntent: (CaptureIntent) -> Unit) {
     val enabled = state.controlPolicy is ControlPolicy.Enabled && !state.isCapturing
     SectionCard(title = "Screenshot") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { graph.capture.handle(CaptureIntent.CaptureScreenshot) }, enabled = enabled) {
+            Button(onClick = { onIntent(CaptureIntent.CaptureScreenshot) }, enabled = enabled) {
                 Icon(Icons.Filled.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Capture")
             }
-            FilledTonalButton(onClick = { graph.capture.handle(CaptureIntent.CaptureFullScreenshot) }, enabled = enabled) {
+            FilledTonalButton(onClick = { onIntent(CaptureIntent.CaptureFullScreenshot) }, enabled = enabled) {
                 Icon(Icons.Filled.Screenshot, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Full page")
             }
             if (state.isCapturing) LoadingIndicator(Modifier.size(36.dp))
@@ -146,7 +198,7 @@ private fun CaptureCard(graph: AppGraph) {
         state.lastCapture?.let { last ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(last.displayPath, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { graph.capture.handle(CaptureIntent.RevealLastCapture) }) {
+                OutlinedButton(onClick = { onIntent(CaptureIntent.RevealLastCapture) }) {
                     Icon(Icons.Filled.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Show")
                 }
             }

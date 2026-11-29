@@ -39,7 +39,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
 @Composable
 fun DeviceSettingsScreen(module: SystemModule) {
     val state by module.settings.state.collectAsState()
-    DeviceSettings(state, module.settings::handle)
+    DeviceSettingsScreenContent(state, module.settings::handle)
 }
 
 /** A setting being edited; [key] null means a new one. */
@@ -47,7 +47,7 @@ private data class SettingEdit(val key: String?, val value: String)
 
 /** The system, secure and global tables of `settings`, searchable; click a key to put or delete it. */
 @Composable
-internal fun DeviceSettings(state: DeviceSettingsState, onIntent: (DeviceSettingsIntent) -> Unit) {
+fun DeviceSettingsScreenContent(state: DeviceSettingsState, onIntent: (DeviceSettingsIntent) -> Unit) {
     if (state.serial == null) {
         EmptyState("Pick a connected device to browse its settings.", icon = Icons.Filled.Tune)
         return

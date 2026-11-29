@@ -55,12 +55,12 @@ fun TerminalScreen(module: CommandsModule) {
     LaunchedEffect(state.serial, state.status) {
         if (state.status == TerminalStatus.Idle) module.terminal.handle(TerminalIntent.Start)
     }
-    Terminal(state, module.terminal::handle)
+    TerminalScreenContent(state, module.terminal::handle)
 }
 
 /** Scrollback above, an input line with its prompt below. Up/Down walk the history. Stateless. */
 @Composable
-internal fun Terminal(state: TerminalState, onIntent: (TerminalIntent) -> Unit) {
+fun TerminalScreenContent(state: TerminalState, onIntent: (TerminalIntent) -> Unit) {
     if (state.status == TerminalStatus.NoDevice) {
         EmptyState("Pick an online device from the menu at the top right to open its shell.", icon = Icons.Filled.Terminal)
         return

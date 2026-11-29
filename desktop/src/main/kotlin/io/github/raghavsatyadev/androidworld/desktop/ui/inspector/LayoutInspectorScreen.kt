@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutInspectorState
 import io.github.raghavsatyadev.androidworld.desktop.di.InspectorModule
 import java.time.Instant
 import java.time.ZoneId
@@ -42,6 +43,30 @@ fun LayoutInspectorScreen(module: InspectorModule) {
 
     LaunchedEffect(Unit) { vm.onShown() }
 
+    LayoutInspectorScreenContent(
+        state = state,
+        onHighlightIssuesChange = vm::setHighlightIssues,
+        onRecapture = vm::recapture,
+        onTap = vm::selectAt,
+        onSelectNode = vm::select,
+        onToggleNode = vm::toggle,
+        onExpandAll = vm::expandAll,
+        onCollapseAll = vm::collapseAll,
+    )
+}
+
+/** Stateless Layout Inspector screen with screenshot overlay, view hierarchy tree, and audit panel. */
+@Composable
+fun LayoutInspectorScreenContent(
+    state: LayoutInspectorState,
+    onHighlightIssuesChange: (Boolean) -> Unit,
+    onRecapture: () -> Unit,
+    onTap: (Double, Double) -> Unit,
+    onSelectNode: (Int) -> Unit,
+    onToggleNode: (Int) -> Unit,
+    onExpandAll: () -> Unit,
+    onCollapseAll: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -78,7 +103,7 @@ fun LayoutInspectorScreen(module: InspectorModule) {
                 Text("Highlight issues", style = MaterialTheme.typography.bodyMedium)
                 Switch(
                     checked = state.highlightIssues,
-                    onCheckedChange = { vm.setHighlightIssues(it) },
+                    onCheckedChange = onHighlightIssuesChange,
                 )
             }
 
@@ -87,7 +112,7 @@ fun LayoutInspectorScreen(module: InspectorModule) {
             }
 
             FilledTonalButton(
-                onClick = { vm.recapture() },
+                onClick = onRecapture,
                 enabled = state.deviceOnline && !state.capturing,
             ) {
                 Icon(Icons.Filled.Refresh, contentDescription = null)
@@ -118,22 +143,22 @@ fun LayoutInspectorScreen(module: InspectorModule) {
                 InspectorScreenshot(
                     capture = capture,
                     state = state,
-                    onTap = { x, y -> vm.selectAt(x, y) },
+                    onTap = onTap,
                     modifier = Modifier.weight(0.38f).fillMaxHeight(),
                 )
                 VerticalDivider()
                 NodeTreePane(
                     state = state,
-                    onSelect = { vm.select(it) },
-                    onToggle = { vm.toggle(it) },
-                    onExpandAll = { vm.expandAll() },
-                    onCollapseAll = { vm.collapseAll() },
+                    onSelect = onSelectNode,
+                    onToggle = onToggleNode,
+                    onExpandAll = onExpandAll,
+                    onCollapseAll = onCollapseAll,
                     modifier = Modifier.weight(0.32f).fillMaxHeight(),
                 )
                 VerticalDivider()
                 InspectorSidePanel(
                     state = state,
-                    onSelect = { vm.select(it) },
+                    onSelect = onSelectNode,
                     modifier = Modifier.weight(0.30f).fillMaxHeight(),
                 )
             }

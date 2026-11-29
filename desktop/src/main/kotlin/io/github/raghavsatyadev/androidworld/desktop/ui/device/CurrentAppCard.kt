@@ -54,13 +54,27 @@ fun CurrentAppCard(graph: AppGraph) {
         vm.setWindowFocused(true)
         onDispose { vm.setVisible(false) }
     }
+    CurrentAppCardContent(
+        state = state,
+        onRefresh = vm::refreshNow,
+        onAction = vm::perform,
+    )
+}
+
+/** Stateless Current App card with destructive-action confirmation dialog. */
+@Composable
+fun CurrentAppCardContent(
+    state: CurrentAppViewState,
+    onRefresh: () -> Unit,
+    onAction: (CurrentAppAction, String) -> Unit,
+) {
     var confirm by remember { mutableStateOf<Pair<CurrentAppAction, String>?>(null) }
 
     SectionCard(
         title = "Current app",
         trailing = {
             if (state.refreshing) LoadingIndicator(Modifier.size(36.dp))
-            else IconButton(onClick = vm::refreshNow) { Icon(Icons.Filled.Refresh, "Refresh current app") }
+            else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "Refresh current app") }
         },
     ) {
         when (val display = state.display) {
@@ -74,7 +88,7 @@ fun CurrentAppCard(graph: AppGraph) {
             is CurrentAppDisplay.App -> AppDetails(display, state, onAction = { action ->
                 val pkg = display.app.packageName
                 if (action == CurrentAppAction.ClearData || action == CurrentAppAction.Uninstall) confirm = action to pkg
-                else vm.perform(action, pkg)
+                else onAction(action, pkg)
             })
         }
     }
@@ -85,7 +99,7 @@ fun CurrentAppCard(graph: AppGraph) {
             title = { Text(if (action == CurrentAppAction.Uninstall) "Uninstall $pkg?" else "Clear data of $pkg?") },
             text = { Text("This can't be undone.") },
             confirmButton = {
-                TextButton(onClick = { vm.perform(action, pkg); confirm = null }) {
+                TextButton(onClick = { onAction(action, pkg); confirm = null }) {
                     Text(if (action == CurrentAppAction.Uninstall) "Uninstall" else "Clear data", color = MaterialTheme.colorScheme.error)
                 }
             },

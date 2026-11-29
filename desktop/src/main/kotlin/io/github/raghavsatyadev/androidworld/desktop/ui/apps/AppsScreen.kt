@@ -18,8 +18,11 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.AppsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.sharedAxisX
+import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsIntent
+import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsState
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppLifecycleIntent
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsIntent
+import io.github.raghavsatyadev.androidworld.core.application.apps.AppsViewState
 import io.github.raghavsatyadev.androidworld.core.application.apps.ClearDataIntent
 import io.github.raghavsatyadev.androidworld.core.application.apps.UninstallIntent
 
@@ -49,18 +52,35 @@ fun AppsScreen(apps: AppsModule) {
             uninstall = { apps.uninstall.handle(UninstallIntent.Uninstall) },
         )
     }
-    val onList: (AppsIntent) -> Unit = apps.list::handle
+    AppsScreenContent(
+        list = list,
+        details = details,
+        actions = actions,
+        onListIntent = apps.list::handle,
+        onDetailsIntent = apps.details::handle,
+    )
+}
+
+/** Stateless installed-apps list-detail workspace. */
+@Composable
+fun AppsScreenContent(
+    list: AppsViewState,
+    details: AppDetailsState,
+    actions: AppActions,
+    onListIntent: (AppsIntent) -> Unit,
+    onDetailsIntent: (AppDetailsIntent) -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= TWO_PANE_MIN) {
             Row(Modifier.fillMaxSize()) {
-                AppListPane(list, onList, Modifier.width(LIST_PANE_WIDTH).fillMaxHeight().padding(top = 8.dp))
+                AppListPane(list, onListIntent, Modifier.width(LIST_PANE_WIDTH).fillMaxHeight().padding(top = 8.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = MaterialTheme.shapes.extraLarge,
                     modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp, bottom = 16.dp),
                 ) {
                     AnimatedContent(details, transitionSpec = fadeThrough(), contentKey = { it.packageName }) { shown ->
-                        AppDetailsPane(shown, actions, apps.details::handle, onBack = null)
+                        AppDetailsPane(shown, actions, onDetailsIntent, onBack = null)
                     }
                 }
             }
@@ -69,8 +89,11 @@ fun AppsScreen(apps: AppsModule) {
                 details.isOpen,
                 transitionSpec = sharedAxisX { _, toDetail -> toDetail },
             ) { showDetail ->
-                if (showDetail) AppDetailsPane(details, actions, apps.details::handle, onBack = { onList(AppsIntent.SelectPackage(null)) })
-                else AppListPane(list, onList, Modifier.fillMaxSize().padding(top = 8.dp))
+                if (showDetail) {
+                    AppDetailsPane(details, actions, onDetailsIntent, onBack = { onListIntent(AppsIntent.SelectPackage(null)) })
+                } else {
+                    AppListPane(list, onListIntent, Modifier.fillMaxSize().padding(top = 8.dp))
+                }
             }
         }
     }

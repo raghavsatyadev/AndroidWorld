@@ -13,34 +13,64 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.display.QuickToggleFieldState
 import io.github.raghavsatyadev.androidworld.core.application.display.QuickTogglesIntent
 import io.github.raghavsatyadev.androidworld.core.application.display.QuickTogglesViewState
+import io.github.raghavsatyadev.androidworld.core.application.display.density.DensityIntent
+import io.github.raghavsatyadev.androidworld.core.application.display.density.DensityViewState
+import io.github.raghavsatyadev.androidworld.core.application.display.fontscale.FontScaleIntent
 import io.github.raghavsatyadev.androidworld.core.application.display.toggles.DeviceSettingToggle
 import io.github.raghavsatyadev.androidworld.core.application.display.toggles.DeviceSettingTogglesIntent
 import io.github.raghavsatyadev.androidworld.core.application.display.toggles.DeviceSettingTogglesViewState
 import io.github.raghavsatyadev.androidworld.core.application.display.valueOrNull
 import io.github.raghavsatyadev.androidworld.core.domain.display.AnimationsSummary
 import io.github.raghavsatyadev.androidworld.core.domain.display.TalkBackProfile
+import io.github.raghavsatyadev.androidworld.core.domain.display.fontscale.FontScaleState
 import io.github.raghavsatyadev.androidworld.core.domain.display.toggles.ScreenRotation
 
 /** Display: quick toggles, debug overlays, accessibility, connectivity, rotation, font scale and density. */
 @Composable
 fun DisplayScreen(controls: DeviceControlsModule) {
     val eligible by controls.eligible.collectAsState()
-    if (!eligible) return NoDevice()
     val quick by controls.quickToggles.state.collectAsState()
     val settings by controls.settingToggles.state.collectAsState()
     val font by controls.fontScale.state.collectAsState()
     val density by controls.density.state.collectAsState()
+    DisplayScreenContent(
+        eligible = eligible,
+        quick = quick,
+        settings = settings,
+        font = font,
+        density = density,
+        onQuickIntent = controls.quickToggles::handle,
+        onSettingIntent = controls.settingToggles::handle,
+        onFontIntent = controls.fontScale::handle,
+        onDensityIntent = controls.density::handle,
+    )
+}
+
+/** Stateless display controls page. */
+@Composable
+fun DisplayScreenContent(
+    eligible: Boolean,
+    quick: QuickTogglesViewState,
+    settings: DeviceSettingTogglesViewState,
+    font: FontScaleState,
+    density: DensityViewState,
+    onQuickIntent: (QuickTogglesIntent) -> Unit,
+    onSettingIntent: (DeviceSettingTogglesIntent) -> Unit,
+    onFontIntent: (FontScaleIntent) -> Unit,
+    onDensityIntent: (DensityIntent) -> Unit,
+) {
+    if (!eligible) return NoDevice()
     ControlsPage {
-        QuickTogglesCard(quick, controls.quickToggles::handle)
-        SettingGroupCard("Debug overlays", RENDERING, settings, controls.settingToggles::handle)
-        SettingGroupCard("Accessibility", ACCESSIBILITY, settings, controls.settingToggles::handle)
+        QuickTogglesCard(quick, onQuickIntent)
+        SettingGroupCard("Debug overlays", RENDERING, settings, onSettingIntent)
+        SettingGroupCard("Accessibility", ACCESSIBILITY, settings, onSettingIntent)
         SettingGroupCard(
-            "Connectivity", CONNECTIVITY, settings, controls.settingToggles::handle,
+            "Connectivity", CONNECTIVITY, settings, onSettingIntent,
             caption = "Turning these off can drop a Wi-Fi adb connection.",
         )
-        RotationCard(settings.rotation, controls.settingToggles::handle)
-        FontScaleCard(font, controls.fontScale::handle)
-        DensityCard(density, controls.density::handle)
+        RotationCard(settings.rotation, onSettingIntent)
+        FontScaleCard(font, onFontIntent)
+        DensityCard(density, onDensityIntent)
     }
 }
 

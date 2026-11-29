@@ -52,12 +52,12 @@ import io.github.raghavsatyadev.androidworld.core.application.commands.DumpsysSt
 @Composable
 fun DumpsysScreen(module: CommandsModule) {
     val state by module.dumpsys.state.collectAsState()
-    Dumpsys(state, module.dumpsys::handle)
+    DumpsysScreenContent(state, module.dumpsys::handle)
 }
 
 /** Services on the left; the chosen service's dump on the right, line by line and searchable. Stateless. */
 @Composable
-internal fun Dumpsys(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit) {
+fun DumpsysScreenContent(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit) {
     if (state.serial == null) {
         EmptyState("Pick a connected device to list its services.", icon = Icons.Filled.Storage)
         return

@@ -40,12 +40,30 @@ import io.github.raghavsatyadev.androidworld.core.domain.network.ProxyReadState
 @Composable
 fun NetworkScreen(controls: DeviceControlsModule) {
     val eligible by controls.eligible.collectAsState()
-    if (!eligible) return NoDevice()
     val proxy by controls.proxy.state.collectAsState()
     val throttle by controls.throttle.state.collectAsState()
+    NetworkScreenContent(
+        eligible = eligible,
+        proxy = proxy,
+        throttle = throttle,
+        onProxyIntent = controls.proxy::handle,
+        onThrottleIntent = controls.throttle::handle,
+    )
+}
+
+/** Stateless HTTP proxy and emulator network throttling controls page. */
+@Composable
+fun NetworkScreenContent(
+    eligible: Boolean,
+    proxy: ProxyViewState,
+    throttle: NetworkThrottleViewState,
+    onProxyIntent: (ProxyIntent) -> Unit,
+    onThrottleIntent: (NetworkThrottleIntent) -> Unit,
+) {
+    if (!eligible) return NoDevice()
     ControlsPage {
-        ProxyCard(proxy, controls.proxy::handle)
-        ThrottleCard(throttle, controls.throttle::handle)
+        ProxyCard(proxy, onProxyIntent)
+        ThrottleCard(throttle, onThrottleIntent)
     }
 }
 

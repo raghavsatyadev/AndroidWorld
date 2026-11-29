@@ -59,7 +59,7 @@ fun ContentScreen(module: ContentModule) {
     val state by module.viewer.state.collectAsState()
     var exported by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.table, state.serial) { exported = null }
-    ContentViewer(
+    ContentScreenContent(
         state = state,
         exported = exported,
         onIntent = module.viewer::handle,
@@ -72,7 +72,7 @@ fun ContentScreen(module: ContentModule) {
 
 /** Table picker, search and export on top; the chosen provider's rows below. Stateless. */
 @Composable
-internal fun ContentViewer(state: ContentViewerState, exported: String?, onIntent: (ContentViewerIntent) -> Unit, onExport: () -> Unit) {
+fun ContentScreenContent(state: ContentViewerState, exported: String?, onIntent: (ContentViewerIntent) -> Unit, onExport: () -> Unit) {
     if (state.serial == null) {
         EmptyState("Pick a connected device to read its contacts, messages, calls and calendar.", icon = Icons.Filled.Contacts)
         return

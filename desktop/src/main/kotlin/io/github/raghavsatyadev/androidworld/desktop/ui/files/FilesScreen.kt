@@ -41,7 +41,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 @Composable
 fun FilesScreen(module: FilesModule) {
     val state by module.browser.state.collectAsState()
-    Files(state, module.browser::handle)
+    FilesScreenContent(state, module.browser::handle)
 }
 
 /**
@@ -50,7 +50,7 @@ fun FilesScreen(module: FilesModule) {
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
-internal fun Files(state: FileBrowserState, onIntent: (FileBrowserIntent) -> Unit) {
+fun FilesScreenContent(state: FileBrowserState, onIntent: (FileBrowserIntent) -> Unit) {
     if (state.serial == null) {
         EmptyState("Pick a connected device to browse its files.", icon = Icons.Filled.Folder)
         return
