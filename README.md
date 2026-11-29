@@ -1,11 +1,18 @@
-<p align="center">
-  <img src="desktop/src/main/resources/androidworld-logo.svg" alt="AndroidWorld logo" width="128">
-</p>
+<div align="center">
+
+<img src="desktop/src/main/resources/androidworld-logo.svg" alt="AndroidWorld logo" width="120">
 
 # AndroidWorld
 
-A Compose Multiplatform desktop app (Material 3 Expressive) for working with Android devices and
-emulators. It also runs an MCP server, so coding agents can see and drive the selected device.
+**A clean desktop cockpit for controlling Android phones and emulators — with a built-in MCP server so AI coding agents can see, tap, type, and debug your apps in real time.**
+
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f766e?style=flat-square)](#build-and-run)
+[![MCP](https://img.shields.io/badge/AI%20Agents-Built--in%20MCP%20Server-7c3aed?style=flat-square)](#what-it-does)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](LICENSE)
+
+[Feature Matrix](FEATURES.md) · [Build &amp; Run](#build-and-run) · [Credits](#credits)
+
+</div>
 
 <p align="center">
   <img src="docs/store/screenshots/01-device.png" width="100%" alt="Device screen with device facts, the app in front and a remote control for an emulator">
@@ -15,39 +22,46 @@ emulators. It also runs an MCP server, so coding agents can see and drive the se
   <img src="docs/store/screenshots/03-commands.png" width="49%" alt="Catalog of common adb shell commands with category filters">
 </p>
 
-What it does:
+---
 
-- Device list and selection, device facts, current app controls, screenshots
-- Logcat with level, search and package filters
-- Apps list and app details: shared preferences and SQLite editor, permissions, deep links
-- Quick toggles, font scale, density, locale, location, proxy and emulator network throttle
-- Screen share and recording (scrcpy)
-- Emulators: list, start, stop, create and delete AVDs through the `android` CLI
-- Command browser for common shell commands, and a `dumpsys` viewer
-- MCP server (screenshots, UI tree, tap/type/swipe, apps, prefs, databases, logcat) with a one-click
-  Claude Code connection
+## What It Does
 
-See [FEATURES.md](FEATURES.md) for the full feature matrix and what is still open.
+<table>
+  <tr>
+    <td width="50%">
+      <strong>📱 Devices, Mirroring &amp; Emulators</strong><br>
+      Switch phones and emulators, take full-scroll screenshots, mirror or record screens (via scrcpy), and create/start/stop AVDs without opening Android Studio.
+    </td>
+    <td width="50%">
+      <strong>🤖 Fast MCP Server for AI Agents</strong><br>
+      Let Claude Code, Antigravity, Codex, or Cursor inspect UI trees in ~20 ms, tap/swipe with settle verification, type Unicode text, audit TalkBack accessibility, and read crashes or WorkManager jobs — even headlessly with <code>--mcp</code>.
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <strong>🔍 Live Logs, Apps &amp; Data</strong><br>
+      Filter live logcat by app or severity, edit SharedPreferences and SQLite databases directly, toggle permissions, and launch deep links.
+    </td>
+    <td>
+      <strong>🎛️ Quick Test Controls</strong><br>
+      Flip dark mode, font scale, display density, locale/RTL, GPS location, proxy, network throttling, and run common shell commands from one screen.
+    </td>
+  </tr>
+</table>
 
-## Requirements
+See [FEATURES.md](FEATURES.md) for the complete feature list.
 
-- JDK 21
-- Android SDK platform tools (`adb`) on PATH
-- Optional: Google's [`android` CLI](https://developer.android.com/tools) (emulators, layout,
-  screen capture) and [scrcpy](https://github.com/Genymobile/scrcpy) (screen share)
+## Build and Run
 
-## Build and run
+Requires **JDK 21** and Android SDK platform tools (`adb`) on `PATH`. Optional: Google's [`android` CLI](https://developer.android.com/tools) and [scrcpy](https://github.com/Genymobile/scrcpy).
 
 ```bash
-./gradlew :desktop:run
+./gradlew :desktop:run                # launch desktop app
+./gradlew :desktop:run --args="--mcp" # run MCP server headlessly (hands off cleanly when GUI opens)
+./gradlew test                        # run unit tests
 ```
 
-```bash
-./gradlew test
-```
-
-Modules: `:domain`, `:application`, `:adapters-jvm` and `:adapters-adb` are the device core
-(package `io.github.raghavsatyadev.androidworld.core`); `:desktop` is the app (package `io.github.raghavsatyadev.androidworld.desktop`).
+Modules: `:domain`, `:application`, `:adapters-jvm`, and `:adapters-adb` form the device core (`io.github.raghavsatyadev.androidworld.core`); `:desktop` is the Compose desktop app (`io.github.raghavsatyadev.androidworld.desktop`).
 
 ## Support
 
