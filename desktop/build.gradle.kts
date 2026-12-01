@@ -43,6 +43,8 @@ tasks.test {
     useJUnitPlatform()
 }
 
+val isDevVariant = providers.gradleProperty("appVariant").orNull.equals("dev", ignoreCase = true)
+
 compose.desktop {
     application {
         mainClass = "io.github.raghavsatyadev.androidworld.desktop.MainKt"
@@ -56,7 +58,7 @@ compose.desktop {
         }
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
-            packageName = "AndroidWorld"
+            packageName = if (isDevVariant) "AndroidWorld [D]" else "AndroidWorld"
             packageVersion = providers.gradleProperty("appVersion").get()
             vendor = "Raghav Satyadev"
             description = "Android device and emulator toolkit"
@@ -65,16 +67,26 @@ compose.desktop {
                 "java.instrument", "java.net.http", "java.sql", "jdk.httpserver",
                 "jdk.management", "jdk.unsupported", "jdk.crypto.ec",
             )
-            linux { iconFile.set(project.file("icons/app.png")) }
+            macOS {
+                bundleID =
+                    if (isDevVariant) "io.github.raghavsatyadev.androidworld.debug"
+                    else "io.github.raghavsatyadev.androidworld"
+            }
+            linux {
+                iconFile.set(project.file("icons/app.png"))
+                packageName = if (isDevVariant) "androidworld-debug" else "androidworld"
+            }
             windows {
                 menu = true
-                menuGroup = "AndroidWorld"
+                menuGroup = if (isDevVariant) "AndroidWorld [D]" else "AndroidWorld"
                 shortcut = true
                 dirChooser = true
                 perUserInstall = true
                 iconFile.set(project.file("icons/app.ico"))
                 // Must never change: lets newer MSIs upgrade older installs in place.
-                upgradeUuid = "442bd94c-5591-49e8-9783-c5ae2387fe20"
+                upgradeUuid =
+                    if (isDevVariant) "e1a4c9f2-8b3d-4e7a-9c1f-2d6b5e8a3c01"
+                    else "442bd94c-5591-49e8-9783-c5ae2387fe20"
             }
         }
     }
