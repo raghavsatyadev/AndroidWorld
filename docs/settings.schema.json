@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/raghavsatyadev/AndroidWorld/master/docs/settings.schema.json",
+  "title": "AndroidWorld settings",
+  "description": "Every AndroidWorld setting in one file; see docs/agent-settings.md. On import every key is optional and only the keys present change.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "app": { "const": "androidworld" },
+    "adbPathOverride": { "type": ["string", "null"] },
+    "scrcpyPathOverride": { "type": ["string", "null"] },
+    "captureDirectory": { "type": ["string", "null"] },
+    "logcatBufferSizeKb": { "type": "integer", "minimum": 1 },
+    "talkBackOnCommand": { "type": ["string", "null"] },
+    "talkBackOffCommand": { "type": ["string", "null"] },
+    "copyScreenshotsToClipboard": { "type": "boolean" },
+    "logMinLevel": { "enum": [null, "VERBOSE", "DEBUG", "INFO", "WARN", "ERROR", "ASSERT"] },
+    "logPackageFilterOn": { "type": "boolean" },
+    "logWrap": { "type": "boolean" },
+    "mcpAccess": { "enum": ["Off", "ReadOnly", "FullControl"] },
+    "mcpPort": { "type": "integer", "minimum": 0, "maximum": 65535 },
+    "mcpToken": { "type": ["string", "null"] },
+    "pinnedPackages": { "type": "array", "items": { "type": "string" } },
+    "darkTheme": { "type": ["boolean", "null"] },
+    "shareMaxSize": { "type": "integer", "minimum": 0 },
+    "shareMaxFps": { "type": "integer", "minimum": 1 },
+    "shareBitRate": { "type": "integer", "minimum": 1 },
+    "shareAuto": { "type": "boolean" },
+    "recentProxies": { "type": "array", "items": { "type": "string" } },
+    "deepLinks": {
+      "type": "object",
+      "properties": {
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["uri"],
+            "properties": {
+              "uri": { "type": "string" },
+              "packageName": { "type": "string" },
+              "lastRun": { "type": "integer" },
+              "handledBy": { "type": "string" }
+            }
+          }
+        },
+        "lastPackage": { "type": "string" },
+        "coldStart": { "type": "boolean" },
+        "commandExpanded": { "type": "boolean" }
+      }
+    }
+  }
+}

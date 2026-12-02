@@ -61,6 +61,8 @@ Requires **JDK 21** and Android SDK platform tools (`adb`) on `PATH`. Optional: 
 ./gradlew test                        # run unit tests
 ```
 
+AI agents can read or set every setting as one JSON file: see [Settings for AI agents](docs/agent-settings.md).
+
 Modules: `:domain`, `:application`, `:adapters-jvm`, and `:adapters-adb` form the device core (`io.github.raghavsatyadev.androidworld.core`); `:desktop` is the Compose desktop app (`io.github.raghavsatyadev.androidworld.desktop`).
 
 ## Support

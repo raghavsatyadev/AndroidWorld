@@ -7,6 +7,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Navigator
 import io.github.raghavsatyadev.androidworld.core.application.layout.AndroidCli
 import io.github.raghavsatyadev.androidworld.desktop.confirm.ConfirmationQueue
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpController
+import io.github.raghavsatyadev.androidworld.desktop.persistence.AgentSettingsFolder
 import io.github.raghavsatyadev.androidworld.desktop.persistence.AppStore
 import io.github.raghavsatyadev.androidworld.desktop.persistence.StoreAdapters
 import io.github.raghavsatyadev.androidworld.desktop.platform.DesktopClipboard
@@ -98,6 +99,11 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
 
     internal fun childScope(): CoroutineScope =
         CoroutineScope(rootScope.coroutineContext + SupervisorJob(parent = rootScope.coroutineContext[Job]))
+
+    init {
+        // A settings file an agent left (see docs/agent-settings.md) applies before anything reads the store.
+        AgentSettingsFolder(store).also { it.applyPending(); it.start(childScope()) }
+    }
 
     val adapters = StoreAdapters(store)
 

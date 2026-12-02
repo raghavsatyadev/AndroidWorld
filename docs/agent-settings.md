@@ -1,0 +1,45 @@
+# Settings for AI agents
+
+Every AndroidWorld setting lives in one JSON file. The format is
+[settings.schema.json](settings.schema.json); [settings.example.json](settings.example.json) is a
+full example. AndroidWorld is offline and has no account, so this file is the whole configuration.
+
+## Files
+
+All in `~/.androidworld` (`%USERPROFILE%\.androidworld` on Windows), next to the app's own
+`state.json`:
+
+| File | What it is |
+| --- | --- |
+| `settings.current.json` | Every setting; rewritten when AndroidWorld starts and after each import |
+| `settings-import.json` | Written by the agent: only the keys to change, or a whole exported file |
+| `settings-import.result.json` | `{"ok", "applied", "ignored", "errors"}` for the last import |
+| `settings-import.applied.json` | The last import, renamed after it was applied |
+
+An import is applied when AndroidWorld starts (desktop window or `--mcp`) and within about 3
+seconds while it runs. A key that fails a check is listed in `errors` and skipped; the other keys
+still apply. Unknown keys are listed in `ignored`. `deepLinks` merges field by field; every other
+key replaces its value. **Restart AndroidWorld** after a live import: the window and the MCP
+server read most settings when they start.
+
+## Keys
+
+| Key | Meaning |
+| --- | --- |
+| `adbPathOverride`, `scrcpyPathOverride` | Full paths to `adb` and `scrcpy`; `null` finds them |
+| `captureDirectory` | Where screenshots and recordings go; `null` uses the default |
+| `logcatBufferSizeKb` | Logcat buffer size |
+| `talkBackOnCommand`, `talkBackOffCommand` | Custom shell commands for the TalkBack switch |
+| `copyScreenshotsToClipboard` | Copy each screenshot to the clipboard |
+| `logMinLevel`, `logPackageFilterOn`, `logWrap` | Logcat filters (`logMinLevel`: `null` or `"VERBOSE"`, `"DEBUG"`, `"INFO"`, `"WARN"`, `"ERROR"`, `"ASSERT"`) |
+| `mcpAccess` | `"Off"`, `"ReadOnly"` or `"FullControl"` |
+| `mcpPort` | MCP server port; `0` picks a free one |
+| `mcpToken` | The bearer token agents send (plain text); `null` makes a new one |
+| `pinnedPackages` | Apps pinned in the app list |
+| `darkTheme` | `true`, `false`, or `null` to follow the system |
+| `shareMaxSize`, `shareMaxFps`, `shareBitRate`, `shareAuto` | Screen share stream settings |
+| `recentProxies` | Recent proxy `host:port` values, newest first |
+| `deepLinks` | Deep-link launcher history and form options |
+
+The selected device and app, the last screen shown, and saved device languages are session state
+and are not in the file.
