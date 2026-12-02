@@ -5,48 +5,187 @@
   "description": "Every AndroidWorld setting in one file; see docs/agent-settings.md. On import every key is optional and only the keys present change.",
   "type": "object",
   "properties": {
-    "$schema": { "type": "string" },
-    "schemaVersion": { "const": 1 },
-    "app": { "const": "androidworld" },
-    "adbPathOverride": { "type": ["string", "null"] },
-    "scrcpyPathOverride": { "type": ["string", "null"] },
-    "captureDirectory": { "type": ["string", "null"] },
-    "logcatBufferSizeKb": { "type": "integer", "minimum": 1 },
-    "talkBackOnCommand": { "type": ["string", "null"] },
-    "talkBackOffCommand": { "type": ["string", "null"] },
-    "copyScreenshotsToClipboard": { "type": "boolean" },
-    "logMinLevel": { "enum": [null, "VERBOSE", "DEBUG", "INFO", "WARN", "ERROR", "ASSERT"] },
-    "logPackageFilterOn": { "type": "boolean" },
-    "logWrap": { "type": "boolean" },
-    "mcpAccess": { "enum": ["Off", "ReadOnly", "FullControl"] },
-    "mcpPort": { "type": "integer", "minimum": 0, "maximum": 65535 },
-    "mcpToken": { "type": ["string", "null"] },
-    "pinnedPackages": { "type": "array", "items": { "type": "string" } },
-    "darkTheme": { "type": ["boolean", "null"] },
-    "shareMaxSize": { "type": "integer", "minimum": 0 },
-    "shareMaxFps": { "type": "integer", "minimum": 1 },
-    "shareBitRate": { "type": "integer", "minimum": 1 },
-    "shareAuto": { "type": "boolean" },
-    "recentProxies": { "type": "array", "items": { "type": "string" } },
+    "$schema": {
+      "description": "Optional link to this schema; the app ignores it.",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "description": "Format version of this file; 1.",
+      "const": 1
+    },
+    "app": {
+      "description": "Which app the file is for; must be \"androidworld\" when present.",
+      "const": "androidworld"
+    },
+    "adbPathOverride": {
+      "description": "Full path to the adb program to use instead of the one AndroidWorld finds itself. null = find it automatically. Default null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scrcpyPathOverride": {
+      "description": "Full path to the scrcpy program used for screen sharing. null = use the bundled or found copy. Default null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "captureDirectory": {
+      "description": "Folder where screenshots, recordings and files pulled from the device are saved. null = your Desktop folder. Default null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "logcatBufferSizeKb": {
+      "description": "How much logcat output the Logs view keeps in memory, in KB. Larger keeps more history. Default 1024.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "talkBackOnCommand": {
+      "description": "Custom adb shell command the TalkBack switch runs to turn it on. null = detect the installed TalkBack and use its usual command. Default null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "talkBackOffCommand": {
+      "description": "Custom adb shell command the TalkBack switch runs to turn it off. null = the usual command. Default null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "copyScreenshotsToClipboard": {
+      "description": "Also copy each screenshot to the clipboard when it is taken. Default true.",
+      "type": "boolean"
+    },
+    "logMinLevel": {
+      "description": "Lowest log level the Logs view shows. null = show all levels. Default null.",
+      "enum": [
+        null,
+        "VERBOSE",
+        "DEBUG",
+        "INFO",
+        "WARN",
+        "ERROR",
+        "ASSERT"
+      ]
+    },
+    "logPackageFilterOn": {
+      "description": "Logs view shows only lines from the selected app. Default true.",
+      "type": "boolean"
+    },
+    "logWrap": {
+      "description": "Wrap long log lines instead of scrolling sideways. Default false.",
+      "type": "boolean"
+    },
+    "mcpAccess": {
+      "description": "What AI agents may do over MCP: Off (server stopped), ReadOnly (look only: screenshots, UI tree, logs) or FullControl (also tap, type, install, change settings). Default Off.",
+      "enum": [
+        "Off",
+        "ReadOnly",
+        "FullControl"
+      ]
+    },
+    "mcpPort": {
+      "description": "Local port of the MCP server. 0 = pick a free port on first start and keep it. Default 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "mcpToken": {
+      "description": "Secret token MCP clients must send. null = generate a new one. Plain text; keep private. Default null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "pinnedPackages": {
+      "description": "Package names pinned to the top of the Apps list. Default [].",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "darkTheme": {
+      "description": "true = dark theme, false = light, null = follow the system. Default null.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "shareMaxSize": {
+      "description": "Screen share: longest side of the streamed video in pixels; 0 = the device's full size. Default 1280.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "shareMaxFps": {
+      "description": "Screen share: highest frame rate. Default 30.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "shareBitRate": {
+      "description": "Screen share: video bit rate in bits per second. Default 8000000.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "shareAuto": {
+      "description": "Screen share: measure the link and pick size, fps and bit rate automatically, again every so often. Default false.",
+      "type": "boolean"
+    },
+    "recentProxies": {
+      "description": "Recently used HTTP proxies as host:port, most recent first, offered in the proxy picker. Default [].",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "deepLinks": {
+      "description": "Deep Links screen state.",
       "type": "object",
       "properties": {
         "history": {
+          "description": "Deep links opened before, newest first, shown as history.",
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["uri"],
+            "required": [
+              "uri"
+            ],
             "properties": {
-              "uri": { "type": "string" },
-              "packageName": { "type": "string" },
-              "lastRun": { "type": "integer" },
-              "handledBy": { "type": "string" }
+              "uri": {
+                "description": "The deep link or URL.",
+                "type": "string"
+              },
+              "packageName": {
+                "description": "App the link was sent to; empty = let Android choose.",
+                "type": "string"
+              },
+              "lastRun": {
+                "description": "When it was last opened, in epoch milliseconds.",
+                "type": "integer"
+              },
+              "handledBy": {
+                "description": "Activity that handled it last time, as shown in the result.",
+                "type": "string"
+              }
             }
           }
         },
-        "lastPackage": { "type": "string" },
-        "coldStart": { "type": "boolean" },
-        "commandExpanded": { "type": "boolean" }
+        "lastPackage": {
+          "description": "Target app last picked on the Deep Links screen; empty = none. Default \"\".",
+          "type": "string"
+        },
+        "coldStart": {
+          "description": "Force-stop the app before opening a link (am start -S), to test a cold start. Default false.",
+          "type": "boolean"
+        },
+        "commandExpanded": {
+          "description": "Show the full adb command under the link field. Default false.",
+          "type": "boolean"
+        }
       }
     }
   }
