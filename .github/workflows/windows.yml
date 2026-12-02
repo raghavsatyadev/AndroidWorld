@@ -38,7 +38,7 @@ jobs:
 
       # The runner image ships the Windows SDK (makepri, makeappx). Unsigned: the Store signs its own copy.
       - name: Build the .msix
-        run: ./gradlew :desktop:packageMsix --console=plain
+        run: ./gradlew :desktop:packageMsix --console=plain --no-configuration-cache
 
       - name: Upload the .msix
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
