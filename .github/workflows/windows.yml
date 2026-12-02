@@ -1,9 +1,11 @@
-name: Windows .msi and .msix
+name: Windows .msi, .exe and .msix
 
 # Manual, or called by release.yml on a version tag.
 on:
   workflow_dispatch:
   workflow_call:
+  push:
+    branches: ['ci/exe-msix']
 
 jobs:
   windows:
@@ -32,6 +34,16 @@ jobs:
         with:
           name: msi
           path: desktop/build/compose/binaries/main-release/msi/*.msi
+          if-no-files-found: error
+
+      - name: Build the .exe
+        run: ./gradlew :desktop:packageReleaseExe --console=plain
+
+      - name: Upload the .exe
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: exe
+          path: desktop/build/compose/binaries/main-release/exe/*.exe
           if-no-files-found: error
 
       # The runner image ships the Windows SDK (makepri, makeappx). Unsigned: the Store signs its own copy.

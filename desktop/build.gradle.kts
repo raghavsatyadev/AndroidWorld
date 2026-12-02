@@ -57,7 +57,7 @@ compose.desktop {
             optimize.set(false)
         }
         nativeDistributions {
-            targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = if (isDevVariant) "AndroidWorld [D]" else "AndroidWorld"
             packageVersion = providers.gradleProperty("appVersion").get()
             vendor = "Raghav Satyadev"
