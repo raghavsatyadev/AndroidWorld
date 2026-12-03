@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -47,7 +46,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -58,6 +56,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlIntent
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlViewState
 import io.github.raghavsatyadev.androidworld.core.domain.input.SystemKey
@@ -114,66 +114,27 @@ fun RemoteCardContent(state: RemoteControlViewState, onPress: (SystemKey) -> Uni
                     )
                     .padding(16.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Left column = D-pad: 3x3 grid
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Spacer(Modifier.size(56.dp))
-                        FilledTonalIconButton(
-                            onClick = { pressAndRefocus(SystemKey.Up) },
-                            enabled = state.enabled,
-                            modifier = Modifier.size(56.dp),
-                        ) {
-                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Up")
-                        }
-                        Spacer(Modifier.size(56.dp))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledTonalIconButton(
-                            onClick = { pressAndRefocus(SystemKey.Left) },
-                            enabled = state.enabled,
-                            modifier = Modifier.size(56.dp),
-                        ) {
-                            Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Left")
-                        }
-                        FilledIconButton(
-                            onClick = { pressAndRefocus(SystemKey.DpadCenter) },
-                            enabled = state.enabled,
-                            modifier = Modifier.size(56.dp),
-                        ) {
-                            Text("OK", style = MaterialTheme.typography.titleSmall)
-                        }
-                        FilledTonalIconButton(
-                            onClick = { pressAndRefocus(SystemKey.Right) },
-                            enabled = state.enabled,
-                            modifier = Modifier.size(56.dp),
-                        ) {
-                            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Right")
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Spacer(Modifier.size(56.dp))
-                        FilledTonalIconButton(
-                            onClick = { pressAndRefocus(SystemKey.Down) },
-                            enabled = state.enabled,
-                            modifier = Modifier.size(56.dp),
-                        ) {
-                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Down")
-                        }
-                        Spacer(Modifier.size(56.dp))
-                    }
-                }
+            ConstraintLayout(modifier = Modifier.fillMaxWidth()) {
+                val (dpad, buttons) = createRefs()
+                DpadCluster(
+                    enabled = state.enabled,
+                    onPress = { pressAndRefocus(it) },
+                    modifier = Modifier.constrainAs(dpad) {
+                        start.linkTo(parent.start)
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                    },
+                )
 
                 // Right column with rows of labeled OutlinedButton/FilledTonalButton with icons
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.constrainAs(buttons) {
+                        start.linkTo(dpad.end, 24.dp)
+                        end.linkTo(parent.end)
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                        width = Dimension.fillToConstraints
+                    },
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     FlowRow(
@@ -330,6 +291,65 @@ fun RemoteCardContent(state: RemoteControlViewState, onPress: (SystemKey) -> Uni
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+private val DpadCell = 56.dp
+private val DpadGap = 6.dp
+private val DpadSize = DpadCell * 3 + DpadGap * 2
+
+/** D-pad: Up/Left/Right/Down hang off the centered OK button, 6dp apart. */
+@Composable
+private fun DpadCluster(enabled: Boolean, onPress: (SystemKey) -> Unit, modifier: Modifier = Modifier) {
+    ConstraintLayout(modifier = modifier.size(DpadSize)) {
+        val (up, left, ok, right, down) = createRefs()
+        FilledTonalIconButton(
+            onClick = { onPress(SystemKey.Up) },
+            enabled = enabled,
+            modifier = Modifier.constrainAs(up) {
+                bottom.linkTo(ok.top, DpadGap)
+                centerHorizontallyTo(ok)
+            }.size(DpadCell),
+        ) {
+            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Up")
+        }
+        FilledTonalIconButton(
+            onClick = { onPress(SystemKey.Left) },
+            enabled = enabled,
+            modifier = Modifier.constrainAs(left) {
+                end.linkTo(ok.start, DpadGap)
+                centerVerticallyTo(ok)
+            }.size(DpadCell),
+        ) {
+            Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Left")
+        }
+        FilledIconButton(
+            onClick = { onPress(SystemKey.DpadCenter) },
+            enabled = enabled,
+            modifier = Modifier.constrainAs(ok) { centerTo(parent) }.size(DpadCell),
+        ) {
+            Text("OK", style = MaterialTheme.typography.titleSmall)
+        }
+        FilledTonalIconButton(
+            onClick = { onPress(SystemKey.Right) },
+            enabled = enabled,
+            modifier = Modifier.constrainAs(right) {
+                start.linkTo(ok.end, DpadGap)
+                centerVerticallyTo(ok)
+            }.size(DpadCell),
+        ) {
+            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Right")
+        }
+        FilledTonalIconButton(
+            onClick = { onPress(SystemKey.Down) },
+            enabled = enabled,
+            modifier = Modifier.constrainAs(down) {
+                top.linkTo(ok.bottom, DpadGap)
+                centerHorizontallyTo(ok)
+            }.size(DpadCell),
+        ) {
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Down")
         }
     }
 }

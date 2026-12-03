@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":adapters-emulator"))
     implementation(compose.desktop.currentOs)
     implementation(libs.compose.material3)
+    implementation(libs.compose.constraintlayout)
     implementation(libs.compose.icons.extended)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.kotlinx.coroutines.core)
