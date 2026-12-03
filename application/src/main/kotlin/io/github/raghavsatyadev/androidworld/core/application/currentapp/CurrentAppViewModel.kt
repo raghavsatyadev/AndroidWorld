@@ -196,7 +196,10 @@ class CurrentAppViewModel(
             val snapshot = runCatching { currentApp.read(serial, lastSnapshot, refreshDetails = manual, stoppedApp = killedPackage) }.getOrElse {
                 CurrentAppSnapshot(ForegroundState.Unknown(it.message ?: "adb error"))
             }
-            if (eligibleSerial() != serial) return@withLock
+            if (eligibleSerial() != serial) {
+                _state.update { it.copy(refreshing = false) }
+                return@withLock
+            }
             lastSnapshot = snapshot
             if (!manual && held && changesTarget(snapshot)) {
                 pendingSnapshot = snapshot

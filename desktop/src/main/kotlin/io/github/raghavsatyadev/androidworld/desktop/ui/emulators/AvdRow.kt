@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,7 +86,7 @@ internal fun AvdRow(avd: Avd, busy: AvdBusy?, inUse: Boolean, onIntent: (Emulato
                 else -> RowActions.Stopped
             }
             AnimatedContent(actions, transitionSpec = fadeThrough(), contentAlignment = Alignment.CenterEnd) { shown ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (shown) {
                         is RowActions.Busy -> {
                             LoadingIndicator(Modifier.size(32.dp))

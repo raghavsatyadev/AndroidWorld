@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -138,7 +139,7 @@ private fun PermissionRow(p: AppPermission, busy: Boolean, anyBusy: Boolean, onI
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (busy) LoadingIndicator(Modifier.padding(end = 4.dp))
+                if (busy) LoadingIndicator(Modifier.padding(end = 4.dp).size(24.dp))
                 if (p.resettable) {
                     TextButton(onClick = { onIntent(AppDetailsIntent.ResetPermission(p.name)) }, enabled = !anyBusy) { Text("Reset") }
                 }

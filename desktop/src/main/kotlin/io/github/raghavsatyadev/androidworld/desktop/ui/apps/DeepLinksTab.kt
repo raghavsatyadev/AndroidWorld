@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsIntent
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsState
@@ -79,8 +80,9 @@ fun DeepLinksTab(state: AppDetailsState, onIntent: (AppDetailsIntent) -> Unit) {
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.weight(1f),
                         )
-                        if (state.deepLinksLoading) LoadingIndicator(Modifier.size(32.dp))
-                        Hint("Analyze again") { IconButton(onClick = { onIntent(AppDetailsIntent.AnalyzeDeepLinks) }) { Icon(Icons.Filled.Refresh, "Analyze again") } }
+                        StableBusySlot(busy = state.deepLinksLoading) {
+                            Hint("Analyze again") { IconButton(onClick = { onIntent(AppDetailsIntent.AnalyzeDeepLinks) }) { Icon(Icons.Filled.Refresh, "Analyze again") } }
+                        }
                     }
                 }
                 item { FreeformLink(onIntent, Modifier.fillMaxWidth()) }

@@ -22,7 +22,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/**
+ * Fixed-size slot for swapping an action button (e.g. a 48.dp [androidx.compose.material3.IconButton])
+ * with a [LoadingIndicator] without causing vertical or horizontal layout jumps.
+ */
+@Composable
+fun StableBusySlot(
+    busy: Boolean,
+    size: Dp = 48.dp,
+    indicatorSize: Dp = 32.dp,
+    modifier: Modifier = Modifier,
+    idle: @Composable () -> Unit,
+) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        if (busy) LoadingIndicator(Modifier.size(indicatorSize)) else idle()
+    }
+}
 
 /** A titled M3E card: large rounded container on the low surface tone. */
 @Composable

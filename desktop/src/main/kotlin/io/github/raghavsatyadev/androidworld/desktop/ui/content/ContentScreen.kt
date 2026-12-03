@@ -53,6 +53,7 @@ import io.github.raghavsatyadev.androidworld.desktop.di.ContentModule
 import io.github.raghavsatyadev.androidworld.desktop.platform.saveCsvWithDialog
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ChoiceGroup
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
@@ -84,7 +85,7 @@ fun ContentScreenContent(state: ContentViewerState, exported: String?, onIntent:
         ChoiceGroup(PimTable.entries, state.table, { it.label }, { onIntent(ContentViewerIntent.Select(it)) })
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SearchField(state.search, "Search ${state.table.noun}", Modifier.weight(1f)) { onIntent(ContentViewerIntent.Search(it)) }
-            if (state.loading) LoadingIndicator(Modifier.size(32.dp)) else RefreshButton { onIntent(ContentViewerIntent.Refresh) }
+            StableBusySlot(busy = state.loading) { RefreshButton { onIntent(ContentViewerIntent.Refresh) } }
             OutlinedButton(onClick = onExport, enabled = state.visible.isNotEmpty()) {
                 Icon(Icons.Filled.FileDownload, null, Modifier.size(18.dp))
                 Text("Export CSV", Modifier.padding(start = 8.dp))

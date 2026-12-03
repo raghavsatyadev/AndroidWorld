@@ -16,7 +16,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,6 +41,7 @@ import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteContr
 import io.github.raghavsatyadev.androidworld.core.domain.input.SystemKey
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 
 @Composable
 fun KeyboardCard(graph: AppGraph) {
@@ -140,9 +140,7 @@ fun KeyboardCardContent(state: RemoteControlViewState, onIntent: (RemoteControlI
                 Text("Space")
             }
 
-            if (state.busy) {
-                LoadingIndicator(modifier = Modifier.size(32.dp))
-            }
+            StableBusySlot(busy = state.busy, size = 40.dp) {}
         }
 
         state.error?.let { errorText ->

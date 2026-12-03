@@ -38,12 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppAction
 import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppDisplay
 import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppViewState
+import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 
 @Composable
 fun CurrentAppCard(graph: AppGraph) {
@@ -73,8 +74,9 @@ fun CurrentAppCardContent(
     SectionCard(
         title = "Current app",
         trailing = {
-            if (state.refreshing) LoadingIndicator(Modifier.size(36.dp))
-            else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "Refresh current app") }
+            StableBusySlot(busy = state.refreshing) {
+                IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "Refresh current app") }
+            }
         },
     ) {
         when (val display = state.display) {
@@ -138,7 +140,7 @@ private fun AppDetails(display: CurrentAppDisplay.App, state: CurrentAppViewStat
         Action("Reset permissions", Icons.Filled.RestartAlt, !busy) { onAction(CurrentAppAction.ResetPermissions) }
         Danger("Clear data", Icons.Filled.DeleteSweep, !busy) { onAction(CurrentAppAction.ClearData) }
         Danger("Uninstall", Icons.Filled.Delete, !busy && details?.system != true) { onAction(CurrentAppAction.Uninstall) }
-        if (busy) LoadingIndicator(Modifier.size(36.dp))
+        StableBusySlot(busy = busy, size = 40.dp, indicatorSize = 36.dp) {}
     }
 }
 

@@ -63,6 +63,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.FactTile
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.HowToInstallLink
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.rememberMissingTool
 import kotlin.time.Duration.Companion.hours
@@ -265,7 +266,7 @@ private fun CaptureCard(state: CaptureViewState, onIntent: (CaptureIntent) -> Un
             FilledTonalButton(onClick = { onIntent(CaptureIntent.CaptureFullScreenshot) }, enabled = enabled) {
                 Icon(Icons.Filled.Screenshot, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Full page")
             }
-            if (state.isCapturing) LoadingIndicator(Modifier.size(36.dp))
+            StableBusySlot(busy = state.isCapturing, size = 40.dp, indicatorSize = 36.dp) {}
         }
         state.lastCapture?.let { last ->
             Row(verticalAlignment = Alignment.CenterVertically) {

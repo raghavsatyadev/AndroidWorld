@@ -34,6 +34,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.SystemPropert
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
 
@@ -57,8 +58,7 @@ fun PropertiesScreenContent(state: PropertiesState, onIntent: (PropertiesIntent)
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SysSearchField(state.query, "Search names and values", Modifier.weight(1f)) { onIntent(PropertiesIntent.Filter(it)) }
-            if (state.writing || state.loading) LoadingIndicator(Modifier.size(32.dp))
-            RefreshButton { onIntent(PropertiesIntent.Load) }
+            StableBusySlot(busy = state.writing || state.loading) { RefreshButton { onIntent(PropertiesIntent.Load) } }
             FilledTonalButton(onClick = { editing = PropEdit(null, "") }) {
                 Icon(Icons.Filled.Add, null)
                 Text("New", Modifier.padding(start = 8.dp))

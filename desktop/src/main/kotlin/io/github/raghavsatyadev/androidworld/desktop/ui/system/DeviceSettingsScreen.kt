@@ -36,6 +36,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.SettingsNames
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ChoiceGroup
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
@@ -61,8 +62,7 @@ fun DeviceSettingsScreenContent(state: DeviceSettingsState, onIntent: (DeviceSet
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceGroup(SettingsNamespace.entries, state.namespace, { it.label }, { onIntent(DeviceSettingsIntent.SelectNamespace(it)) })
             SysSearchField(state.query, "Search keys and values", Modifier.weight(1f)) { onIntent(DeviceSettingsIntent.Filter(it)) }
-            if (state.writing || state.loading) LoadingIndicator(Modifier.size(32.dp))
-            RefreshButton { onIntent(DeviceSettingsIntent.Load) }
+            StableBusySlot(busy = state.writing || state.loading) { RefreshButton { onIntent(DeviceSettingsIntent.Load) } }
             FilledTonalButton(onClick = { editing = SettingEdit(null, "") }) {
                 Icon(Icons.Filled.Add, null)
                 Text("New", Modifier.padding(start = 8.dp))

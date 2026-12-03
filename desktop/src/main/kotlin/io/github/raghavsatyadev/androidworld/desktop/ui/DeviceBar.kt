@@ -39,6 +39,7 @@ import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBa
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionKind
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
 
 private fun kindIcon(kind: DeviceConnectionKind): ImageVector = when (kind) {
@@ -110,9 +111,7 @@ fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> U
                 )
             }
         }
-        if (state.isRefreshing) {
-            LoadingIndicator(Modifier.padding(start = 4.dp).size(36.dp))
-        } else {
+        StableBusySlot(busy = state.isRefreshing) {
             IconButton(onClick = { onIntent(DeviceBarIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh devices") }
         }
     }
