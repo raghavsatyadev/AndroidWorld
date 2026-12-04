@@ -19,20 +19,21 @@ private const val COOPERATION_INTERVAL = 500
 class LogcatFilterEngine {
 
     private var criteria = LogcatFilterCriteria()
-    private val filtered = ArrayDeque<SequencedLogcatEntry>()
+    private val lock = Any()
+    private var filtered = ArrayDeque<SequencedLogcatEntry>()
 
     val currentCriteria: LogcatFilterCriteria get() = criteria
 
     /** O(1) filtered-entry count (task 037), so a presentation controller can track visible-line
      * counts on every buffer tick without [snapshot]'s O(n) copy. */
-    val filteredCount: Int get() = filtered.size
+    val filteredCount: Int get() = synchronized(lock) { filtered.size }
 
-    fun snapshot(): List<SequencedLogcatEntry> = filtered.toList()
+    fun snapshot(): List<SequencedLogcatEntry> = synchronized(lock) { filtered.toList() }
 
     /** Re-filters [source] in full against [newCriteria], replacing the current filtered view. */
     suspend fun setCriteria(newCriteria: LogcatFilterCriteria, source: List<SequencedLogcatEntry>): List<SequencedLogcatEntry> {
         criteria = newCriteria
-        filtered.clear()
+        val rebuilt = ArrayDeque<SequencedLogcatEntry>()
         val context = currentCoroutineContext()
         source.forEachIndexed { index, sequenced ->
             if (index % COOPERATION_INTERVAL == 0) {
@@ -40,20 +41,23 @@ class LogcatFilterEngine {
                 yield()
             }
             if (LogcatEntryFilter.matches(sequenced.entry, criteria)) {
-                filtered.addLast(sequenced)
+                rebuilt.addLast(sequenced)
             }
         }
-        return filtered.toList()
+        synchronized(lock) { filtered = rebuilt }
+        return rebuilt.toList()
     }
 
     /** Tests only [newEntries] against the current criteria and appends the matches. */
     fun applyDelta(newEntries: List<SequencedLogcatEntry>): List<SequencedLogcatEntry> {
         if (newEntries.isEmpty()) return emptyList()
         val appended = mutableListOf<SequencedLogcatEntry>()
-        for (sequenced in newEntries) {
-            if (LogcatEntryFilter.matches(sequenced.entry, criteria)) {
-                filtered.addLast(sequenced)
-                appended += sequenced
+        synchronized(lock) {
+            for (sequenced in newEntries) {
+                if (LogcatEntryFilter.matches(sequenced.entry, criteria)) {
+                    filtered.addLast(sequenced)
+                    appended += sequenced
+                }
             }
         }
         return appended
@@ -61,8 +65,10 @@ class LogcatFilterEngine {
 
     /** Drops filtered entries older than [oldestRetainedSequence], mirroring buffer eviction. */
     fun evictBefore(oldestRetainedSequence: Long) {
-        while (filtered.isNotEmpty() && filtered.first().sequence < oldestRetainedSequence) {
-            filtered.removeFirst()
+        synchronized(lock) {
+            while (filtered.isNotEmpty() && filtered.first().sequence < oldestRetainedSequence) {
+                filtered.removeFirst()
+            }
         }
     }
 }

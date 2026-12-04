@@ -62,6 +62,8 @@ import io.github.raghavsatyadev.androidworld.core.domain.logcat.LogcatUnseenStat
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.ProcessId
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.SequencedLogcatEntry
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.ThreadId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val MAX_ROWS = 50_000
 
@@ -69,18 +71,30 @@ private const val MAX_ROWS = 50_000
 @Composable
 fun LogcatScreen(controller: LogcatControlsController) {
     val state by controller.state.collectAsState()
-    // One immutable list swapped per batch: SnapshotStateList.removeAll is quadratic and froze the UI on busy devices.
-    var rows by remember { mutableStateOf(controller.snapshot().takeLast(MAX_ROWS)) }
+    // Seed asynchronously off the UI thread so opening Logcat renders immediately without blocking.
+    var rows by remember(controller) { mutableStateOf<List<SequencedLogcatEntry>>(emptyList()) }
 
     LaunchedEffect(controller) {
-        controller.filterUpdates.collect { update ->
-            when (update) {
-                is LogcatFilterUpdate.Reset -> rows = update.entries.takeLast(MAX_ROWS)
-                is LogcatFilterUpdate.Delta -> {
-                    val oldest = update.oldestRetainedSequence
-                    val kept = if (oldest == null) rows else rows.dropWhile { it.sequence < oldest }
-                    rows = (kept + update.appended).takeLast(MAX_ROWS)
+        val ui = coroutineContext
+        withContext(Dispatchers.Default) {
+            var current = controller.snapshot().takeLast(MAX_ROWS)
+            if (current.isNotEmpty()) {
+                val seeded = current
+                withContext(ui) { rows = seeded }
+            }
+            controller.filterUpdates.collect { update ->
+                current = when (update) {
+                    is LogcatFilterUpdate.Reset -> update.entries.takeLast(MAX_ROWS)
+                    is LogcatFilterUpdate.Delta -> {
+                        val oldest = update.oldestRetainedSequence
+                        val kept = if (oldest == null) current else current.dropWhile { it.sequence < oldest }
+                        val lastSeq = kept.lastOrNull()?.sequence ?: Long.MIN_VALUE
+                        val fresh = update.appended.filter { it.sequence > lastSeq }
+                        if (fresh.isEmpty() && kept.size == current.size) current else (kept + fresh).takeLast(MAX_ROWS)
+                    }
                 }
+                val next = current
+                withContext(ui) { rows = next }
             }
         }
     }

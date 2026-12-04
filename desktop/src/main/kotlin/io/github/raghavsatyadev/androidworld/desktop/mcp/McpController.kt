@@ -5,12 +5,14 @@ import io.github.raghavsatyadev.androidworld.core.adapters.jvm.mcp.LoopbackMcpHt
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.mcp.McpHttpHandler
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.mcp.McpHttpReply
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.mcp.McpServerStart
-import io.github.raghavsatyadev.androidworld.core.application.mcp.ClaudeCodeConnection
-import io.github.raghavsatyadev.androidworld.core.application.mcp.ClaudeCodeConnector
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClientConnection
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClientConnector
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpServerCore
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpSession
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpTool
+import io.github.raghavsatyadev.androidworld.core.application.mcp.mcpConfigSnippet
 import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.DestructiveAppAction
 import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.McpConfirmation
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
@@ -39,7 +41,7 @@ data class McpStatus(
 class McpController(
     private val store: AppStore,
     private val version: String,
-    private val connector: ClaudeCodeConnector,
+    private val connector: McpClientConnector,
     private val deviceLabel: (DeviceSerial) -> String,
     private val confirmations: ConfirmationQueue,
 ) : McpConfirmation {
@@ -114,10 +116,12 @@ class McpController(
         return store.regenerateMcpToken().also { publish() }
     }
 
-    suspend fun connectClaudeCode(): ClaudeCodeConnection {
-        val url = status.value.url ?: return ClaudeCodeConnection.Failed("Turn the MCP server on first")
-        return connector.connect(url, token())
+    suspend fun connect(client: McpClient): McpClientConnection {
+        val url = status.value.url ?: return McpClientConnection.Failed(client, "Turn the MCP server on first")
+        return connector.connect(client, url, token())
     }
+
+    fun configSnippet(): String? = status.value.url?.let { mcpConfigSnippet(it, token()) }
 
     override suspend fun confirm(action: DestructiveAppAction, serial: DeviceSerial, packageName: String, agent: String): Boolean {
         val verb = if (action == DestructiveAppAction.Uninstall) "uninstall" else "clear the data of"

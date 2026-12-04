@@ -23,12 +23,14 @@ import io.github.raghavsatyadev.androidworld.core.domain.logcat.ProcessId
 import io.github.raghavsatyadev.androidworld.core.domain.logcat.SequencedLogcatEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 private sealed interface LogcatWork {
@@ -74,11 +76,14 @@ class LogcatControlsController(
     private val _state = MutableStateFlow(LogcatControlsState())
     val state: StateFlow<LogcatControlsState> = _state.asStateFlow()
 
-    private val filterUpdatesChannel = Channel<LogcatFilterUpdate>(Channel.UNLIMITED)
+    private val filterUpdatesFlow = MutableSharedFlow<LogcatFilterUpdate>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
     /** Publishes [LogcatFilterUpdate]s as they happen; a late subscriber should seed itself with
      * [snapshot] first (mirrors a cold subscriber needing an initial [LogcatFilterUpdate.Reset]). */
-    val filterUpdates: Flow<LogcatFilterUpdate> = filterUpdatesChannel.receiveAsFlow()
+    val filterUpdates: Flow<LogcatFilterUpdate> = filterUpdatesFlow.asSharedFlow()
 
     private val workItems = Channel<LogcatWork>(Channel.UNLIMITED)
 
@@ -303,7 +308,7 @@ class LogcatControlsController(
     private fun currentCursorOrNull() = cursorGeneration?.let { LogcatBufferCursor(it, cursorSequence) }
 
     private fun emitUpdate(update: LogcatFilterUpdate) {
-        filterUpdatesChannel.trySend(update)
+        filterUpdatesFlow.tryEmit(update)
     }
 
     private fun publishCounts(totalBytes: Int, totalRetainedCount: Int) {

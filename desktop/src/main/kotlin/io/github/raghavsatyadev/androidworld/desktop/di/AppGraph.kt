@@ -66,6 +66,8 @@ import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatPacka
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatPidResolver
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatSessionManager
 import io.github.raghavsatyadev.androidworld.core.application.mcp.ClaudeCodeConnector
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClientConnector
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpConfigFileStore
 import io.github.raghavsatyadev.androidworld.core.application.mcp.findClaudeCli
 import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.McpToolEnvironment
 import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.mcpTools
@@ -242,31 +244,39 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
         }
     }
 
-    val logcatSession = LogcatSessionManager(
-        scope = childScope(),
-        dispatchers = dispatchers,
-        selectedDeviceState = selectedDevice.state,
-        transport = adbTransport,
-        buffer = LogcatBuffer(capacityBytes = adapters.readSettingsNow().logcatBufferSizeKb * 1024),
-    )
-
-    private val logcatPackageSelection = LogcatPackageSelection(scope = childScope(), selectedDeviceState = selectedDevice.state)
-
-    val logcat = LogcatControlsController(
-        scope = childScope(),
-        dispatchers = dispatchers,
-        selectedDeviceState = selectedDevice.state,
-        selectedPackageState = logcatPackageSelection.state,
-        sessionManager = logcatSession,
-        pidTracker = LogcatPackagePidTracker(
+    private val logcatSessionLazy = lazy {
+        LogcatSessionManager(
             scope = childScope(),
             dispatchers = dispatchers,
+            selectedDeviceState = selectedDevice.state,
+            transport = adbTransport,
+            buffer = LogcatBuffer(capacityBytes = adapters.readSettingsNow().logcatBufferSizeKb * 1024),
+        )
+    }
+
+    val logcatSession: LogcatSessionManager by logcatSessionLazy
+
+    private val logcatPackageSelection by lazy {
+        LogcatPackageSelection(scope = childScope(), selectedDeviceState = selectedDevice.state)
+    }
+
+    val logcat by lazy {
+        LogcatControlsController(
+            scope = childScope(),
+            dispatchers = dispatchers,
+            selectedDeviceState = selectedDevice.state,
             selectedPackageState = logcatPackageSelection.state,
-            resolver = LogcatPidResolver(adbTransport),
-        ),
-        persistence = adapters.logcatControls,
-        selectPackage = logcatPackageSelection::select,
-    )
+            sessionManager = logcatSession,
+            pidTracker = LogcatPackagePidTracker(
+                scope = childScope(),
+                dispatchers = dispatchers,
+                selectedPackageState = logcatPackageSelection.state,
+                resolver = LogcatPidResolver(adbTransport),
+            ),
+            persistence = adapters.logcatControls,
+            selectPackage = logcatPackageSelection::select,
+        )
+    }
 
     internal fun deviceLabel(serial: io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial): String =
         deviceRepositoryImpl.devices.value.firstOrNull { it.serial == serial }?.displayName ?: serial.value
@@ -274,14 +284,28 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
     val mcp = McpController(
         store = store,
         version = version,
-        connector = ClaudeCodeConnector(processExecutor) {
-            findClaudeCli(
-                home = System.getProperty("user.home").orEmpty(),
-                path = System.getenv("PATH"),
-                windows = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true),
-                exists = { File(it).isFile },
-            )
-        },
+        connector = McpClientConnector(
+            claudeCode = ClaudeCodeConnector(processExecutor) {
+                findClaudeCli(
+                    home = System.getProperty("user.home").orEmpty(),
+                    path = System.getenv("PATH"),
+                    windows = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true),
+                    exists = { File(it).isFile },
+                )
+            },
+            files = object : McpConfigFileStore {
+                override fun exists(path: String): Boolean = File(path).isFile
+                override fun readText(path: String): String = File(path).readText()
+                override fun writeText(path: String, content: String) {
+                    val f = File(path)
+                    f.parentFile?.mkdirs()
+                    f.writeText(content)
+                }
+            },
+            home = System.getProperty("user.home").orEmpty(),
+            appData = System.getenv("APPDATA"),
+            osName = System.getProperty("os.name").orEmpty(),
+        ),
         deviceLabel = ::deviceLabel,
         confirmations = confirmations,
     ).also { controller ->
@@ -329,7 +353,9 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
             adapters.settings.writeSettings(after)
             if (after.adbPathOverride != before.adbPathOverride) toolLocator.invalidate(ToolId.Adb)
             if (after.scrcpyPathOverride != before.scrcpyPathOverride) toolLocator.invalidate(ToolId.Scrcpy)
-            if (after.logcatBufferSizeKb != before.logcatBufferSizeKb) logcatSession.buffer.resize(after.logcatBufferSizeKb * 1024)
+            if (after.logcatBufferSizeKb != before.logcatBufferSizeKb && logcatSessionLazy.isInitialized()) {
+                logcatSession.buffer.resize(after.logcatBufferSizeKb * 1024)
+            }
             deviceRepositoryImpl.refresh()
         }
     }

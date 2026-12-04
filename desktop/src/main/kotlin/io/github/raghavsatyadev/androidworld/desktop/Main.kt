@@ -30,7 +30,7 @@ fun main(args: Array<String>) {
         return
     }
 
-    // A second launch brings the open window forward instead of starting another copy.
+    // A second launch brings the open (or tray-hidden) window forward instead of starting another copy.
     val showRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     if (!SingleInstance.acquire(headless = false, onShow = { showRequests.tryEmit(Unit) })) return
 
@@ -38,6 +38,7 @@ fun main(args: Array<String>) {
         val graph = remember { AppGraph() }
         val mcpStatus by graph.mcp.status.collectAsState()
         val traySupported = remember { runCatching { SystemTray.isSupported() }.getOrDefault(false) }
+        val appIcon = painterResource("androidworld-logo.svg")
         var dark by remember { mutableStateOf(graph.store.state.darkTheme) }
         var windowVisible by remember { mutableStateOf(true) }
 
@@ -69,7 +70,7 @@ fun main(args: Array<String>) {
             },
             visible = windowVisible,
             title = "AndroidWorld",
-            icon = painterResource("androidworld-logo.svg"),
+            icon = appIcon,
             state = rememberWindowState(size = DpSize(1280.dp, 840.dp)),
         ) {
             LaunchedEffect(Unit) { window.coverFractionalEdge() }
@@ -85,6 +86,7 @@ fun main(args: Array<String>) {
             LaunchedEffect(Unit) {
                 showRequests.collect {
                     windowVisible = true
+                    window.isVisible = true
                     window.isMinimized = false
                     // Windows won't let a background app take focus; a brief always-on-top raises it.
                     window.isAlwaysOnTop = true

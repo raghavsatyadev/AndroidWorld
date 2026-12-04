@@ -26,8 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.raghavsatyadev.androidworld.core.application.mcp.ClaudeCodeConnection
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClientConnection
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveredTool
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolExecutablePath
@@ -51,7 +52,7 @@ data class McpSettingsUiState(
     val status: McpStatus = McpStatus(),
     val token: String = "",
     val showToken: Boolean = false,
-    val connecting: Boolean = false,
+    val connectingClient: McpClient? = null,
 )
 
 /** UI snapshot for the Tools & capture card inside [SettingsScreenContent]. */
@@ -69,7 +70,7 @@ fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?)
     val mcp = graph.mcp
     val mcpStatus by mcp.status.collectAsState()
     val scope = rememberCoroutineScope()
-    var mcpConnecting by remember { mutableStateOf(false) }
+    var mcpConnectingClient by remember { mutableStateOf<McpClient?>(null) }
     var mcpToken by remember { mutableStateOf(mcp.token()) }
     var showMcpToken by remember { mutableStateOf(false) }
 
@@ -93,7 +94,7 @@ fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?)
     InstallGuideHost(graph, guide)
 
     SettingsScreenContent(
-        mcpState = McpSettingsUiState(mcpStatus, mcpToken, showMcpToken, mcpConnecting),
+        mcpState = McpSettingsUiState(mcpStatus, mcpToken, showMcpToken, mcpConnectingClient),
         toolsState = ToolsSettingsUiState(adb, scrcpy, captureDir, bufferKb, adbOutcome, scrcpyOutcome),
         copyScreenshots = copyScreenshots,
         darkTheme = darkTheme,
@@ -111,16 +112,26 @@ fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?)
             mcpToken = mcp.regenerateToken()
             graph.toast("New token; connected agents must reconnect")
         },
-        onConnectClaudeCode = {
-            mcpConnecting = true
+        onConnectMcpClient = { client ->
+            mcpConnectingClient = client
             scope.launch {
-                val result = withContext(Dispatchers.IO) { mcp.connectClaudeCode() }
-                mcpConnecting = false
+                val result = withContext(Dispatchers.IO) { mcp.connect(client) }
+                mcpConnectingClient = null
                 when (result) {
-                    ClaudeCodeConnection.Connected -> graph.toast("Added to Claude Code as \"androidworld\"", FeedbackSeverity.Success)
-                    ClaudeCodeConnection.CliNotFound -> graph.toast("Claude Code CLI not found on PATH", FeedbackSeverity.Warning)
-                    is ClaudeCodeConnection.Failed -> graph.toast(result.reason, FeedbackSeverity.Error)
+                    is McpClientConnection.Connected ->
+                        graph.toast("Connected ${result.client.displayName} as \"androidworld\"", FeedbackSeverity.Success)
+                    is McpClientConnection.NotFound ->
+                        graph.toast(result.hint, FeedbackSeverity.Warning)
+                    is McpClientConnection.Failed ->
+                        graph.toast("${result.client.displayName}: ${result.reason}", FeedbackSeverity.Error)
                 }
+            }
+        },
+        onCopyMcpJson = {
+            val snippet = mcp.configSnippet()
+            if (snippet != null) {
+                Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(snippet), null)
+                graph.toast("MCP JSON snippet copied")
             }
         },
         onAdbChange = { adb = it },
@@ -160,7 +171,8 @@ fun SettingsScreenContent(
     onCopyMcpUrl: () -> Unit,
     onCopyMcpToken: () -> Unit,
     onRegenerateMcpToken: () -> Unit,
-    onConnectClaudeCode: () -> Unit,
+    onConnectMcpClient: (McpClient) -> Unit,
+    onCopyMcpJson: () -> Unit,
     onAdbChange: (String) -> Unit,
     onScrcpyChange: (String) -> Unit,
     onCaptureDirChange: (String) -> Unit,
@@ -178,13 +190,14 @@ fun SettingsScreenContent(
             status = mcpState.status,
             token = mcpState.token,
             showToken = mcpState.showToken,
-            connecting = mcpState.connecting,
+            connectingClient = mcpState.connectingClient,
             onAccessChange = onMcpAccessChange,
             onToggleShowToken = onToggleShowMcpToken,
             onCopyUrl = onCopyMcpUrl,
             onCopyToken = onCopyMcpToken,
             onRegenerateToken = onRegenerateMcpToken,
-            onConnectClaudeCode = onConnectClaudeCode,
+            onConnectClient = onConnectMcpClient,
+            onCopyJson = onCopyMcpJson,
         )
         ToolsCardContent(
             state = toolsState,
@@ -225,7 +238,7 @@ private fun SettingsScreenPreview(dark: Boolean) {
                 status = PreviewFixtures.sampleMcpStatus,
                 token = "preview-placeholder-token",
                 showToken = false,
-                connecting = false,
+                connectingClient = null,
             ),
             toolsState = ToolsSettingsUiState(
                 adbPath = "",
@@ -256,7 +269,8 @@ private fun SettingsScreenPreview(dark: Boolean) {
             onCopyMcpUrl = {},
             onCopyMcpToken = {},
             onRegenerateMcpToken = {},
-            onConnectClaudeCode = {},
+            onConnectMcpClient = {},
+            onCopyMcpJson = {},
             onAdbChange = {},
             onScrcpyChange = {},
             onCaptureDirChange = {},
