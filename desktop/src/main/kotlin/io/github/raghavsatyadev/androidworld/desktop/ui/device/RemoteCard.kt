@@ -5,40 +5,45 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,10 +51,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -57,12 +64,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlIntent
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlViewState
 import io.github.raghavsatyadev.androidworld.core.domain.input.SystemKey
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 
 @Composable
 fun RemoteCard(graph: AppGraph) {
@@ -71,235 +78,182 @@ fun RemoteCard(graph: AppGraph) {
     RemoteCardContent(state = state, onPress = { vm.handle(RemoteControlIntent.Press(it)) })
 }
 
-/** Stateless remote control card with D-pad, navigation, volume, power, and media keys. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Stateless remote control panel with D-pad, navigation, volume, power, and media keys.
+ * Zero inner card-in-card border: focus attaches to the card itself with a primary focus ring only when active.
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RemoteCardContent(state: RemoteControlViewState, onPress: (SystemKey) -> Unit) {
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
+    val emerald = LocalSemanticColors.current.emerald
 
     fun pressAndRefocus(k: SystemKey) {
         onPress(k)
         focus.requestFocus()
     }
 
-    SectionCard(title = "Remote") {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .onPreviewKeyEvent { e ->
-                        if (e.type != KeyEventType.KeyDown) {
-                            false
-                        } else {
-                            remoteKeyFor(e.key)?.let {
-                                onPress(it)
-                                true
-                            } ?: false
-                        }
-                    }
-                    .focusRequester(focus)
-                    .onFocusChanged { focused = it.isFocused }
-                    .focusable()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        focus.requestFocus()
-                    }
-                    .border(
-                        width = 2.dp,
-                        color = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        shape = MaterialTheme.shapes.medium,
+    SectionCard(
+        title = "Remote",
+        modifier = Modifier
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    remoteKeyFor(e.key)?.let {
+                        onPress(it)
+                        true
+                    } ?: false
+                }
+            }
+            .focusRequester(focus)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                focus.requestFocus()
+            }
+            .let { mod ->
+                if (focused) mod.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge)
+                else mod
+            },
+        trailing = {
+            Surface(
+                shape = CircleShape,
+                color = if (focused) emerald.container else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = if (focused) emerald.onContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Outlined.Keyboard, null, Modifier.size(14.dp))
+                    Text(
+                        if (focused) "Keys active" else "Click for shortcuts",
+                        style = MaterialTheme.typography.labelMedium,
                     )
-                    .padding(16.dp),
+                }
+            }
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            ConstraintLayout(modifier = Modifier.fillMaxWidth()) {
-                val (dpad, buttons) = createRefs()
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 0.dp,
+            ) {
                 DpadCluster(
                     enabled = state.enabled,
                     onPress = { pressAndRefocus(it) },
-                    modifier = Modifier.constrainAs(dpad) {
-                        start.linkTo(parent.start)
-                        top.linkTo(parent.top)
-                        bottom.linkTo(parent.bottom)
-                    },
+                    modifier = Modifier.padding(12.dp),
                 )
+            }
 
-                // Right column with rows of labeled OutlinedButton/FilledTonalButton with icons
-                Column(
-                    modifier = Modifier.constrainAs(buttons) {
-                        start.linkTo(dpad.end, 24.dp)
-                        end.linkTo(parent.end)
-                        top.linkTo(parent.top)
-                        bottom.linkTo(parent.bottom)
-                        width = Dimension.fillToConstraints
-                    },
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { pressAndRefocus(SystemKey.Back) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Back")
-                        }
-                        OutlinedButton(
-                            onClick = { pressAndRefocus(SystemKey.Home) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(
-                                Icons.Filled.Home,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Home")
-                        }
-                        OutlinedButton(
-                            onClick = { pressAndRefocus(SystemKey.Menu) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(
-                                Icons.Filled.Menu,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Menu")
-                        }
-                    }
+                    TonalRemotePill("Back", Icons.AutoMirrored.Rounded.ArrowBack, state.enabled) { pressAndRefocus(SystemKey.Back) }
+                    TonalRemotePill("Home", Icons.Rounded.Home, state.enabled) { pressAndRefocus(SystemKey.Home) }
+                    TonalRemotePill("Menu", Icons.Rounded.Menu, state.enabled) { pressAndRefocus(SystemKey.Menu) }
+                }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TonalRemotePill("Vol −", Icons.AutoMirrored.Rounded.VolumeDown, state.enabled) { pressAndRefocus(SystemKey.VolumeDown) }
+                    TonalRemotePill("Mute", Icons.AutoMirrored.Rounded.VolumeOff, state.enabled) { pressAndRefocus(SystemKey.Mute) }
+                    TonalRemotePill("Vol +", Icons.AutoMirrored.Rounded.VolumeUp, state.enabled) { pressAndRefocus(SystemKey.VolumeUp) }
+                    FilledTonalButton(
+                        onClick = { pressAndRefocus(SystemKey.Power) },
+                        enabled = state.enabled,
+                        shapes = ButtonDefaults.shapes(),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        ),
                     ) {
-                        OutlinedButton(
-                            onClick = { pressAndRefocus(SystemKey.VolumeDown) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.VolumeDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Vol -")
-                        }
-                        OutlinedButton(
-                            onClick = { pressAndRefocus(SystemKey.Mute) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.VolumeOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Mute")
-                        }
-                        OutlinedButton(
-                            onClick = { pressAndRefocus(SystemKey.VolumeUp) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Vol +")
-                        }
-                        FilledTonalButton(
-                            onClick = { pressAndRefocus(SystemKey.Power) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(
-                                Icons.Filled.PowerSettingsNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Power")
-                        }
+                        Icon(Icons.Rounded.PowerSettingsNew, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Power")
                     }
+                }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        IconButton(
-                            onClick = { pressAndRefocus(SystemKey.MediaPrevious) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous")
-                        }
-                        IconButton(
-                            onClick = { pressAndRefocus(SystemKey.Rewind) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(Icons.Filled.FastRewind, contentDescription = "Rewind")
-                        }
-                        IconButton(
-                            onClick = { pressAndRefocus(SystemKey.PlayPause) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play/Pause")
-                        }
-                        IconButton(
-                            onClick = { pressAndRefocus(SystemKey.FastForward) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(Icons.Filled.FastForward, contentDescription = "Fast forward")
-                        }
-                        IconButton(
-                            onClick = { pressAndRefocus(SystemKey.MediaNext) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(Icons.Filled.SkipNext, contentDescription = "Next")
-                        }
-                        IconButton(
-                            onClick = { pressAndRefocus(SystemKey.MediaStop) },
-                            enabled = state.enabled,
-                        ) {
-                            Icon(Icons.Filled.Stop, contentDescription = "Stop")
-                        }
-                    }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    MediaIconButton(Icons.Rounded.SkipPrevious, "Previous", state.enabled) { pressAndRefocus(SystemKey.MediaPrevious) }
+                    MediaIconButton(Icons.Rounded.FastRewind, "Rewind", state.enabled) { pressAndRefocus(SystemKey.Rewind) }
+                    MediaIconButton(Icons.Rounded.PlayArrow, "Play/Pause", state.enabled) { pressAndRefocus(SystemKey.PlayPause) }
+                    MediaIconButton(Icons.Rounded.FastForward, "Fast forward", state.enabled) { pressAndRefocus(SystemKey.FastForward) }
+                    MediaIconButton(Icons.Rounded.SkipNext, "Next", state.enabled) { pressAndRefocus(SystemKey.MediaNext) }
+                    MediaIconButton(Icons.Rounded.Stop, "Stop", state.enabled) { pressAndRefocus(SystemKey.MediaStop) }
                 }
             }
         }
 
         Text(
-            text =
-                "Click the remote, then use the arrow keys, Enter (OK), Esc or Backspace (Back), " +
-                    "H (Home), M (Menu), + / - (volume), Space (play/pause).",
+            text = if (state.enabled) {
+                "Arrow keys · Enter (OK) · Esc / Backspace (Back) · H (Home) · M (Menu) · + / − (volume) · Space (play)"
+            } else {
+                "Pick a connected device to send remote keys."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (!state.enabled) {
-            Text(
-                text = "Pick a device to use the remote.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
-private val DpadCell = 56.dp
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TonalRemotePill(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        shapes = ButtonDefaults.shapes(),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MediaIconButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        shapes = IconButtonDefaults.shapes(),
+    ) {
+        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private val DpadCell = 50.dp
 private val DpadGap = 6.dp
 private val DpadSize = DpadCell * 3 + DpadGap * 2
 
-/** D-pad: Up/Left/Right/Down hang off the centered OK button, 6dp apart. */
+/** D-pad: Up/Left/Right/Down hang off the centered primary OK button, 6dp apart. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DpadCluster(enabled: Boolean, onPress: (SystemKey) -> Unit, modifier: Modifier = Modifier) {
     ConstraintLayout(modifier = modifier.size(DpadSize)) {
@@ -307,49 +261,70 @@ private fun DpadCluster(enabled: Boolean, onPress: (SystemKey) -> Unit, modifier
         FilledTonalIconButton(
             onClick = { onPress(SystemKey.Up) },
             enabled = enabled,
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
             modifier = Modifier.constrainAs(up) {
                 bottom.linkTo(ok.top, DpadGap)
                 centerHorizontallyTo(ok)
             }.size(DpadCell),
         ) {
-            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Up")
+            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Up")
         }
         FilledTonalIconButton(
             onClick = { onPress(SystemKey.Left) },
             enabled = enabled,
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
             modifier = Modifier.constrainAs(left) {
                 end.linkTo(ok.start, DpadGap)
                 centerVerticallyTo(ok)
             }.size(DpadCell),
         ) {
-            Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Left")
+            Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = "Left")
         }
         FilledIconButton(
             onClick = { onPress(SystemKey.DpadCenter) },
             enabled = enabled,
+            shapes = IconButtonDefaults.shapes(),
             modifier = Modifier.constrainAs(ok) { centerTo(parent) }.size(DpadCell),
         ) {
-            Text("OK", style = MaterialTheme.typography.titleSmall)
+            Text("OK", style = MaterialTheme.typography.labelLarge)
         }
         FilledTonalIconButton(
             onClick = { onPress(SystemKey.Right) },
             enabled = enabled,
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
             modifier = Modifier.constrainAs(right) {
                 start.linkTo(ok.end, DpadGap)
                 centerVerticallyTo(ok)
             }.size(DpadCell),
         ) {
-            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Right")
+            Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = "Right")
         }
         FilledTonalIconButton(
             onClick = { onPress(SystemKey.Down) },
             enabled = enabled,
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
             modifier = Modifier.constrainAs(down) {
                 top.linkTo(ok.bottom, DpadGap)
                 centerHorizontallyTo(ok)
             }.size(DpadCell),
         ) {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Down")
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Down")
         }
     }
 }

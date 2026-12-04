@@ -41,6 +41,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnection
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 
 private fun kindIcon(kind: DeviceConnectionKind): ImageVector = when (kind) {
     DeviceConnectionKind.Usb -> Icons.Filled.Usb
@@ -92,7 +93,7 @@ fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> U
                                 Text(item.model?.replace('_', ' ') ?: item.serial.value)
                                 Text(
                                     "${item.serial.value} · ${stateLabel(item.connectionState)}",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

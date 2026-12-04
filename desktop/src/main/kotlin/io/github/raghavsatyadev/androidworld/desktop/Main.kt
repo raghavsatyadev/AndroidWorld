@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,8 +15,10 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.persistence.AppStore
+import io.github.raghavsatyadev.androidworld.desktop.ui.AndroidWorldTrayHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.AppShell
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
+import java.awt.SystemTray
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.MutableSharedFlow
 
@@ -33,16 +36,55 @@ fun main(args: Array<String>) {
 
     application {
         val graph = remember { AppGraph() }
+        val mcpStatus by graph.mcp.status.collectAsState()
+        val traySupported = remember { runCatching { SystemTray.isSupported() }.getOrDefault(false) }
         var dark by remember { mutableStateOf(graph.store.state.darkTheme) }
+        var windowVisible by remember { mutableStateOf(true) }
+
+        fun quitApp() {
+            graph.dispose()
+            SingleInstance.release()
+            exitApplication()
+        }
+
+        fun showWindow() {
+            windowVisible = true
+            showRequests.tryEmit(Unit)
+        }
+
+        AndroidWorldTrayHost(
+            mcpStatus = mcpStatus,
+            darkTheme = dark,
+            onShowWindow = ::showWindow,
+            onQuit = ::quitApp,
+        )
+
         Window(
-            onCloseRequest = { graph.dispose(); SingleInstance.release(); exitApplication() },
+            onCloseRequest = {
+                if (traySupported) {
+                    windowVisible = false
+                } else {
+                    quitApp()
+                }
+            },
+            visible = windowVisible,
             title = "AndroidWorld",
             icon = painterResource("androidworld-logo.svg"),
             state = rememberWindowState(size = DpSize(1280.dp, 840.dp)),
         ) {
             LaunchedEffect(Unit) { window.coverFractionalEdge() }
+            LaunchedEffect(windowVisible) {
+                if (windowVisible) {
+                    window.isMinimized = false
+                    window.isAlwaysOnTop = true
+                    window.toFront()
+                    window.isAlwaysOnTop = false
+                    window.requestFocus()
+                }
+            }
             LaunchedEffect(Unit) {
                 showRequests.collect {
+                    windowVisible = true
                     window.isMinimized = false
                     // Windows won't let a background app take focus; a brief always-on-top raises it.
                     window.isAlwaysOnTop = true

@@ -42,6 +42,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.raghavsatyadev.androidworld.core.application.commands.TerminalIntent
 import io.github.raghavsatyadev.androidworld.core.application.commands.TerminalLine
 import io.github.raghavsatyadev.androidworld.core.application.commands.TerminalState
@@ -50,6 +51,8 @@ import io.github.raghavsatyadev.androidworld.desktop.di.CommandsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.apps.Hint
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.MonoCodeStyle
 
 @Composable
 fun TerminalScreen(module: CommandsModule) {
@@ -74,7 +77,7 @@ fun TerminalScreenContent(state: TerminalState, onIntent: (TerminalIntent) -> Un
                 LoadingIndicator(Modifier.size(28.dp))
             }
             state.lastExitCode?.takeIf { it != 0 }?.let {
-                Text("exit $it", color = MaterialTheme.colorScheme.error, fontFamily = FontFamily.Monospace)
+                Text("exit $it", color = MaterialTheme.colorScheme.error, style = MonoCodeStyle)
             }
             Hint("Clear the scrollback") {
                 IconButton(onClick = { onIntent(TerminalIntent.Clear) }) { Icon(Icons.Filled.ClearAll, "Clear") }
@@ -140,7 +143,7 @@ private fun Scrollback(lines: List<TerminalLine>, modifier: Modifier) {
                         is TerminalLine.Notice -> line.text to
                             if (line.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                    Text(text, color = color, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, softWrap = false)
+                    Text(text, color = color, style = MonoCodeStyle.copy(fontSize = 12.sp), softWrap = false)
                 }
             }
         }
@@ -156,9 +159,9 @@ private fun InputLine(state: TerminalState, onIntent: (TerminalIntent) -> Unit) 
         onValueChange = { onIntent(TerminalIntent.EditInput(it.replace("\n", ""))) },
         enabled = state.canSubmit,
         singleLine = true,
-        prefix = { Text(if (state.status == TerminalStatus.Running) "stdin> " else "${state.prompt} ", fontFamily = FontFamily.Monospace) },
+        prefix = { Text(if (state.status == TerminalStatus.Running) "stdin> " else "${state.prompt} ", fontFamily = AppMonoFontFamily) },
         placeholder = { if (state.status == TerminalStatus.Ended) Text("The shell ended. Press Restart.") },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+        textStyle = MonoCodeStyle,
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

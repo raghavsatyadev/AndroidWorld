@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.MonoCodeStyle
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsController
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsIntent
 import io.github.raghavsatyadev.androidworld.core.application.logcat.LogcatControlsState
@@ -241,7 +243,7 @@ private fun Toolbar(
 
 @Composable
 private fun LogRow(item: SequencedLogcatEntry, wrap: Boolean) {
-    val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+    val style = MonoCodeStyle.copy(fontSize = 12.sp, lineHeight = 16.sp)
     when (val e = item.entry) {
         is LogcatEntry.Record -> {
             val r = e.record
@@ -264,6 +266,6 @@ private fun severityColor(s: LogSeverity): Color = when (s) {
     LogSeverity.VERBOSE -> MaterialTheme.colorScheme.outline
     LogSeverity.DEBUG -> MaterialTheme.colorScheme.onSurfaceVariant
     LogSeverity.INFO -> MaterialTheme.colorScheme.onSurface
-    LogSeverity.WARN -> Color(0xFFC77700)
+    LogSeverity.WARN -> LocalSemanticColors.current.amber.accent
     LogSeverity.ERROR, LogSeverity.ASSERT -> MaterialTheme.colorScheme.error
 }

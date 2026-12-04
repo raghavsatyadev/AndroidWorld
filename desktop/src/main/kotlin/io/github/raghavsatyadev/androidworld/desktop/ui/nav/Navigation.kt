@@ -1,17 +1,28 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.nav
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.ScreenShare
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.ScreenShare
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.ScreenShare
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,26 +54,55 @@ enum class Section(val label: String) {
     General("General"),
 }
 
+/** Visual rail cluster so destinations read in calm groups instead of one undifferentiated column. */
+enum class RailGroup { LiveDevice, Workspace, Engineering, AppSettings }
+
 /**
- * A top-level rail destination, grouping related [Section]s so the rail stays short. Rail order:
- * the device and its screen, then what is on it (apps, files, data), its logs and settings, the
- * shell, emulators, and the app's own settings last.
+ * A top-level rail destination, grouping related [Section]s so the rail stays scannable.
+ * Unselected icons use `Icons.Outlined.*` and selected icons step up to `Icons.Rounded.*`.
  */
-enum class Area(val label: String, val icon: ImageVector, val sections: List<Section>) {
-    Device("Device", Icons.Filled.PhoneAndroid, listOf(Section.Overview)),
-    Screen("Screen", Icons.Filled.ScreenShare, listOf(Section.Share, Section.Inspector, Section.Emulator)),
-    Apps("Apps", Icons.Filled.Apps, listOf(Section.Installed)),
-    Files("Files", Icons.Filled.Folder, listOf(Section.Files)),
-    PersonalData("Data", Icons.Filled.Contacts, listOf(Section.PersonalData)),
-    Logcat("Logcat", Icons.AutoMirrored.Filled.Notes, listOf(Section.Logcat)),
-    Controls(
-        "Controls", Icons.Filled.Tune,
-        listOf(Section.Display, Section.Developer, Section.Region, Section.Network, Section.Links),
+enum class Area(
+    val label: String,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val sections: List<Section>,
+    val group: RailGroup,
+) {
+    Device("Device", Icons.Outlined.PhoneAndroid, Icons.Rounded.PhoneAndroid, listOf(Section.Overview), RailGroup.LiveDevice),
+    Screen(
+        "Screen",
+        Icons.Outlined.ScreenShare,
+        Icons.Rounded.ScreenShare,
+        listOf(Section.Share, Section.Inspector, Section.Emulator),
+        RailGroup.LiveDevice,
     ),
-    System("System", Icons.Filled.Memory, listOf(Section.Properties, Section.DeviceSettings, Section.Services)),
-    Commands("Commands", Icons.Filled.Terminal, listOf(Section.Commands, Section.Terminal, Section.Dumpsys)),
-    Emulators("Emulators", Icons.Filled.Devices, listOf(Section.Avds)),
-    Settings("Settings", Icons.Filled.Settings, listOf(Section.General)),
+    Apps("Apps", Icons.Outlined.Apps, Icons.Rounded.Apps, listOf(Section.Installed), RailGroup.Workspace),
+    Files("Files", Icons.Outlined.Folder, Icons.Rounded.Folder, listOf(Section.Files), RailGroup.Workspace),
+    PersonalData("Data", Icons.Outlined.Contacts, Icons.Rounded.Contacts, listOf(Section.PersonalData), RailGroup.Workspace),
+    Logcat("Logcat", Icons.AutoMirrored.Outlined.Notes, Icons.AutoMirrored.Rounded.Notes, listOf(Section.Logcat), RailGroup.Workspace),
+    Controls(
+        "Controls",
+        Icons.Outlined.Tune,
+        Icons.Rounded.Tune,
+        listOf(Section.Display, Section.Developer, Section.Region, Section.Network, Section.Links),
+        RailGroup.Engineering,
+    ),
+    System(
+        "System",
+        Icons.Outlined.Memory,
+        Icons.Rounded.Memory,
+        listOf(Section.Properties, Section.DeviceSettings, Section.Services),
+        RailGroup.Engineering,
+    ),
+    Commands(
+        "Commands",
+        Icons.Outlined.Terminal,
+        Icons.Rounded.Terminal,
+        listOf(Section.Commands, Section.Terminal, Section.Dumpsys),
+        RailGroup.Engineering,
+    ),
+    Emulators("Emulators", Icons.Outlined.Devices, Icons.Rounded.Devices, listOf(Section.Avds), RailGroup.Engineering),
+    Settings("Settings", Icons.Outlined.Settings, Icons.Rounded.Settings, listOf(Section.General), RailGroup.AppSettings),
 }
 
 /** Where the user is: an area and the section shown in it. */

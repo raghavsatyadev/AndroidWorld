@@ -2,22 +2,33 @@ package io.github.raghavsatyadev.androidworld.desktop.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuOpen
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.rounded.MenuOpen
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonGroupDefaults
@@ -32,24 +43,27 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.WideNavigationRail
-import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.WideNavigationRailItem
-import androidx.compose.material3.WideNavigationRailValue
-import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarIntent
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
 import io.github.raghavsatyadev.androidworld.core.application.devicefacts.DeviceFactsViewState
@@ -67,9 +81,10 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Area
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Location
+import io.github.raghavsatyadev.androidworld.desktop.ui.nav.RailGroup
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Section
 import io.github.raghavsatyadev.androidworld.desktop.ui.pairing.WifiPairingDialogHost
-import kotlinx.coroutines.launch
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -97,7 +112,7 @@ fun AppShell(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Un
     WifiPairingDialogHost(graph)
 }
 
-/** Stateless shell chrome: navigation rail, top header with MCP status & device bar, section tabs, and content area. */
+/** Stateless shell chrome: compact grouped rail, top header with MCP status & device bar, section tabs, and content area. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppShellContent(
@@ -110,24 +125,42 @@ fun AppShellContent(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable () -> Unit,
 ) {
-    Row(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Rail(location = location, mcpRunning = mcpStatus.running, onOpenArea = onOpenArea)
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
-                Surface(color = MaterialTheme.colorScheme.surface) {
+                Surface(color = MaterialTheme.colorScheme.background) {
                     Column {
-                        Row(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             AnimatedContent(location.area, transitionSpec = fadeThrough(), modifier = Modifier.weight(1f)) { area ->
                                 Text(area.label, style = MaterialTheme.typography.headlineSmall)
                             }
                             if (mcpStatus.running) {
-                                Icon(Icons.Outlined.Hub, "MCP on", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 4.dp))
-                                Text(
-                                    "MCP · ${mcpStatus.sessions.size} agent" + if (mcpStatus.sessions.size == 1) "" else "s",
-                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(end = 16.dp),
-                                )
+                                val emerald = LocalSemanticColors.current.emerald
+                                Surface(
+                                    shape = CircleShape,
+                                    color = emerald.container,
+                                    contentColor = emerald.onContainer,
+                                    modifier = Modifier.padding(end = 12.dp),
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.Hub, "MCP on", tint = emerald.accent, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            "MCP · ${mcpStatus.sessions.size} agent" + if (mcpStatus.sessions.size == 1) "" else "s",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = emerald.onContainer,
+                                        )
+                                    }
+                                }
                             }
                             DeviceBarContent(deviceBarState, onDeviceBarIntent)
                         }
@@ -186,47 +219,189 @@ private fun AppShellPreview(dark: Boolean, location: Location) {
     }
 }
 
+private val CollapsedRailWidth = 78.dp
+private val ExpandedRailWidth = 204.dp
+
+/**
+ * Grouped desktop rail tuned for `840.dp` windows (~620.dp total height for all 11 destinations,
+ * zero vertical scroll at default window size, with fallback scroll only on tiny shrunk windows).
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Rail(location: Location, mcpRunning: Boolean, onOpenArea: (Area) -> Unit) {
-    val state = rememberWideNavigationRailState(WideNavigationRailValue.Collapsed)
-    val scope = rememberCoroutineScope()
-    val expanded = state.targetValue == WideNavigationRailValue.Expanded
-    // The rail lays its items out in a fixed height, so a short window cut the last ones off. Give
-    // it at least the height all items need and scroll it when the window is shorter.
-    BoxWithConstraints(Modifier.fillMaxHeight().background(WideNavigationRailDefaults.colors().containerColor)) {
-        val railHeight = maxOf(maxHeight, RailMinHeight)
-        WideNavigationRail(
-            modifier = Modifier.verticalScroll(rememberScrollState()).height(railHeight),
-            state = state,
-            header = {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val railWidth by animateDpAsState(
+        targetValue = if (expanded) ExpandedRailWidth else CollapsedRailWidth,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "railWidth",
+    )
+
+    val mainGroups = remember {
+        listOf(RailGroup.LiveDevice, RailGroup.Workspace, RailGroup.Engineering)
+            .map { group -> Area.entries.filter { it.group == group } }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxHeight().width(railWidth),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val needsCompactScroll = maxHeight < 660.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .let { if (needsCompactScroll) it.verticalScroll(rememberScrollState()) else it }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally,
+            ) {
                 IconButton(
-                    onClick = { scope.launch { if (expanded) state.collapse() else state.expand() } },
-                    modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 8.dp),
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier
+                        .padding(start = if (expanded) 6.dp else 0.dp, bottom = 6.dp)
+                        .size(40.dp),
                 ) {
-                    Icon(if (expanded) Icons.AutoMirrored.Filled.MenuOpen else Icons.Filled.Menu, if (expanded) "Collapse menu" else "Expand menu")
+                    Icon(
+                        if (expanded) Icons.AutoMirrored.Rounded.MenuOpen else Icons.Rounded.Menu,
+                        contentDescription = if (expanded) "Collapse menu" else "Expand menu",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-            },
-        ) {
-            Area.entries.forEach { area ->
-                WideNavigationRailItem(
-                    railExpanded = expanded,
-                    selected = location.area == area,
-                    onClick = { onOpenArea(area) },
-                    icon = {
-                        if (area == Area.Settings && mcpRunning) {
-                            BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { Icon(area.icon, null) }
-                        } else Icon(area.icon, null)
-                    },
-                    label = { Text(area.label) },
+
+                mainGroups.forEachIndexed { groupIndex, items ->
+                    if (groupIndex > 0) Spacer(Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        items.forEach { area ->
+                            RailDestinationItem(
+                                area = area,
+                                selected = location.area == area,
+                                expanded = expanded,
+                                showBadge = false,
+                                onClick = { onOpenArea(area) },
+                            )
+                        }
+                    }
+                }
+
+                if (!needsCompactScroll) {
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.height(12.dp))
+                }
+
+                RailDestinationItem(
+                    area = Area.Settings,
+                    selected = location.area == Area.Settings,
+                    expanded = expanded,
+                    showBadge = mcpRunning,
+                    onClick = { onOpenArea(Area.Settings) },
                 )
             }
         }
     }
 }
 
-/** Header plus every rail item with its spacing; below this the rail scrolls. */
-private val RailMinHeight = 160.dp + 68.dp * Area.entries.size
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RailDestinationItem(
+    area: Area,
+    selected: Boolean,
+    expanded: Boolean,
+    showBadge: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val scheme = MaterialTheme.colorScheme
+    val pillColor by animateColorAsState(
+        targetValue = when {
+            selected -> scheme.secondaryContainer
+            hovered -> scheme.onSurface.copy(alpha = 0.08f)
+            else -> Color.Transparent
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "railItemBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "railItemFg",
+    )
+    val icon = if (selected) area.selectedIcon else area.icon
+    val iconSlot: @Composable () -> Unit = {
+        if (showBadge) {
+            BadgedBox(badge = { Badge(containerColor = scheme.primary) }) {
+                Icon(icon, null, Modifier.size(20.dp), tint = contentColor)
+            }
+        } else {
+            Icon(icon, null, Modifier.size(20.dp), tint = contentColor)
+        }
+    }
+
+    if (expanded) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .clip(CircleShape)
+                .background(pillColor, CircleShape)
+                .hoverable(interactionSource)
+                .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+                .semantics {
+                    role = Role.Tab
+                    this.selected = selected
+                }
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            iconSlot()
+            Text(
+                area.label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .hoverable(interactionSource)
+                .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+                .semantics {
+                    role = Role.Tab
+                    this.selected = selected
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(48.dp)
+                    .height(26.dp)
+                    .clip(CircleShape)
+                    .background(pillColor, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                iconSlot()
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                area.label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 12.sp),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 /** Connected toggle buttons for an area's sections (M3E button group). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

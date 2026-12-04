@@ -9,15 +9,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
-import androidx.compose.material.icons.automirrored.filled.KeyboardTab
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.SpaceBar
+import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.automirrored.rounded.KeyboardTab
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -50,8 +53,8 @@ fun KeyboardCard(graph: AppGraph) {
     KeyboardCardContent(state = state, onIntent = vm::handle)
 }
 
-/** Stateless device keyboard card. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Stateless device keyboard card with dominant Send CTA and stepped-down tonal key pills. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KeyboardCardContent(state: RemoteControlViewState, onIntent: (RemoteControlIntent) -> Unit) {
     var text by remember { mutableStateOf("") }
@@ -65,7 +68,7 @@ fun KeyboardCardContent(state: RemoteControlViewState, onIntent: (RemoteControlI
 
     SectionCard(title = "Keyboard") {
         Text(
-            text = "Types into the field that has focus on the device. Printable ASCII only; new lines press Enter.",
+            text = "Types into the focused field on the device (Ctrl+Enter to send).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -74,19 +77,19 @@ fun KeyboardCardContent(state: RemoteControlViewState, onIntent: (RemoteControlI
             value = text,
             onValueChange = { text = it },
             minLines = 2,
-            maxLines = 5,
+            maxLines = 4,
+            shape = MaterialTheme.shapes.medium,
             label = { Text("Text to send") },
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .onPreviewKeyEvent { e ->
-                        if (e.type == KeyEventType.KeyDown && e.isCtrlPressed && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
-                            sendText()
-                            true
-                        } else {
-                            false
-                        }
-                    },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && e.isCtrlPressed && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
+                        sendText()
+                        true
+                    } else {
+                        false
+                    }
+                },
         )
 
         FlowRow(
@@ -98,49 +101,27 @@ fun KeyboardCardContent(state: RemoteControlViewState, onIntent: (RemoteControlI
             Button(
                 onClick = ::sendText,
                 enabled = state.enabled && text.isNotEmpty() && !state.busy,
+                shapes = ButtonDefaults.shapes(),
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Send")
             }
 
-            OutlinedButton(
-                onClick = { onIntent(RemoteControlIntent.Press(SystemKey.Enter)) },
-                enabled = state.enabled && !state.busy,
-            ) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardReturn, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Enter")
+            QuickKeyPill("Enter", Icons.AutoMirrored.Rounded.KeyboardReturn, state.enabled && !state.busy) {
+                onIntent(RemoteControlIntent.Press(SystemKey.Enter))
+            }
+            QuickKeyPill("Backspace", Icons.AutoMirrored.Rounded.Backspace, state.enabled && !state.busy) {
+                onIntent(RemoteControlIntent.Press(SystemKey.Delete))
+            }
+            QuickKeyPill("Tab", Icons.AutoMirrored.Rounded.KeyboardTab, state.enabled && !state.busy) {
+                onIntent(RemoteControlIntent.Press(SystemKey.Tab))
+            }
+            QuickKeyPill("Space", Icons.Rounded.SpaceBar, state.enabled && !state.busy) {
+                onIntent(RemoteControlIntent.Press(SystemKey.Space))
             }
 
-            OutlinedButton(
-                onClick = { onIntent(RemoteControlIntent.Press(SystemKey.Delete)) },
-                enabled = state.enabled && !state.busy,
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Backspace")
-            }
-
-            OutlinedButton(
-                onClick = { onIntent(RemoteControlIntent.Press(SystemKey.Tab)) },
-                enabled = state.enabled && !state.busy,
-            ) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardTab, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Tab")
-            }
-
-            OutlinedButton(
-                onClick = { onIntent(RemoteControlIntent.Press(SystemKey.Space)) },
-                enabled = state.enabled && !state.busy,
-            ) {
-                Icon(Icons.Filled.SpaceBar, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Space")
-            }
-
-            StableBusySlot(busy = state.busy, size = 40.dp) {}
+            StableBusySlot(busy = state.busy, size = 36.dp, indicatorSize = 28.dp) {}
         }
 
         state.error?.let { errorText ->
@@ -160,5 +141,23 @@ fun KeyboardCardContent(state: RemoteControlViewState, onIntent: (RemoteControlI
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun QuickKeyPill(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        shapes = ButtonDefaults.shapes(),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label)
     }
 }
