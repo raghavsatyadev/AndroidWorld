@@ -147,7 +147,7 @@ class McpController(
             access = access(),
             toolCount = toolCountFor(access()),
             port = http.port,
-            sessions = core?.sessions()?.filter { (it.lastCallAtMillis ?: System.currentTimeMillis()) >= cutoff }.orEmpty(),
+            sessions = core?.sessions()?.filter { it.lastActiveMillis >= cutoff }.orEmpty(),
         )
     }
 

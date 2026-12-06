@@ -15,7 +15,16 @@ import kotlinx.serialization.json.putJsonObject
 import kotlinx.coroutines.CancellationException
 
 /** One connected agent, as the status-bar chip and Settings show it (design §8, §11). */
-data class McpSession(val id: String, val clientName: String, val lastCall: String? = null, val lastCallAtMillis: Long? = null)
+data class McpSession(
+    val id: String,
+    val clientName: String,
+    val lastCall: String? = null,
+    val lastCallAtMillis: Long? = null,
+    val connectedAtMillis: Long = 0,
+) {
+    /** When the agent last did anything: its last tool call, or its `initialize` if it has made none. */
+    val lastActiveMillis: Long get() = lastCallAtMillis ?: connectedAtMillis
+}
 
 /** What the HTTP layer sends back: a JSON body, or nothing (202) for notifications only. */
 data class McpReply(val body: String?, val sessionId: String? = null)
@@ -35,7 +44,7 @@ class McpServerCore(
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, McpSession>()
 
     /** Sessions with their last call, newest first. */
-    fun sessions(): List<McpSession> = sessions.values.sortedByDescending { it.lastCallAtMillis ?: 0 }
+    fun sessions(): List<McpSession> = sessions.values.sortedByDescending { it.lastActiveMillis }
 
     fun endSession(id: String) {
         sessions.remove(id)
@@ -95,7 +104,7 @@ class McpServerCore(
         val requested = (params["protocolVersion"] as? JsonPrimitive)?.contentOrNull
         val version = if (requested in SUPPORTED_VERSIONS) requested!! else SUPPORTED_VERSIONS.last()
         val clientName = (params["clientInfo"] as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull ?: "Agent"
-        val session = McpSession(newSessionId(), clientName.toDisplayName())
+        val session = McpSession(newSessionId(), clientName.toDisplayName(), connectedAtMillis = now())
         sessions[session.id] = session
         val result = buildJsonObject {
             put("protocolVersion", version)

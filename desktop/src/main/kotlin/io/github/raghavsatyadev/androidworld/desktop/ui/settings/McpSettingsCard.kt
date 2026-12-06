@@ -194,8 +194,11 @@ fun McpSettingsCardContent(
         if (status.sessions.isNotEmpty()) {
             Text("Connected agents", style = MaterialTheme.typography.titleSmall)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                status.sessions.forEach { s ->
-                    Text("${s.clientName}" + (s.lastCall?.let { " · last: $it" } ?: ""), style = MaterialTheme.typography.bodyMedium)
+                // One row per agent app; several sessions of the same app show as "Claude Code ×3".
+                status.sessions.groupBy { it.clientName }.forEach { (name, group) ->
+                    val count = if (group.size > 1) " ×${group.size}" else ""
+                    val last = group.maxBy { it.lastActiveMillis }.lastCall?.let { " · last: $it" }.orEmpty()
+                    Text(name + count + last, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

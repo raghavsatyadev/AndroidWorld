@@ -252,7 +252,7 @@ private fun Rail(location: Location, mcpRunning: Boolean, onOpenArea: (Area) -> 
                 modifier = Modifier
                     .fillMaxSize()
                     .let { if (needsCompactScroll) it.verticalScroll(rememberScrollState()) else it }
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                    .padding(horizontal = if (expanded) 8.dp else 4.dp, vertical = 10.dp),
                 horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally,
             ) {
                 IconButton(
@@ -370,7 +370,6 @@ private fun RailDestinationItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clip(MaterialTheme.shapes.medium)
                 .hoverable(interactionSource)
                 .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
                 .semantics {
