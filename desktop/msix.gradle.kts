@@ -39,9 +39,7 @@ tasks.register("packageMsix") {
         // WindowsApps is read-only: with AppCDS options left in, the JVM would try (and fail) to
         // rewrite the class archive on every exit.
         root.resolve("app").listFiles { f -> f.extension == "cfg" }.orEmpty().forEach { cfg ->
-            cfg.writeText(cfg.readLines().filterNot { "SharedArchiveFile" in it || "AutoCreateSharedArchive" in it }.joinToString("
-", postfix = "
-"))
+            cfg.writeText(cfg.readLines().filterNot { "SharedArchiveFile" in it || "AutoCreateSharedArchive" in it }.joinToString("\n", postfix = "\n"))
         }
         copy { from("msix/Assets"); into(root.resolve("Assets")) }
         val manifest = file("msix/AppxManifest.xml").readText()
