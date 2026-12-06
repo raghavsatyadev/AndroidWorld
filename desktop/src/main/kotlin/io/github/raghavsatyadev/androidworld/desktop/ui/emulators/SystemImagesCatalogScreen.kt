@@ -3,8 +3,6 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.emulators
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,25 +15,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,22 +51,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
 
-private enum class CatalogStatusFilter(val label: String) {
-    Available("Not installed"),
-    All("All"),
-    Installed("Installed"),
-}
-
-private enum class CatalogSort(val label: String) {
-    NewestApi("Newest API"),
-    OldestApi("Oldest API"),
-    Services("Google services"),
-    Abi("ABI"),
-    InstalledFirst("Installed first"),
-}
-
 /** Full-window catalog screen for searching, filtering, sorting, and installing/removing emulator system images. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SystemImagesCatalogScreen(
     state: SystemImagesState,
@@ -205,6 +179,7 @@ fun SystemImagesCatalogScreen(
             onTargetFilter = { targetFilter = it },
             abiFilter = abiFilter,
             availableAbis = availableAbis,
+            showAllAbis = state.showAllAbis,
             onAbiFilter = { abiFilter = it },
             sortBy = sortBy,
             onSortBy = { sortBy = it },
@@ -323,134 +298,6 @@ private fun CatalogHeader(
             Text("All ABIs", style = MaterialTheme.typography.labelLarge)
             Switch(checked = showAllAbis, onCheckedChange = onToggleAllAbis)
             RefreshButton(onClick = onRefresh)
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CatalogFilterBar(
-    query: String,
-    onQuery: (String) -> Unit,
-    statusFilter: CatalogStatusFilter,
-    onStatusFilter: (CatalogStatusFilter) -> Unit,
-    serviceFilter: SystemImageServices?,
-    onServiceFilter: (SystemImageServices?) -> Unit,
-    targetFilter: String?,
-    availableTargets: List<String>,
-    onTargetFilter: (String?) -> Unit,
-    abiFilter: String?,
-    availableAbis: List<String>,
-    onAbiFilter: (String?) -> Unit,
-    sortBy: CatalogSort,
-    onSortBy: (CatalogSort) -> Unit,
-    hasActiveFilters: Boolean,
-    onReset: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconTooltip("Clear search") {
-                            IconButton(onClick = { onQuery("") }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Clear")
-                            }
-                        }
-                    }
-                },
-                placeholder = { Text("Search Android version, API (e.g. 38), Play Store, Wear OS, arm64…") },
-                modifier = Modifier.weight(1f),
-            )
-            CatalogDropdown(
-                label = "Sort: ${sortBy.label}",
-                leadingIcon = { Icon(Icons.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                options = CatalogSort.entries,
-                optionLabel = { it.label },
-                onSelect = onSortBy,
-            )
-        }
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            CatalogStatusFilter.entries.forEach { status ->
-                FilterChip(
-                    selected = statusFilter == status,
-                    onClick = { onStatusFilter(status) },
-                    label = { Text(status.label) },
-                )
-            }
-            SystemImageServices.entries.forEach { tier ->
-                FilterChip(
-                    selected = serviceFilter == tier,
-                    onClick = { onServiceFilter(if (serviceFilter == tier) null else tier) },
-                    label = { Text(tier.label) },
-                )
-            }
-            if (availableTargets.size > 1) {
-                CatalogDropdown(
-                    label = targetFilter ?: "All devices",
-                    options = listOf<String?>(null) + availableTargets,
-                    optionLabel = { it ?: "All devices" },
-                    onSelect = onTargetFilter,
-                )
-            }
-            if (availableAbis.size > 1) {
-                CatalogDropdown(
-                    label = abiFilter?.let { "ABI: $it" } ?: "ABI: Auto",
-                    options = listOf<String?>(null) + availableAbis,
-                    optionLabel = { it ?: "Auto (follows All ABIs)" },
-                    onSelect = onAbiFilter,
-                )
-            }
-            if (hasActiveFilters) {
-                TextButton(onClick = onReset) {
-                    Text("Reset")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun <T> CatalogDropdown(
-    label: String,
-    options: List<T>,
-    optionLabel: (T) -> String,
-    onSelect: (T) -> Unit,
-    leadingIcon: (@Composable () -> Unit)? = null,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { expanded = true }) {
-            if (leadingIcon != null) {
-                leadingIcon()
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(label)
-            Spacer(Modifier.width(4.dp))
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel(option)) },
-                    onClick = {
-                        expanded = false
-                        onSelect(option)
-                    },
-                )
-            }
         }
     }
 }
