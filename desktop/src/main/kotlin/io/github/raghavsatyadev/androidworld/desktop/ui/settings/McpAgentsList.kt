@@ -37,6 +37,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpCallRecord
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpSession
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.LuminousStatusDot
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import java.time.Instant
 import java.time.ZoneId
@@ -121,7 +123,9 @@ private fun AgentRow(
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .luminousEnergyBorder(active = active, shape = MaterialTheme.shapes.medium),
     ) {
         Column {
             Row(
@@ -193,8 +197,7 @@ private fun CallLog(calls: List<McpCallRecord>) {
 
 @Composable
 private fun StatusDot(active: Boolean) {
-    val color = if (active) Color(0xFF3DDC84) else MaterialTheme.colorScheme.outline
-    Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+    LuminousStatusDot(active = active)
 }
 
 private fun ago(ms: Long): String = when {

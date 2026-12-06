@@ -77,6 +77,7 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
@@ -147,7 +148,13 @@ fun AppShellContent(
                                     shape = CircleShape,
                                     color = emerald.container,
                                     contentColor = emerald.onContainer,
-                                    modifier = Modifier.padding(end = 12.dp),
+                                    modifier = Modifier
+                                        .padding(end = 12.dp)
+                                        .luminousEnergyBorder(
+                                            active = mcpStatus.sessions.isNotEmpty(),
+                                            shape = CircleShape,
+                                            strokeWidth = 1.25.dp,
+                                        ),
                                 ) {
                                     Row(
                                         Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

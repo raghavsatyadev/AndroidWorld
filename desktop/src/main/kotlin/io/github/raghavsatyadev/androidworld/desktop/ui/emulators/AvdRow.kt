@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.emulators
 
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -73,7 +74,13 @@ internal fun AvdRow(avd: Avd, busy: AvdBusy?, inUse: Boolean, onIntent: (Emulato
         if (avd.running) colors.onPrimaryContainer else colors.onSurfaceVariant,
         MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
-    Surface(color = colors.surfaceContainerLow, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        color = colors.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .luminousEnergyBorder(active = avd.running || busy != null, shape = MaterialTheme.shapes.large),
+    ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.size(48.dp).background(badge, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(formFactorIcon(avd.formFactor), avd.formFactor?.label, tint = badgeContent)

@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.device
 
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -271,36 +272,44 @@ private fun DeviceHeroAndKpiStrip(
         else -> null
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .fillMaxWidth()
+                .luminousEnergyBorder(active = snapshot != null, shape = MaterialTheme.shapes.large),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = snapshot?.serial?.value ?: "Reading device…",
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppMonoFontFamily),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Live telemetry & hardware profile",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconTooltip("Copy report") {
-                IconButton(
-                    onClick = { onIntent(DeviceFactsIntent.CopyReport) },
-                    modifier = Modifier.desktopHover(CircleShape),
-                ) {
-                    Icon(Icons.Outlined.ContentCopy, "Copy report", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = snapshot?.serial?.value ?: "Reading device…",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppMonoFontFamily),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Live telemetry & hardware profile",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-            }
-            IconTooltip("Refresh facts") {
-                IconButton(
-                    onClick = { onIntent(DeviceFactsIntent.Refresh) },
-                    modifier = Modifier.desktopHover(CircleShape),
-                ) {
-                    Icon(Icons.Outlined.Refresh, "Refresh facts", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconTooltip("Copy report") {
+                    IconButton(
+                        onClick = { onIntent(DeviceFactsIntent.CopyReport) },
+                        modifier = Modifier.desktopHover(CircleShape),
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, "Copy report", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                IconTooltip("Refresh facts") {
+                    IconButton(
+                        onClick = { onIntent(DeviceFactsIntent.Refresh) },
+                        modifier = Modifier.desktopHover(CircleShape),
+                    ) {
+                        Icon(Icons.Outlined.Refresh, "Refresh facts", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
