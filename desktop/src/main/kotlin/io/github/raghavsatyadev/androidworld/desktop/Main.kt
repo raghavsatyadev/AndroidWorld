@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import io.github.raghavsatyadev.androidworld.desktop.persistence.AppStore
 import io.github.raghavsatyadev.androidworld.desktop.ui.AndroidWorldTrayHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.AppShell
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.ThemeRevealHost
 import java.awt.SystemTray
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -95,10 +97,13 @@ fun main(args: Array<String>) {
                     window.requestFocus()
                 }
             }
-            AndroidWorldTheme(dark = dark) {
-                AppShell(graph, dark) { value ->
-                    dark = value
-                    graph.store.update { it.copy(darkTheme = value) }
+            val isDark = dark ?: isSystemInDarkTheme()
+            ThemeRevealHost(themeKey = isDark) {
+                AndroidWorldTheme(dark = isDark) {
+                    AppShell(graph, dark) { value ->
+                        dark = value
+                        graph.store.update { it.copy(darkTheme = value) }
+                    }
                 }
             }
         }

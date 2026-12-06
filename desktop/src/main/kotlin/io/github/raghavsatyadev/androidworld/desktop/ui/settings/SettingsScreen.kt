@@ -318,8 +318,7 @@ private fun AppearanceCardContent(
 ) {
     SectionCard(title = "Appearance and behaviour") {
         SwitchRow("Copy screenshots to the clipboard", copyScreenshots, onCopyScreenshotsChange)
-        SwitchRow("Follow system theme", darkTheme == null) { follow -> onDarkTheme(if (follow) null else false) }
-        if (darkTheme != null) SwitchRow("Dark theme", darkTheme, onDarkTheme)
+        ThemePicker(darkTheme, onDarkTheme)
     }
 }
 
