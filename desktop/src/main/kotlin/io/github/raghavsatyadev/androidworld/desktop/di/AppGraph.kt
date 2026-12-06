@@ -25,6 +25,8 @@ import io.github.raghavsatyadev.androidworld.core.adapters.adb.packages.UiAgentH
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.DesktopRevealInFileManager
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.SettingsBackedCaptureDestination
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.diagnostics.FileDiagnosticsLog
+import io.github.raghavsatyadev.androidworld.core.domain.diagnostics.DiagCategory
+import io.github.raghavsatyadev.androidworld.core.domain.diagnostics.info
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.discovery.DefaultSdkLocationPlatformToolsSource
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.discovery.EnvironmentAndroidSdkPlatformToolsSource
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.discovery.JvmExecutableFileProbe
@@ -358,6 +360,12 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
             }
             deviceRepositoryImpl.refresh()
         }
+    }
+
+    /** Writes the JVM-start-to-first-frame time to the diagnostics log (and stdout for dev runs). */
+    fun logStartup(firstFrameMs: Long) {
+        diagnosticsLog.info(DiagCategory.PERF, "Startup: first frame in $firstFrameMs ms", mapOf("ms" to firstFrameMs))
+        println("Startup: first frame in $firstFrameMs ms")
     }
 
     fun dispose() {
