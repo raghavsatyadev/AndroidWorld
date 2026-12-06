@@ -63,8 +63,9 @@ compose.desktop {
         // AppCDS: the JVM writes a class archive (`app/app.jsa`) the first time the app exits and
         // maps it on every later start. Windows only: the MSI is a per-user install under
         // %LOCALAPPDATA%, so `$APPDIR` is writable. On macOS the archive would modify the signed
-        // bundle, on Linux `/opt` is root-owned. If the folder is read-only (MSIX, an install
-        // chosen under Program Files) the JVM just skips the archive and starts as before.
+        // bundle, on Linux `/opt` is root-owned. The MSIX is read-only, so `packageMsix` strips these
+        // options from its launcher config; an MSI installed under Program Files merely never
+        // gets an archive.
         if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
             buildTypes.release.aot { mode = AotMode.AppCdsAuto }
         }
