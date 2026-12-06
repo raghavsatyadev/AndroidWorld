@@ -99,6 +99,15 @@ fun EmulatorsScreenContent(
             icon = Icons.Filled.ErrorOutline,
         )
     }
+    var showImageCatalog by rememberSaveable { mutableStateOf(false) }
+    if (showImageCatalog) {
+        SystemImagesCatalogScreen(
+            state = systemImages,
+            onIntent = onSystemImagesIntent,
+            onBack = { showImageCatalog = false },
+        )
+        return
+    }
     ControlsPage {
         MessageBanner(state.message) { onIntent(EmulatorsIntent.DismissMessage) }
         SectionCard(
@@ -114,7 +123,11 @@ fun EmulatorsScreenContent(
             AvdList(state, selectedSerial, onIntent, onUseAvd)
         }
         CreateCard(state, systemImages.installed, onIntent)
-        SystemImagesCardContent(systemImages, onSystemImagesIntent)
+        SystemImagesCardContent(
+            state = systemImages,
+            onIntent = onSystemImagesIntent,
+            onBrowseCatalog = { showImageCatalog = true },
+        )
     }
 }
 
@@ -243,7 +256,7 @@ private fun CreateCard(state: EmulatorsState, installed: List<SystemImage>, onIn
                     FilterChip(
                         selected = selectedImage == item,
                         onClick = { image = item },
-                        label = { Text("${item.apiLabel} · ${item.tagLabel} · ${item.abi}") },
+                        label = { Text("${item.osVersionLabel} (${item.apiLabel}) · ${item.services.label} · ${item.abi}") },
                         enabled = creating == null,
                     )
                 }
