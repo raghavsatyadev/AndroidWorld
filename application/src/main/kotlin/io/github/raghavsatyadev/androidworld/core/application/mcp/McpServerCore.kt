@@ -14,6 +14,16 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlinx.coroutines.CancellationException
 
+/** One tool call of a session, for the call log in Settings. */
+data class McpCallRecord(
+    val summary: String,
+    val atMillis: Long,
+    val durationMillis: Long,
+    val isError: Boolean,
+    /** The `serial` the agent passed, or null for the device selected in the app. */
+    val device: String? = null,
+)
+
 /** One connected agent, as the status-bar chip and Settings show it (design §8, §11). */
 data class McpSession(
     val id: String,
@@ -21,13 +31,22 @@ data class McpSession(
     val lastCall: String? = null,
     val lastCallAtMillis: Long? = null,
     val connectedAtMillis: Long = 0,
+    val clientVersion: String? = null,
+    val callCount: Int = 0,
+    val errorCount: Int = 0,
+    /** The last [MAX_RECENT_CALLS] calls, newest first. */
+    val recentCalls: List<McpCallRecord> = emptyList(),
 ) {
     /** When the agent last did anything: its last tool call, or its `initialize` if it has made none. */
     val lastActiveMillis: Long get() = lastCallAtMillis ?: connectedAtMillis
+
+    companion object {
+        const val MAX_RECENT_CALLS = 20
+    }
 }
 
 /** What the HTTP layer sends back: a JSON body, or nothing (202) for notifications only. */
-data class McpReply(val body: String?, val sessionId: String? = null)
+data class McpReply(val body: String?, val sessionId: String? = null, val sessionGone: Boolean = false)
 
 /**
  * The transport-independent MCP server (ADR 0015): JSON-RPC 2.0 over the methods `initialize`,
@@ -42,6 +61,7 @@ class McpServerCore(
     private val newSessionId: () -> String = { java.util.UUID.randomUUID().toString() },
 ) {
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, McpSession>()
+    private val disconnected = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Sessions with their last call, newest first. */
     fun sessions(): List<McpSession> = sessions.values.sortedByDescending { it.lastActiveMillis }
@@ -52,6 +72,11 @@ class McpServerCore(
 
     fun endAllSessions() = sessions.clear()
 
+    /** Ends [id] from the app side: its next request gets HTTP 404, so the agent starts a new session. */
+    fun disconnect(id: String) {
+        if (sessions.remove(id) != null) disconnected += id
+    }
+
     /** Tools an agent sees at [level]: everything in Full control, read tools in Read only, none when Off. */
     fun visibleTools(level: McpAccess = access()): List<McpTool> = when (level) {
         McpAccess.Off -> emptyList()
@@ -60,6 +85,7 @@ class McpServerCore(
     }
 
     suspend fun handle(body: String, sessionId: String?): McpReply {
+        if (sessionId != null && sessionId in disconnected) return McpReply(null, sessionGone = true)
         val parsed = try {
             Json.parseToJsonElement(body)
         } catch (error: Exception) {
@@ -103,8 +129,10 @@ class McpServerCore(
     private fun initialize(id: JsonElement, params: JsonObject): Pair<JsonObject, String> {
         val requested = (params["protocolVersion"] as? JsonPrimitive)?.contentOrNull
         val version = if (requested in SUPPORTED_VERSIONS) requested!! else SUPPORTED_VERSIONS.last()
-        val clientName = (params["clientInfo"] as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull ?: "Agent"
-        val session = McpSession(newSessionId(), clientName.toDisplayName(), connectedAtMillis = now())
+        val clientInfo = params["clientInfo"] as? JsonObject
+        val clientName = clientInfo?.get("name")?.jsonPrimitive?.contentOrNull ?: "Agent"
+        val clientVersion = (clientInfo?.get("version") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        val session = McpSession(newSessionId(), clientName.toDisplayName(), connectedAtMillis = now(), clientVersion = clientVersion)
         sessions[session.id] = session
         val result = buildJsonObject {
             put("protocolVersion", version)
@@ -151,6 +179,7 @@ class McpServerCore(
         val arguments = params["arguments"] as? JsonObject ?: JsonObject(emptyMap())
         val session = sessionId?.let(sessions::get)
         val clientName = session?.clientName ?: "Agent"
+        val startedAt = now()
         val outcome = try {
             tool.call(arguments, McpCallContext(sessionId, clientName))
         } catch (cancelled: CancellationException) {
@@ -160,12 +189,30 @@ class McpServerCore(
         } catch (failure: Exception) {
             McpToolResult.error(failure.message ?: failure.toString())
         }
-        if (session != null) sessions[session.id] = session.copy(lastCall = describe(name, arguments), lastCallAtMillis = now())
+        if (session != null) {
+            val finishedAt = now()
+            val record = McpCallRecord(
+                summary = describe(name, arguments),
+                atMillis = finishedAt,
+                durationMillis = finishedAt - startedAt,
+                isError = outcome.isError,
+                device = arguments.optionalString("serial"),
+            )
+            sessions.computeIfPresent(session.id) { _, current ->
+                current.copy(
+                    lastCall = record.summary,
+                    lastCallAtMillis = finishedAt,
+                    callCount = current.callCount + 1,
+                    errorCount = current.errorCount + if (record.isError) 1 else 0,
+                    recentCalls = (listOf(record) + current.recentCalls).take(McpSession.MAX_RECENT_CALLS),
+                )
+            }
+        }
         return result(id, outcome.toJson())
     }
 
     private fun describe(name: String, arguments: JsonObject): String {
-        val args = arguments.entries.joinToString(", ") { (key, value) ->
+        val args = arguments.entries.filter { it.key != "serial" }.joinToString(", ") { (key, value) ->
             val text = (value as? JsonPrimitive)?.contentOrNull ?: value.toString()
             if (key in setOf("x", "y", "ref", "text", "package", "key")) text.take(24) else "$key=${text.take(16)}"
         }

@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 
 /** What the MCP endpoint answers: a JSON body (or none → 202) and the session created by `initialize`. */
-data class McpHttpReply(val body: String?, val sessionId: String? = null)
+data class McpHttpReply(val body: String?, val sessionId: String? = null, val sessionGone: Boolean = false)
 
 /** The protocol side the HTTP endpoint delegates to (the application layer's MCP server core). */
 interface McpHttpHandler {
@@ -89,6 +89,7 @@ class LoopbackMcpHttpServer(
                 val bytes = exchange.requestBody.readNBytes(maxBodyBytes + 1)
                 if (bytes.size > maxBodyBytes) return exchange.send(413, error("Request too large"))
                 val reply = runBlocking { handler.handle(bytes.decodeToString(), sessionId) }
+                if (reply.sessionGone) return exchange.send(404, error("Session ended in AndroidWorld; initialize again"))
                 reply.sessionId?.let { exchange.responseHeaders.add(SESSION_HEADER, it) }
                 if (reply.body == null) exchange.send(202, null) else exchange.send(200, reply.body)
             }

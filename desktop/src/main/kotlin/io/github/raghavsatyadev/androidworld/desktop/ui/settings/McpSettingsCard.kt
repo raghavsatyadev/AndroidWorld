@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -61,9 +63,21 @@ fun McpSettingsCard(graph: AppGraph) {
     var connectingClient by remember { mutableStateOf<McpClient?>(null) }
     var token by remember { mutableStateOf(mcp.token()) }
     var showToken by remember { mutableStateOf(false) }
+    // Ticks so "12s ago" and active/idle stay current between tool calls.
+    val nowMillis by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(2_000)
+            value = System.currentTimeMillis()
+        }
+    }
 
     McpSettingsCardContent(
         status = status,
+        nowMillis = maxOf(nowMillis, status.sessions.maxOfOrNull { it.lastActiveMillis } ?: 0),
+        onDisconnect = { id ->
+            mcp.disconnect(id)
+            graph.toast("Agent disconnected; it starts a new session on its next call")
+        },
         token = token,
         showToken = showToken,
         connectingClient = connectingClient,
@@ -121,6 +135,8 @@ fun McpSettingsCardContent(
     onRegenerateToken: () -> Unit,
     onConnectClient: (McpClient) -> Unit,
     onCopyJson: () -> Unit,
+    nowMillis: Long = System.currentTimeMillis(),
+    onDisconnect: (String) -> Unit = {},
 ) {
     SectionCard(title = "MCP server") {
         Text(
@@ -192,15 +208,7 @@ fun McpSettingsCardContent(
             }
         }
         if (status.sessions.isNotEmpty()) {
-            Text("Connected agents", style = MaterialTheme.typography.titleSmall)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                // One row per agent app; several sessions of the same app show as "Claude Code ×3".
-                status.sessions.groupBy { it.clientName }.forEach { (name, group) ->
-                    val count = if (group.size > 1) " ×${group.size}" else ""
-                    val last = group.maxBy { it.lastActiveMillis }.lastCall?.let { " · last: $it" }.orEmpty()
-                    Text(name + count + last, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            McpAgentsList(status.sessions, nowMillis, onDisconnect)
         }
     }
 }
@@ -225,12 +233,13 @@ private fun McpSettingsCardLightPreview() {
     }
 }
 
-@Preview(name = "MCP Settings Card Dark", widthDp = 820, heightDp = 420)
+@Preview(name = "MCP Settings Card Dark", widthDp = 820, heightDp = 560)
 @Composable
 private fun McpSettingsCardDarkPreview() {
     PreviewSurface(dark = true) {
         McpSettingsCardContent(
-            status = PreviewFixtures.sampleMcpStatus,
+            status = PreviewFixtures.sampleMcpStatus.copy(sessions = previewAgentSessions),
+            nowMillis = 1_800_000_000_000L,
             token = "preview-placeholder-token",
             showToken = true,
             connectingClient = McpClient.Antigravity,

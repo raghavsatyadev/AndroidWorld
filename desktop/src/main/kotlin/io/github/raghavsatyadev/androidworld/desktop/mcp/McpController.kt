@@ -58,7 +58,7 @@ class McpController(
                     ?: return McpHttpReply("""{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"Server not ready"}}""")
                 val reply = server.handle(body, sessionId)
                 publish()
-                return McpHttpReply(reply.body, reply.sessionId)
+                return McpHttpReply(reply.body, reply.sessionId, reply.sessionGone)
             }
 
             override fun endSession(sessionId: String) {
@@ -110,6 +110,12 @@ class McpController(
     }
 
     fun token(): String = store.mcpToken()
+
+    /** Ends one agent session from Settings; that agent reconnects with a new session on its next call. */
+    fun disconnect(sessionId: String) {
+        core?.disconnect(sessionId)
+        publish()
+    }
 
     fun regenerateToken(): String {
         core?.endAllSessions()
