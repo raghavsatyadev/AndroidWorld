@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.settings
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -159,7 +161,9 @@ fun McpSettingsCardContent(
                 Icon(Icons.Filled.Link, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
                 Text(status.url.orEmpty(), fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
-                IconButton(onClick = onCopyUrl) { Icon(Icons.Filled.ContentCopy, "Copy URL") }
+                IconTooltip("Copy URL") {
+                    IconButton(onClick = onCopyUrl) { Icon(Icons.Filled.ContentCopy, "Copy URL") }
+                }
             }
             else -> Text("Server is off.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -172,7 +176,9 @@ fun McpSettingsCardContent(
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(onClick = onToggleShowToken) { Text(if (showToken) "Hide" else "Show") }
-            IconButton(onClick = onCopyToken) { Icon(Icons.Filled.ContentCopy, "Copy token") }
+            IconTooltip("Copy token") {
+                IconButton(onClick = onCopyToken) { Icon(Icons.Filled.ContentCopy, "Copy token") }
+            }
             OutlinedButton(onClick = onRegenerateToken) { Text("Regenerate") }
         }
         Row(

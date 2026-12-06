@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.controls
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -113,7 +115,9 @@ internal fun BannerCard(
                     null -> Unit
                 }
             }
-            IconButton(onClick = { onIntent(DeepLinkLauncherIntent.DismissResult) }) { Icon(Icons.Filled.Close, "Dismiss") }
+            IconTooltip("Dismiss") {
+                IconButton(onClick = { onIntent(DeepLinkLauncherIntent.DismissResult) }) { Icon(Icons.Filled.Close, "Dismiss") }
+            }
         }
     }
 }

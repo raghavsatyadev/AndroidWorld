@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.device
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -239,12 +241,14 @@ private fun TonalRemotePill(label: String, icon: ImageVector, enabled: Boolean, 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MediaIconButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        shapes = IconButtonDefaults.shapes(),
-    ) {
-        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    IconTooltip(description) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            shapes = IconButtonDefaults.shapes(),
+        ) {
+            Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -258,35 +262,45 @@ private val DpadSize = DpadCell * 3 + DpadGap * 2
 private fun DpadCluster(enabled: Boolean, onPress: (SystemKey) -> Unit, modifier: Modifier = Modifier) {
     ConstraintLayout(modifier = modifier.size(DpadSize)) {
         val (up, left, ok, right, down) = createRefs()
-        FilledTonalIconButton(
-            onClick = { onPress(SystemKey.Up) },
-            enabled = enabled,
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
+        IconTooltip(
+            "Up",
             modifier = Modifier.constrainAs(up) {
                 bottom.linkTo(ok.top, DpadGap)
                 centerHorizontallyTo(ok)
-            }.size(DpadCell),
+            },
         ) {
-            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Up")
+            FilledTonalIconButton(
+                onClick = { onPress(SystemKey.Up) },
+                enabled = enabled,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                modifier = Modifier.size(DpadCell),
+            ) {
+                Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Up")
+            }
         }
-        FilledTonalIconButton(
-            onClick = { onPress(SystemKey.Left) },
-            enabled = enabled,
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
+        IconTooltip(
+            "Left",
             modifier = Modifier.constrainAs(left) {
                 end.linkTo(ok.start, DpadGap)
                 centerVerticallyTo(ok)
-            }.size(DpadCell),
+            },
         ) {
-            Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = "Left")
+            FilledTonalIconButton(
+                onClick = { onPress(SystemKey.Left) },
+                enabled = enabled,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                modifier = Modifier.size(DpadCell),
+            ) {
+                Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = "Left")
+            }
         }
         FilledIconButton(
             onClick = { onPress(SystemKey.DpadCenter) },
@@ -296,35 +310,45 @@ private fun DpadCluster(enabled: Boolean, onPress: (SystemKey) -> Unit, modifier
         ) {
             Text("OK", style = MaterialTheme.typography.labelLarge)
         }
-        FilledTonalIconButton(
-            onClick = { onPress(SystemKey.Right) },
-            enabled = enabled,
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
+        IconTooltip(
+            "Right",
             modifier = Modifier.constrainAs(right) {
                 start.linkTo(ok.end, DpadGap)
                 centerVerticallyTo(ok)
-            }.size(DpadCell),
+            },
         ) {
-            Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = "Right")
+            FilledTonalIconButton(
+                onClick = { onPress(SystemKey.Right) },
+                enabled = enabled,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                modifier = Modifier.size(DpadCell),
+            ) {
+                Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = "Right")
+            }
         }
-        FilledTonalIconButton(
-            onClick = { onPress(SystemKey.Down) },
-            enabled = enabled,
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
+        IconTooltip(
+            "Down",
             modifier = Modifier.constrainAs(down) {
                 top.linkTo(ok.bottom, DpadGap)
                 centerHorizontallyTo(ok)
-            }.size(DpadCell),
+            },
         ) {
-            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Down")
+            FilledTonalIconButton(
+                onClick = { onPress(SystemKey.Down) },
+                enabled = enabled,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                modifier = Modifier.size(DpadCell),
+            ) {
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Down")
+            }
         }
     }
 }

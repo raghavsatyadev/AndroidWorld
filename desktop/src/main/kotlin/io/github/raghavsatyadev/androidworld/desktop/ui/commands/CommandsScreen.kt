@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.commands
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -120,7 +122,9 @@ private fun BrowserHeader(state: CommandBrowserState, onIntent: (CommandBrowserI
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
                     if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { onIntent(CommandBrowserIntent.Search("")) }) { Icon(Icons.Filled.Close, "Clear search") }
+                        IconTooltip("Clear search") {
+                            IconButton(onClick = { onIntent(CommandBrowserIntent.Search("")) }) { Icon(Icons.Filled.Close, "Clear search") }
+                        }
                     }
                 },
                 singleLine = true,

@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.settings
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -175,8 +177,10 @@ private fun CommandRow(command: String, onCommandCopied: () -> Unit) {
         SelectionContainer(Modifier.weight(1f)) {
             Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
         }
-        IconButton(onClick = { copyText(command); onCommandCopied() }) {
-            Icon(Icons.Filled.ContentCopy, "Copy command", Modifier.size(18.dp))
+        IconTooltip("Copy command") {
+            IconButton(onClick = { copyText(command); onCommandCopied() }) {
+                Icon(Icons.Filled.ContentCopy, "Copy command", Modifier.size(18.dp))
+            }
         }
     }
 }

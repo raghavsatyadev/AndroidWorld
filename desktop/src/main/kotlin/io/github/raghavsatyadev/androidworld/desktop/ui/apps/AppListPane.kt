@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,11 +28,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +51,11 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
             placeholder = { Text("Search apps") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = {
-                if (state.query.isNotEmpty()) IconButton(onClick = { onIntent(AppsIntent.ClearFilter) }) { Icon(Icons.Filled.Close, "Clear search") }
+                if (state.query.isNotEmpty()) {
+                    IconTooltip("Clear search") {
+                        IconButton(onClick = { onIntent(AppsIntent.ClearFilter) }) { Icon(Icons.Filled.Close, "Clear search") }
+                    }
+                }
             },
             singleLine = true,
             shape = MaterialTheme.shapes.extraLarge,
@@ -113,8 +114,11 @@ private fun AppRow(row: AppsRow, onIntent: (AppsIntent) -> Unit) {
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.isDebuggable == true) Hint("Debuggable") { Icon(Icons.Outlined.BugReport, "Debuggable", tint = MaterialTheme.colorScheme.tertiary) }
-                IconToggleButton(checked = row.isPinned, onCheckedChange = { onIntent(AppsIntent.TogglePin(row.packageName)) }) {
-                    Icon(if (row.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (row.isPinned) "Unpin" else "Pin")
+                val pinLabel = if (row.isPinned) "Unpin" else "Pin"
+                IconTooltip(pinLabel) {
+                    IconToggleButton(checked = row.isPinned, onCheckedChange = { onIntent(AppsIntent.TogglePin(row.packageName)) }) {
+                        Icon(if (row.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, pinLabel)
+                    }
                 }
             }
         },
@@ -123,11 +127,4 @@ private fun AppRow(row: AppsRow, onIntent: (AppsIntent) -> Unit) {
 
 /** A plain tooltip, the desktop replacement for a long-press label. */
 @Composable
-fun Hint(text: String, content: @Composable () -> Unit) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(text) } },
-        state = rememberTooltipState(),
-        content = content,
-    )
-}
+fun Hint(text: String, content: @Composable () -> Unit) = IconTooltip(text, content = content)

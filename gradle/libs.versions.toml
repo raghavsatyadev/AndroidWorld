@@ -16,6 +16,7 @@ filekit = "0.17.1"
 grpc = "1.86.0"
 protobuf = "4.37.0-RC3"
 protobuf-plugin = "0.10.1"
+jna = "5.19.1"
 
 [libraries]
 jcodec = { module = "org.jcodec:jcodec", version = "0.2.5" }
@@ -43,6 +44,7 @@ grpc-protobuf = { module = "io.grpc:grpc-protobuf", version.ref = "grpc" }
 grpc-stub = { module = "io.grpc:grpc-stub", version.ref = "grpc" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 javax-annotation-api = { module = "javax.annotation:javax.annotation-api", version = "1.3.2" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

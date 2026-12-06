@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,8 +94,12 @@ private fun PrefRow(entry: PrefEntry, modifier: Modifier, onEdit: () -> Unit, on
         supportingContent = { Text(entry.value.display, fontFamily = FontFamily.Monospace, maxLines = 3, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (entry.value.type != null) IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Edit ${entry.key}") }
-                IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, "Remove ${entry.key}", tint = MaterialTheme.colorScheme.error) }
+                if (entry.value.type != null) {
+                    IconTooltip("Edit") { IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Edit ${entry.key}") } }
+                }
+                IconTooltip("Remove") {
+                    IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, "Remove ${entry.key}", tint = MaterialTheme.colorScheme.error) }
+                }
             }
         },
     )

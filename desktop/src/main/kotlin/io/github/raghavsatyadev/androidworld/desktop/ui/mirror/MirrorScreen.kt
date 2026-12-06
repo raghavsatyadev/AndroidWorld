@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.mirror
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -254,9 +256,15 @@ fun MirrorScreenContent(
             } else {
                 Button(onClick = onToggleShare) { Icon(Icons.Filled.PlayArrow, null); Text("  Share screen") }
             }
-            FilledTonalIconButton(onClick = { onKey(AndroidKey.BACK) }, enabled = running) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            FilledTonalIconButton(onClick = { onKey(AndroidKey.HOME) }, enabled = running) { Icon(Icons.Filled.Home, "Home") }
-            FilledTonalIconButton(onClick = { onKey(AndroidKey.APP_SWITCH) }, enabled = running) { Icon(Icons.Filled.Apps, "Recent apps") }
+            IconTooltip("Back") {
+                FilledTonalIconButton(onClick = { onKey(AndroidKey.BACK) }, enabled = running) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            }
+            IconTooltip("Home") {
+                FilledTonalIconButton(onClick = { onKey(AndroidKey.HOME) }, enabled = running) { Icon(Icons.Filled.Home, "Home") }
+            }
+            IconTooltip("Recent apps") {
+                FilledTonalIconButton(onClick = { onKey(AndroidKey.APP_SWITCH) }, enabled = running) { Icon(Icons.Filled.Apps, "Recent apps") }
+            }
             RecordingControlsContent(recordingState, onRecordingIntent)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             missingTool?.let { HowToInstallLink(it, onCommandCopied = onCommandCopied) }

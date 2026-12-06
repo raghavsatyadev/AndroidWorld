@@ -7,7 +7,9 @@
 # on-device helper jar is read as a resource next to these classes. ---
 -keep class io.github.raghavsatyadev.androidworld.** { *; }
 
-# --- Native code calls back into these (JNI). ---
+# --- Native code calls back into these (JNI, JNA). ---
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
 -keep class org.sqlite.** { *; }
 -keep class org.jetbrains.skiko.** { *; }
 -keep class org.jetbrains.skia.** { *; }

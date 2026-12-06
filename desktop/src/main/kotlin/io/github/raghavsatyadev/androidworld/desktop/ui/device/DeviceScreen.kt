@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.device
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -285,17 +287,21 @@ private fun DeviceHeroAndKpiStrip(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(
-                onClick = { onIntent(DeviceFactsIntent.CopyReport) },
-                modifier = Modifier.desktopHover(CircleShape),
-            ) {
-                Icon(Icons.Outlined.ContentCopy, "Copy report", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconTooltip("Copy report") {
+                IconButton(
+                    onClick = { onIntent(DeviceFactsIntent.CopyReport) },
+                    modifier = Modifier.desktopHover(CircleShape),
+                ) {
+                    Icon(Icons.Outlined.ContentCopy, "Copy report", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            IconButton(
-                onClick = { onIntent(DeviceFactsIntent.Refresh) },
-                modifier = Modifier.desktopHover(CircleShape),
-            ) {
-                Icon(Icons.Outlined.Refresh, "Refresh facts", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconTooltip("Refresh facts") {
+                IconButton(
+                    onClick = { onIntent(DeviceFactsIntent.Refresh) },
+                    modifier = Modifier.desktopHover(CircleShape),
+                ) {
+                    Icon(Icons.Outlined.Refresh, "Refresh facts", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 

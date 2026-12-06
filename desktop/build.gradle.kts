@@ -34,6 +34,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.jcodec)
     implementation(libs.zxing.core)
+    implementation(libs.jna.platform)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.kotlinx.coroutines.test)

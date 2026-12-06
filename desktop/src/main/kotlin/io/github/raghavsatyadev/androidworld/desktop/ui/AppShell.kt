@@ -75,6 +75,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFacts
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
@@ -255,17 +256,20 @@ private fun Rail(location: Location, mcpRunning: Boolean, onOpenArea: (Area) -> 
                     .padding(horizontal = if (expanded) 8.dp else 4.dp, vertical = 10.dp),
                 horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally,
             ) {
-                IconButton(
-                    onClick = { expanded = !expanded },
-                    modifier = Modifier
-                        .padding(start = if (expanded) 6.dp else 0.dp, bottom = 6.dp)
-                        .size(40.dp),
-                ) {
-                    Icon(
-                        if (expanded) Icons.AutoMirrored.Rounded.MenuOpen else Icons.Rounded.Menu,
-                        contentDescription = if (expanded) "Collapse menu" else "Expand menu",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                val toggleLabel = if (expanded) "Collapse menu" else "Expand menu"
+                IconTooltip(toggleLabel) {
+                    IconButton(
+                        onClick = { expanded = !expanded },
+                        modifier = Modifier
+                            .padding(start = if (expanded) 6.dp else 0.dp, bottom = 6.dp)
+                            .size(40.dp),
+                    ) {
+                        Icon(
+                            if (expanded) Icons.AutoMirrored.Rounded.MenuOpen else Icons.Rounded.Menu,
+                            contentDescription = toggleLabel,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
 
                 mainGroups.forEachIndexed { groupIndex, items ->

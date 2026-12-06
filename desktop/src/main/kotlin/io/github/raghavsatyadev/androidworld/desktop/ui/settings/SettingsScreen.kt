@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -44,6 +45,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -73,6 +75,13 @@ fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?)
     var mcpConnectingClient by remember { mutableStateOf<McpClient?>(null) }
     var mcpToken by remember { mutableStateOf(mcp.token()) }
     var showMcpToken by remember { mutableStateOf(false) }
+    // Ticks so "12s ago" and active/idle stay current between tool calls.
+    val nowMillis by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(2_000)
+            value = System.currentTimeMillis()
+        }
+    }
 
     val initial = remember { graph.adapters.readSettingsNow() }
     var adb by remember { mutableStateOf(initial.adbPathOverride.orEmpty()) }
@@ -134,6 +143,11 @@ fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?)
                 graph.toast("MCP JSON snippet copied")
             }
         },
+        nowMillis = maxOf(nowMillis, mcpStatus.sessions.maxOfOrNull { it.lastActiveMillis } ?: 0),
+        onDisconnectMcpSession = { id ->
+            mcp.disconnect(id)
+            graph.toast("Agent disconnected; it starts a new session on its next call")
+        },
         onAdbChange = { adb = it },
         onScrcpyChange = { scrcpy = it },
         onCaptureDirChange = { captureDir = it },
@@ -181,6 +195,8 @@ fun SettingsScreenContent(
     onSaveTools: () -> Unit,
     onCopyScreenshotsChange: (Boolean) -> Unit,
     onDarkTheme: (Boolean?) -> Unit,
+    nowMillis: Long = System.currentTimeMillis(),
+    onDisconnectMcpSession: (String) -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 900.dp),
@@ -198,6 +214,8 @@ fun SettingsScreenContent(
             onRegenerateToken = onRegenerateMcpToken,
             onConnectClient = onConnectMcpClient,
             onCopyJson = onCopyMcpJson,
+            nowMillis = nowMillis,
+            onDisconnect = onDisconnectMcpSession,
         )
         ToolsCardContent(
             state = toolsState,

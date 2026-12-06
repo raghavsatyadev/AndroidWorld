@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +107,9 @@ fun AppDetailsPane(
 private fun Header(state: AppDetailsState, actions: AppActions, onIntent: (AppDetailsIntent) -> Unit, onBack: (() -> Unit)?) {
     Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to apps") }
+            if (onBack != null) {
+                IconTooltip("Back to apps") { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to apps") } }
+            }
             AppIconImage(state.icon, size = 64.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
                 Text(state.label ?: state.packageName.orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)

@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -172,13 +174,17 @@ private fun Pager(page: SqlRows, offset: Long, onIntent: (AppDetailsIntent) -> U
             if (page.rows.isEmpty()) "No rows" else "Rows ${offset + 1}–$end" + (total?.let { " of $it" } ?: ""),
             style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = { onIntent(AppDetailsIntent.ShowPage((offset - DATABASE_PAGE_SIZE).coerceAtLeast(0))) }, enabled = offset > 0) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous page")
+        IconTooltip("Previous page") {
+            IconButton(onClick = { onIntent(AppDetailsIntent.ShowPage((offset - DATABASE_PAGE_SIZE).coerceAtLeast(0))) }, enabled = offset > 0) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous page")
+            }
         }
-        IconButton(
-            onClick = { onIntent(AppDetailsIntent.ShowPage(offset + DATABASE_PAGE_SIZE)) },
-            enabled = if (total != null) end < total else page.rows.size == DATABASE_PAGE_SIZE,
-        ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next page") }
+        IconTooltip("Next page") {
+            IconButton(
+                onClick = { onIntent(AppDetailsIntent.ShowPage(offset + DATABASE_PAGE_SIZE)) },
+                enabled = if (total != null) end < total else page.rows.size == DATABASE_PAGE_SIZE,
+            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next page") }
+        }
     }
 }
 

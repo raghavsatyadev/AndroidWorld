@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -113,7 +115,9 @@ fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> U
             }
         }
         StableBusySlot(busy = state.isRefreshing) {
-            IconButton(onClick = { onIntent(DeviceBarIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh devices") }
+            IconTooltip("Refresh devices") {
+                IconButton(onClick = { onIntent(DeviceBarIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh devices") }
+            }
         }
     }
 }

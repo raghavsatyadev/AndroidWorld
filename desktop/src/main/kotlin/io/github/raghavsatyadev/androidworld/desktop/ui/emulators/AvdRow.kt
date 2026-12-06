@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.emulators
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -115,7 +117,9 @@ internal fun AvdRow(avd: Avd, busy: AvdBusy?, inUse: Boolean, onIntent: (Emulato
 private fun MoreMenu(avd: Avd, enabled: Boolean, onIntent: (EmulatorsIntent) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, enabled = enabled) { Icon(Icons.Filled.MoreVert, "More for ${avd.name}") }
+        IconTooltip("More actions") {
+            IconButton(onClick = { open = true }, enabled = enabled) { Icon(Icons.Filled.MoreVert, "More for ${avd.name}") }
+        }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text("Cold boot") },

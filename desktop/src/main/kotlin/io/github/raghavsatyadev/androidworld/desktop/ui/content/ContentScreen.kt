@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.content
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -212,7 +214,11 @@ private fun SearchField(value: String, placeholder: String, modifier: Modifier, 
         modifier = modifier.fillMaxWidth(),
         placeholder = { Text(placeholder) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
-        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onValue("") }) { Icon(Icons.Filled.Close, "Clear") } },
+        trailingIcon = {
+            if (value.isNotEmpty()) {
+                IconTooltip("Clear") { IconButton(onClick = { onValue("") }) { Icon(Icons.Filled.Close, "Clear") } }
+            }
+        },
         singleLine = true,
         shape = MaterialTheme.shapes.extraLarge,
     )

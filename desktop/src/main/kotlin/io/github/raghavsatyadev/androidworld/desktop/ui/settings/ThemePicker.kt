@@ -49,13 +49,12 @@ internal fun ThemePicker(darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Unit, m
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .then(reveal.modifier)
                         .selectable(selected = selected, role = Role.RadioButton) {
                             if (!selected) reveal.run(choice.dark ?: systemDark) { onDarkTheme(choice.dark) }
                         }
                         .padding(vertical = 4.dp),
                 ) {
-                    RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
+                    RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp).then(reveal.modifier))
                     Text(choice.label)
                 }
             }

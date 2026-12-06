@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.logcat
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -241,17 +243,26 @@ private fun Toolbar(
             label = { Text(packageLabel ?: "All apps", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
         Row(Modifier.weight(1f)) {}
-        IconToggleButton(checked = wrap, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleWrap) }) {
-            Icon(Icons.AutoMirrored.Filled.WrapText, "Wrap lines")
+        IconTooltip("Wrap lines") {
+            IconToggleButton(checked = wrap, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleWrap) }) {
+                Icon(Icons.AutoMirrored.Filled.WrapText, "Wrap lines")
+            }
         }
-        IconToggleButton(checked = paused, onCheckedChange = { onIntent(LogcatControlsIntent.TogglePause) }) {
-            Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (paused) "Resume" else "Pause")
+        val pauseLabel = if (paused) "Resume" else "Pause"
+        IconTooltip(pauseLabel) {
+            IconToggleButton(checked = paused, onCheckedChange = { onIntent(LogcatControlsIntent.TogglePause) }) {
+                Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, pauseLabel)
+            }
         }
-        IconToggleButton(checked = follow, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleFollow) }) {
-            Icon(Icons.Filled.VerticalAlignBottom, "Follow")
+        IconTooltip("Follow") {
+            IconToggleButton(checked = follow, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleFollow) }) {
+                Icon(Icons.Filled.VerticalAlignBottom, "Follow")
+            }
         }
         if (unseen > 0) Text("$unseen new", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        IconButton(onClick = { onIntent(LogcatControlsIntent.ClearLocal) }) { Icon(Icons.Filled.ClearAll, "Clear") }
+        IconTooltip("Clear") {
+            IconButton(onClick = { onIntent(LogcatControlsIntent.ClearLocal) }) { Icon(Icons.Filled.ClearAll, "Clear") }
+        }
     }
 }
 

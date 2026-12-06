@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.emulators
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -277,7 +279,9 @@ private fun MessageBanner(message: EmulatorMessage?, onDismiss: () -> Unit) {
             Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (shown.isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle, null)
                 Text(shown.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Dismiss") }
+                IconTooltip("Dismiss") {
+                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Dismiss") }
+                }
             }
         }
     }

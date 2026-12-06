@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.settings
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -92,7 +94,10 @@ internal fun ToolPathFieldContent(
             )
         },
         trailingIcon = {
-            IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "How to install ${tool.name.lowercase()}") }
+            val helpLabel = "How to install ${tool.name.lowercase()}"
+            IconTooltip(helpLabel) {
+                IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, helpLabel) }
+            }
         },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),

@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.emulator
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -159,20 +161,30 @@ fun EmulatorScreenContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.BACK)) }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+            IconTooltip("Back") {
+                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.BACK)) }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                }
             }
-            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.HOME)) }) {
-                Icon(Icons.Filled.Home, "Home")
+            IconTooltip("Home") {
+                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.HOME)) }) {
+                    Icon(Icons.Filled.Home, "Home")
+                }
             }
-            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.RECENTS)) }) {
-                Icon(Icons.Filled.Apps, "Recent apps")
+            IconTooltip("Recent apps") {
+                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.RECENTS)) }) {
+                    Icon(Icons.Filled.Apps, "Recent apps")
+                }
             }
-            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateLeft) }) {
-                Icon(Icons.Filled.RotateLeft, "Rotate left")
+            IconTooltip("Rotate left") {
+                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateLeft) }) {
+                    Icon(Icons.Filled.RotateLeft, "Rotate left")
+                }
             }
-            FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateRight) }) {
-                Icon(Icons.Filled.RotateRight, "Rotate right")
+            IconTooltip("Rotate right") {
+                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateRight) }) {
+                    Icon(Icons.Filled.RotateRight, "Rotate right")
+                }
             }
             FilterChip(
                 selected = showFrame,

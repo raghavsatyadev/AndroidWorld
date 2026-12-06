@@ -20,6 +20,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.AndroidWorldTrayHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.AppShell
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.ThemeRevealHost
+import io.github.raghavsatyadev.androidworld.desktop.window.AppWindowFrame
 import java.awt.SystemTray
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -100,9 +101,11 @@ fun main(args: Array<String>) {
             val isDark = dark ?: isSystemInDarkTheme()
             ThemeRevealHost(themeKey = isDark) {
                 AndroidWorldTheme(dark = isDark) {
-                    AppShell(graph, dark) { value ->
-                        dark = value
-                        graph.store.update { it.copy(darkTheme = value) }
+                    AppWindowFrame(title = "AndroidWorld", icon = appIcon) {
+                        AppShell(graph, dark) { value ->
+                            dark = value
+                            graph.store.update { it.copy(darkTheme = value) }
+                        }
                     }
                 }
             }

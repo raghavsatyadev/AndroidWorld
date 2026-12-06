@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.files
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -142,7 +144,9 @@ internal fun MessageRow(state: FileBrowserState, onIntent: (FileBrowserIntent) -
             color = if (message.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         )
         message.revealPath?.takeIf { !message.isError }?.let { folder -> TextButton(onClick = { LocalFiles.open(folder) }) { Text("Open folder") } }
-        IconButton(onClick = { onIntent(FileBrowserIntent.DismissMessage) }) { Icon(Icons.Filled.Close, contentDescription = "Dismiss") }
+        IconTooltip("Dismiss") {
+            IconButton(onClick = { onIntent(FileBrowserIntent.DismissMessage) }) { Icon(Icons.Filled.Close, contentDescription = "Dismiss") }
+        }
     }
 }
 

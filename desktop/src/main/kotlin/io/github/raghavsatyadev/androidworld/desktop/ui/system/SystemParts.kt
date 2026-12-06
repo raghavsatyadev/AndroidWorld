@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.system
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +44,11 @@ internal fun SysSearchField(value: String, placeholder: String, modifier: Modifi
         modifier = modifier,
         placeholder = { Text(placeholder) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
-        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onValue("") }) { Icon(Icons.Filled.Close, "Clear") } },
+        trailingIcon = {
+            if (value.isNotEmpty()) {
+                IconTooltip("Clear") { IconButton(onClick = { onValue("") }) { Icon(Icons.Filled.Close, "Clear") } }
+            }
+        },
         singleLine = true,
         shape = MaterialTheme.shapes.extraLarge,
     )
@@ -60,7 +66,9 @@ internal fun WriteBanner(result: WriteResult?, onDismiss: () -> Unit) {
         ) {
             Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(result?.message.orEmpty(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Dismiss") }
+                IconTooltip("Dismiss") {
+                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Dismiss") }
+                }
             }
         }
     }

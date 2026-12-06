@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.device
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -80,8 +82,10 @@ fun CurrentAppCardContent(
         title = "Foreground app",
         trailing = {
             StableBusySlot(busy = state.refreshing) {
-                IconButton(onClick = onRefresh, modifier = Modifier.desktopHover(CircleShape)) {
-                    Icon(Icons.Outlined.Refresh, "Refresh current app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconTooltip("Refresh current app") {
+                    IconButton(onClick = onRefresh, modifier = Modifier.desktopHover(CircleShape)) {
+                        Icon(Icons.Outlined.Refresh, "Refresh current app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         },
