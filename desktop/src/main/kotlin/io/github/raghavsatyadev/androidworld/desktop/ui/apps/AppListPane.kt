@@ -39,6 +39,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsIntent
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsRow
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsViewState
+import io.github.raghavsatyadev.androidworld.desktop.ui.motion.sharedContainer
 
 /** Searchable installed-app list. Stateless: everything comes from [state], every action is an [AppsIntent]. */
 @Composable
@@ -103,7 +104,7 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
 @Composable
 private fun AppRow(row: AppsRow, onIntent: (AppsIntent) -> Unit) {
     ListItem(
-        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+        modifier = Modifier.sharedContainer(appContainerKey(row.packageName)).fillMaxWidth().clip(MaterialTheme.shapes.large)
             .clickable { onIntent(AppsIntent.SelectPackage(row.packageName)) },
         colors = ListItemDefaults.colors(
             containerColor = if (row.isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
@@ -128,3 +129,6 @@ private fun AppRow(row: AppsRow, onIntent: (AppsIntent) -> Unit) {
 /** A plain tooltip, the desktop replacement for a long-press label. */
 @Composable
 fun Hint(text: String, content: @Composable () -> Unit) = IconTooltip(text, content = content)
+
+/** The container of [packageName]: its row in the list and its details in the narrow layout. */
+internal fun appContainerKey(packageName: String): String = "app-$packageName"

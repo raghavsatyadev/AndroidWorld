@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.emulators
 
+import androidx.compose.foundation.layout.Box
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
 
 import androidx.compose.animation.AnimatedVisibility
@@ -47,6 +48,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ControlsPage
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
+import io.github.raghavsatyadev.androidworld.desktop.ui.motion.ContainerSwitch
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
 import io.github.raghavsatyadev.androidworld.core.application.emulator.EmulatorMessage
@@ -58,6 +60,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.emulator.Avd
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.AvdStatus
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.FormFactor
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
+import io.github.raghavsatyadev.androidworld.desktop.ui.motion.sharedContainer
 
 /** Every AVD on this computer: start, stop, use, create and delete them through the `android` CLI. */
 @Composable
@@ -100,14 +103,36 @@ fun EmulatorsScreenContent(
         )
     }
     var showImageCatalog by rememberSaveable { mutableStateOf(false) }
-    if (showImageCatalog) {
-        SystemImagesCatalogScreen(
-            state = systemImages,
-            onIntent = onSystemImagesIntent,
-            onBack = { showImageCatalog = false },
-        )
-        return
+    // The system images card grows into the full catalog and shrinks back.
+    ContainerSwitch(showImageCatalog, contentKey = { it }) { catalog ->
+        if (catalog) {
+            Box(Modifier.sharedContainer(IMAGE_CATALOG_KEY)) {
+                SystemImagesCatalogScreen(
+                    state = systemImages,
+                    onIntent = onSystemImagesIntent,
+                    onBack = { showImageCatalog = false },
+                )
+            }
+        } else {
+            EmulatorsOverview(state, selectedSerial, systemImages, onIntent, onUseAvd, onSystemImagesIntent) {
+                showImageCatalog = true
+            }
+        }
     }
+}
+
+private const val IMAGE_CATALOG_KEY = "image-catalog"
+
+@Composable
+private fun EmulatorsOverview(
+    state: EmulatorsState,
+    selectedSerial: String?,
+    systemImages: SystemImagesState,
+    onIntent: (EmulatorsIntent) -> Unit,
+    onUseAvd: (Avd) -> Unit,
+    onSystemImagesIntent: (SystemImagesIntent) -> Unit,
+    onBrowseCatalog: () -> Unit,
+) {
     ControlsPage {
         MessageBanner(state.message) { onIntent(EmulatorsIntent.DismissMessage) }
         SectionCard(
@@ -123,11 +148,13 @@ fun EmulatorsScreenContent(
             AvdList(state, selectedSerial, onIntent, onUseAvd)
         }
         CreateCard(state, systemImages.installed, onIntent)
-        SystemImagesCardContent(
-            state = systemImages,
-            onIntent = onSystemImagesIntent,
-            onBrowseCatalog = { showImageCatalog = true },
-        )
+        Box(Modifier.sharedContainer(IMAGE_CATALOG_KEY)) {
+            SystemImagesCardContent(
+                state = systemImages,
+                onIntent = onSystemImagesIntent,
+                onBrowseCatalog = onBrowseCatalog,
+            )
+        }
     }
 }
 

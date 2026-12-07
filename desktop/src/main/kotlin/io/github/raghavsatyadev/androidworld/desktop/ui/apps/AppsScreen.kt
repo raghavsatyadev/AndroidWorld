@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.AppsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
+import io.github.raghavsatyadev.androidworld.desktop.ui.motion.ContainerSwitch
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
-import io.github.raghavsatyadev.androidworld.desktop.ui.motion.sharedAxisX
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsIntent
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsState
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.FileAccessState
@@ -35,6 +36,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.appdata.AppPermission
 import io.github.raghavsatyadev.androidworld.core.domain.appdata.PermissionFlag
 import io.github.raghavsatyadev.androidworld.core.domain.appdata.PermissionKind
 import io.github.raghavsatyadev.androidworld.core.domain.appdata.PermissionState
+import io.github.raghavsatyadev.androidworld.desktop.ui.motion.sharedContainer
 
 private val TWO_PANE_MIN = 840.dp
 private val LIST_PANE_WIDTH = 380.dp
@@ -95,12 +97,12 @@ fun AppsScreenContent(
                 }
             }
         } else {
-            AnimatedContent(
-                details.isOpen,
-                transitionSpec = sharedAxisX { _, toDetail -> toDetail },
-            ) { showDetail ->
-                if (showDetail) {
-                    AppDetailsPane(details, actions, onDetailsIntent, onBack = { onListIntent(AppsIntent.SelectPackage(null)) })
+            // Narrow: the tapped app's row grows into its details and shrinks back.
+            ContainerSwitch(details, contentKey = { it.isOpen }) { shown ->
+                if (shown.isOpen) {
+                    Box(Modifier.sharedContainer(appContainerKey(shown.packageName.orEmpty())).fillMaxSize()) {
+                        AppDetailsPane(shown, actions, onDetailsIntent, onBack = { onListIntent(AppsIntent.SelectPackage(null)) })
+                    }
                 } else {
                     AppListPane(list, onListIntent, Modifier.fillMaxSize().padding(top = 8.dp))
                 }
