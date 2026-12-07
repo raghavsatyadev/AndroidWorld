@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,6 +78,7 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ThemeToggleButton
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
@@ -104,6 +106,8 @@ fun AppShell(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Un
         onOpenArea = graph.navigator::open,
         onSelectSection = graph.navigator::select,
         onDeviceBarIntent = graph.deviceBar::handle,
+        dark = darkTheme ?: isSystemInDarkTheme(),
+        onToggleDark = { dark -> onDarkTheme(dark) },
         snackbar = snackbar,
     ) {
         AnimatedContent(location, transitionSpec = fadeThrough(), contentKey = { it.encode() }) { at ->
@@ -124,6 +128,8 @@ fun AppShellContent(
     onOpenArea: (Area) -> Unit,
     onSelectSection: (Section) -> Unit,
     onDeviceBarIntent: (DeviceBarIntent) -> Unit,
+    dark: Boolean,
+    onToggleDark: (Boolean) -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable () -> Unit,
 ) {
@@ -171,6 +177,7 @@ fun AppShellContent(
                                 }
                             }
                             DeviceBarContent(deviceBarState, onDeviceBarIntent)
+                            ThemeToggleButton(dark, onToggleDark, Modifier.padding(start = 8.dp))
                         }
                         AnimatedVisibility(location.area.sections.size > 1, enter = reveal(), exit = conceal()) {
                             SectionTabs(location, onSelectSection)
@@ -208,6 +215,8 @@ private fun AppShellPreview(dark: Boolean, location: Location) {
             onOpenArea = {},
             onSelectSection = {},
             onDeviceBarIntent = {},
+            dark = dark,
+            onToggleDark = {},
         ) {
             Box(Modifier.padding(24.dp)) {
                 SectionCard(title = "${location.area.label} · ${location.section.label}") {
