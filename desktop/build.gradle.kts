@@ -1,4 +1,3 @@
-import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -51,23 +50,14 @@ val isDevVariant = providers.gradleProperty("appVariant").orNull.equals("dev", i
 compose.desktop {
     application {
         mainClass = "io.github.raghavsatyadev.androidworld.desktop.MainKt"
-        // `packageReleaseMsi`: ProGuard drops unused classes (most of the extended icons) and
-        // optimizes the rest. No obfuscation: classes the libraries load by name keep their names,
-        // and proguard-rules.pro keeps those libraries whole so optimization cannot touch them.
+        // `packageReleaseMsi`: ProGuard only shrinks, dropping unused classes (most of the extended
+        // icons). No optimization: it emits bytecode that JVM 21+ rejects with a VerifyError. No
+        // obfuscation: classes the libraries load by name keep their names.
         buildTypes.release.proguard {
             version.set(PROGUARD_VERSION)
             configurationFiles.from(project.file("proguard-rules.pro"))
             obfuscate.set(false)
-            optimize.set(true)
-        }
-        // AppCDS: the JVM writes a class archive (`app/app.jsa`) the first time the app exits and
-        // maps it on every later start. Windows only: the MSI is a per-user install under
-        // %LOCALAPPDATA%, so `$APPDIR` is writable. On macOS the archive would modify the signed
-        // bundle, on Linux `/opt` is root-owned. The MSIX is read-only, so `packageMsix` strips these
-        // options from its launcher config; an MSI installed under Program Files merely never
-        // gets an archive.
-        if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
-            buildTypes.release.aot { mode = AotMode.AppCdsAuto }
+            optimize.set(false)
         }
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
