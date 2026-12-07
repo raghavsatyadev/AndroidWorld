@@ -49,6 +49,8 @@ Desktop app for managing Android phones and emulators, with a built-in local MCP
   </tr>
 </table>
 
+A sun/moon button in the header switches light or dark with a circular reveal, app rows and the system images card grow into their pages, and the Windows build caches its classes to speed up later launches.
+
 See [FEATURES.md](FEATURES.md) for the full tool and screen list.
 
 ## Build and Run

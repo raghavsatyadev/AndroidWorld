@@ -199,7 +199,7 @@ fun EmulatorScreenContent(
                 )
                 EmulatorScreenStatus.Streaming -> Text(
                     "${state.framesPerSecond} fps",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 )
                 is EmulatorScreenStatus.Failed -> Text(
                     status.message,

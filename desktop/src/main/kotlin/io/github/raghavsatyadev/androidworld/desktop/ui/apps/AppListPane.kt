@@ -80,7 +80,7 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
             state.errorMessage != null && state.rows.isEmpty() -> EmptyState(state.errorMessage!!, Icons.Outlined.Apps)
             state.isLoading && state.rows.isEmpty() -> EmptyState("Reading packages…", loading = true)
             state.isFilteredEmpty -> EmptyState("No app matches “${state.query}”", Icons.Filled.Search)
-            state.isGenuinelyEmpty -> EmptyState("No apps installed", Icons.Outlined.Apps)
+            state.isGenuinelyEmpty -> EmptyState("No apps installed. Install an APK and it appears here.", Icons.Outlined.Apps)
             else -> LazyColumn(
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),

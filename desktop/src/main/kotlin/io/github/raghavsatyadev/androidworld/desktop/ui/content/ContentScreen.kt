@@ -151,7 +151,7 @@ private fun sampleContentState(): ContentViewerState {
 @Composable
 private fun Notice(notice: ContentNotice, table: PimTable) {
     when (notice) {
-        ContentNotice.NoDevice -> EmptyState("No device selected.", icon = Icons.Filled.Contacts)
+        ContentNotice.NoDevice -> EmptyState("Pick a connected device from the menu at the top right.", icon = Icons.Filled.Contacts)
         ContentNotice.Empty -> EmptyState("No ${table.noun} on this device.", icon = Icons.Filled.Contacts)
         is ContentNotice.PermissionDenied -> EmptyState(
             "adb shell isn't allowed to read ${table.noun} on this device.\n${notice.message}",

@@ -86,7 +86,7 @@ fun DatabaseEditor(db: DatabaseEditorState, onIntent: (AppDetailsIntent) -> Unit
         val page = db.page
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                db.table == null -> EmptyState("Pick a table")
+                db.table == null -> EmptyState("Pick a table to see its rows")
                 page == null -> EmptyState("Reading ${db.table}…", loading = true)
                 else -> Grid(page, editable = page.rowIds != null) { rowIndex, column, value ->
                     edit = CellEdit(rowIndex, column, if (value is SqlValue.Null) "" else value.display, value is SqlValue.Null)

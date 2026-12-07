@@ -101,7 +101,7 @@ private fun InstalledSection(
     taskRunning: Boolean,
     onRemove: (SystemImage) -> Unit,
 ) {
-    Text("Installed (${installed.size})", style = MaterialTheme.typography.titleSmall)
+    Text("Installed (${installed.size})", style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
     if (installed.isEmpty()) {
         Caption("None installed yet. Click Download image to browse and install one.")
     } else {
