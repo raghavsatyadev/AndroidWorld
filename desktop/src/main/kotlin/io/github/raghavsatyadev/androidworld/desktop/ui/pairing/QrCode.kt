@@ -14,6 +14,9 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
+import kotlin.math.ceil
+import kotlin.math.floor
+
 @Composable
 fun QrCode(text: String, modifier: Modifier = Modifier) {
     val bitMatrix =
@@ -24,7 +27,7 @@ fun QrCode(text: String, modifier: Modifier = Modifier) {
                 0,
                 0,
                 mapOf(
-                    EncodeHintType.MARGIN to 2,
+                    EncodeHintType.MARGIN to 4,
                     EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
                 ),
             )
@@ -47,12 +50,16 @@ fun QrCode(text: String, modifier: Modifier = Modifier) {
         drawRect(color = Color.White)
 
         for (y in 0 until matrixHeight) {
+            val top = floor(topOffset + y * cell)
+            val bottom = ceil(topOffset + (y + 1) * cell)
             for (x in 0 until matrixWidth) {
                 if (bitMatrix.get(x, y)) {
+                    val left = floor(leftOffset + x * cell)
+                    val right = ceil(leftOffset + (x + 1) * cell)
                     drawRect(
                         color = Color.Black,
-                        topLeft = Offset(leftOffset + x * cell, topOffset + y * cell),
-                        size = Size(cell, cell),
+                        topLeft = Offset(left, top),
+                        size = Size(right - left, bottom - top),
                     )
                 }
             }

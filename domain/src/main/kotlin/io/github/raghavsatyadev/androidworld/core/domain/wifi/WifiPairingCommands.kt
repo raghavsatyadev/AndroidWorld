@@ -21,4 +21,7 @@ object WifiPairingCommands {
 
     fun mdnsServices(timeout: Duration): AdbServerRequest =
         AdbServerRequest(arguments = listOf("mdns", "services"), timeout = timeout)
+
+    fun mdnsCheck(timeout: Duration): AdbServerRequest =
+        AdbServerRequest(arguments = listOf("mdns", "check"), timeout = timeout)
 }

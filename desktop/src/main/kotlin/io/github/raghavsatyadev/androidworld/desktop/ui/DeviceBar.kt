@@ -114,6 +114,9 @@ fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> U
                 )
             }
         }
+        IconTooltip("Pair device over Wi-Fi") {
+            IconButton(onClick = { onIntent(DeviceBarIntent.RequestPairOverWifi) }) { Icon(Icons.Filled.Wifi, "Pair device over Wi-Fi") }
+        }
         StableBusySlot(busy = state.isRefreshing) {
             IconTooltip("Refresh devices") {
                 IconButton(onClick = { onIntent(DeviceBarIntent.Refresh) }) { Icon(Icons.Filled.Refresh, "Refresh devices") }
