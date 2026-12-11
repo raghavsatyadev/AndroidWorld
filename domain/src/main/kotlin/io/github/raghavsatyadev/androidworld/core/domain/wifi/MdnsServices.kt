@@ -13,13 +13,23 @@ data class MdnsService(
     val instanceName: String,
     val serviceType: String,
     val endpoint: WifiEndpoint,
+    val friendlyName: String? = null,
 ) {
     val kind: MdnsServiceKind = when {
         serviceType.contains("_adb-tls-pairing") -> MdnsServiceKind.Pairing
-        serviceType.contains("_adb-tls-connect") -> MdnsServiceKind.Connect
+        serviceType.contains("_adb-tls-connect") || serviceType.contains("_adb._tcp") -> MdnsServiceKind.Connect
         else -> MdnsServiceKind.Other
     }
 }
+
+/** Direct mDNS probe port used alongside `adb mdns services` to avoid stale/missed multicast cache on Windows. */
+interface MdnsProbePort {
+    suspend fun discoverMulticast(): List<MdnsService> = emptyList()
+
+    suspend fun queryConnectService(host: String): List<MdnsService> = emptyList()
+}
+
+object NoOpMdnsProbe : MdnsProbePort
 
 fun parseMdnsServices(output: String): List<MdnsService> {
     val lines = output.lines()
@@ -73,8 +83,9 @@ fun List<MdnsService>.pairingServices(excludeInstanceName: String? = null): List
 fun List<MdnsService>.connectServices(): List<MdnsService> =
     filter { it.kind == MdnsServiceKind.Connect }.distinctBy { it.endpoint.render() }
 
-/** Friendly label: the instance name without the `adb-` prefix and trailing `-xxxxxx` TLS suffix. */
+/** Friendly label: TXT `given_name`/`name` when available, otherwise instance name without `adb-` and `-xxxxxx`. */
 fun MdnsService.displayLabel(): String {
+    friendlyName?.takeIf { it.isNotBlank() }?.let { return it }
     val trimmed = instanceName.removePrefix("adb-")
     val withoutSuffix = trimmed.replace(Regex("-[A-Za-z0-9]{6}$"), "")
     return withoutSuffix.ifBlank { instanceName }

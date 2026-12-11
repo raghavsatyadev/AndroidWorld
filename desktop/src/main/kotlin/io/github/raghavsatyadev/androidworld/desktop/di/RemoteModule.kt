@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.di
 
+import io.github.raghavsatyadev.androidworld.core.adapters.jvm.network.JvmMdnsProbe
 import io.github.raghavsatyadev.androidworld.core.application.remote.RemoteControlViewModel
 import io.github.raghavsatyadev.androidworld.core.application.wifi.QrPairingViewModel
 import io.github.raghavsatyadev.androidworld.core.application.wifi.WifiPairingUseCase
@@ -22,6 +23,7 @@ class RemoteModule(core: AppGraph) {
             transport = core.adbTransport,
             useCase = WifiPairingUseCase(core.adbTransport, core.deviceRepository),
             refresher = core.deviceRepository,
+            mdnsProbe = JvmMdnsProbe(),
             random = SecureRandom().asKotlinRandom(),
         )
 }

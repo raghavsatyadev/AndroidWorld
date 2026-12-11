@@ -4,7 +4,9 @@ import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbTransport
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceListRefresher
 import io.github.raghavsatyadev.androidworld.core.domain.dispatch.DispatcherProvider
+import io.github.raghavsatyadev.androidworld.core.domain.wifi.MdnsProbePort
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.MdnsService
+import io.github.raghavsatyadev.androidworld.core.domain.wifi.NoOpMdnsProbe
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.PairingCode
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.PairingCodeResult
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.QrPairing
@@ -102,6 +104,7 @@ class QrPairingViewModel(
     private val transport: AdbTransport,
     private val useCase: WifiPairingUseCase,
     private val refresher: DeviceListRefresher,
+    private val mdnsProbe: MdnsProbePort = NoOpMdnsProbe,
     private val random: Random = Random.Default,
     private val pollInterval: Duration = 1500.milliseconds,
     private val scanTimeout: Duration = 2.minutes,
@@ -181,22 +184,39 @@ class QrPairingViewModel(
         _discovery.update { it.copy(isScanning = false) }
     }
 
-    /** One `adb mdns services` poll; also publishes the result to [discovery] (shared by every flow). */
+    /** One `adb mdns services` + direct multicast mDNS poll; publishes merged results to [discovery]. */
     private suspend fun pollServices(excludeInstanceName: String? = null): List<MdnsService> {
         val result = transport.executeText(WifiPairingCommands.mdnsServices(5.seconds))
-        val services = parseMdnsServices(result.stdout)
+        val adbServices = parseMdnsServices(result.stdout)
+        val directServices = mdnsProbe.discoverMulticast()
+        val services = mergeServices(directServices, adbServices)
         val outcome = result.outcome
-        val failed = outcome is AdbOutcome.TransportFailure ||
+        val failed = (outcome is AdbOutcome.TransportFailure ||
             outcome is AdbOutcome.Unsupported ||
-            (outcome is AdbOutcome.Completed && outcome.exitCode != null && outcome.exitCode != 0)
+            (outcome is AdbOutcome.Completed && outcome.exitCode != null && outcome.exitCode != 0)) &&
+            directServices.isEmpty()
         _discovery.update {
             it.copy(
-                mdnsAvailable = if (outcome is AdbOutcome.Completed || failed) !failed else it.mdnsAvailable,
+                mdnsAvailable = if (outcome is AdbOutcome.Completed || directServices.isNotEmpty() || failed) !failed else it.mdnsAvailable,
                 pairingServices = services.pairingServices(excludeInstanceName),
                 connectServices = services.connectServices(),
             )
         }
         return services
+    }
+
+    private fun mergeServices(primary: List<MdnsService>, secondary: List<MdnsService>): List<MdnsService> {
+        if (primary.isEmpty()) return secondary
+        if (secondary.isEmpty()) return primary
+        val merged = LinkedHashMap<String, MdnsService>()
+        for (svc in primary + secondary) {
+            val key = "${svc.kind}:${svc.endpoint.render()}"
+            val existing = merged[key]
+            if (existing == null || (existing.friendlyName == null && svc.friendlyName != null)) {
+                merged[key] = svc
+            }
+        }
+        return merged.values.toList()
     }
 
     private suspend fun startQrFlow() {
@@ -271,12 +291,13 @@ class QrPairingViewModel(
      */
     private suspend fun connectAfterPairing(pairedEndpoint: WifiEndpoint, pairedGuid: String?) {
         _state.value = WifiPairStep.Connecting
+        val host = pairedEndpoint.host.value
         val connectService: MdnsService? = withTimeoutOrNull(connectWait) {
             while (true) {
-                val found = pollServices().findConnect(pairedEndpoint.host.value, pairedGuid)
-                if (found != null) {
-                    return@withTimeoutOrNull found
-                }
+                val direct = mdnsProbe.queryConnectService(host).findConnect(host, pairedGuid)
+                if (direct != null) return@withTimeoutOrNull direct
+                val found = pollServices().findConnect(host, pairedGuid)
+                if (found != null) return@withTimeoutOrNull found
                 delay(pollInterval)
             }
             @Suppress("UNREACHABLE_CODE")
@@ -289,16 +310,16 @@ class QrPairingViewModel(
         }
 
         refresher.refresh()
-        val host = pairedEndpoint.host.value
         _state.value = WifiPairStep.PairedNeedsConnect(
             host = host,
             message = "Paired with $host, but couldn't find its connect port automatically. Keep Wireless debugging on, or enter the port shown on the phone.",
         )
 
-        // Keep watching mDNS in the background while the dialog stays open; auto-connect as soon as it appears.
+        // Keep watching mDNS (both direct unicast and adb mdns) while the dialog stays open; auto-connect as soon as it appears.
         while (true) {
             delay(pollInterval)
-            val found = pollServices().findConnect(host, pairedGuid)
+            val found = mdnsProbe.queryConnectService(host).findConnect(host, pairedGuid)
+                ?: pollServices().findConnect(host, pairedGuid)
             if (found != null) {
                 _state.value = WifiPairStep.Connecting
                 connectAndReport(found.endpoint, failurePrefix = "Paired, but connect failed")
