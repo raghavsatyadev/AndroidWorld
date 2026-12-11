@@ -10,14 +10,19 @@ import io.github.raghavsatyadev.androidworld.core.domain.wifi.PairingCodeResult
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.QrPairing
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiEndpoint
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiEndpointResult
+import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiHost
+import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiHostResult
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiPairingCommands
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiPairingStageResult
+import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiPort
+import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiPortResult
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.connectServices
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.findConnect
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.findPairing
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.parseConnectStageResult
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.parseMdnsCheckAvailable
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.parseMdnsServices
+import io.github.raghavsatyadev.androidworld.core.domain.wifi.parsePairedGuid
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.pairingServices
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.parsePairStageResult
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.resolvePairingEndpoint
@@ -44,6 +49,9 @@ sealed interface WifiPairStep {
     data class Pairing(val endpoint: String) : WifiPairStep
 
     data object Connecting : WifiPairStep
+
+    /** Paired successfully, but `_adb-tls-connect._tcp` wasn't seen yet; user can enter port while we keep watching. */
+    data class PairedNeedsConnect(val host: String, val message: String) : WifiPairStep
 
     data class Done(val message: String) : WifiPairStep
 
@@ -77,6 +85,9 @@ sealed interface QrPairingIntent {
 
     /** One-click `adb connect` for an already-paired `_adb-tls-connect._tcp` phone. */
     data class ConnectDiscovered(val endpoint: WifiEndpoint) : QrPairingIntent
+
+    /** Manual `adb connect` with either `host:port` or a bare port combined with [fallbackHost]. */
+    data class ConnectManual(val endpointOrPort: String, val fallbackHost: String = "") : QrPairingIntent
 }
 
 /**
@@ -94,7 +105,7 @@ class QrPairingViewModel(
     private val random: Random = Random.Default,
     private val pollInterval: Duration = 1500.milliseconds,
     private val scanTimeout: Duration = 2.minutes,
-    private val connectWait: Duration = 10.seconds,
+    private val connectWait: Duration = 20.seconds,
 ) {
     private val _state = MutableStateFlow<WifiPairStep>(WifiPairStep.Idle)
     val state: StateFlow<WifiPairStep> = _state.asStateFlow()
@@ -135,6 +146,12 @@ class QrPairingViewModel(
                 activeJob = scope.launch(dispatchers.io) {
                     _state.value = WifiPairStep.Connecting
                     connectAndReport(intent.endpoint, failurePrefix = "Connect failed")
+                }
+            }
+            is QrPairingIntent.ConnectManual -> {
+                activeJob?.cancel()
+                activeJob = scope.launch(dispatchers.io) {
+                    connectManualFlow(intent)
                 }
             }
         }
@@ -219,37 +236,44 @@ class QrPairingViewModel(
 
         val endpoint = pairingService.endpoint
         val code = (PairingCode.parse(creds.password) as PairingCodeResult.Valid).code
-        if (!pairStage(endpoint, code)) return
-        connectAfterPairing(endpoint)
+        val pairOutcome = pairStage(endpoint, code)
+        if (!pairOutcome.succeeded) return
+        connectAfterPairing(endpoint, pairOutcome.pairedGuid)
     }
 
+    private data class PairStageOutcome(val succeeded: Boolean, val pairedGuid: String? = null)
+
     /** Runs `adb pair`; on any non-success result sets the matching terminal [state] and returns false. */
-    private suspend fun pairStage(endpoint: WifiEndpoint, code: PairingCode): Boolean {
+    private suspend fun pairStage(endpoint: WifiEndpoint, code: PairingCode): PairStageOutcome {
         _state.value = WifiPairStep.Pairing(endpoint.render())
         val pairResult = transport.executeText(WifiPairingCommands.pair(endpoint, code, DEFAULT_WIFI_PAIR_TIMEOUT))
         when (val stage = parsePairStageResult(pairResult)) {
             is WifiPairingStageResult.Failure -> {
                 _state.value = WifiPairStep.Failed("Pairing failed: ${stage.reason}")
-                return false
+                return PairStageOutcome(false)
             }
             WifiPairingStageResult.TimedOut -> {
                 _state.value = WifiPairStep.Failed("Pairing timed out")
-                return false
+                return PairStageOutcome(false)
             }
             WifiPairingStageResult.Cancelled -> {
                 _state.value = WifiPairStep.Idle
-                return false
+                return PairStageOutcome(false)
             }
-            WifiPairingStageResult.Success -> return true
+            WifiPairingStageResult.Success -> return PairStageOutcome(true, parsePairedGuid(pairResult.stdout))
         }
     }
 
-    /** After a successful pair, waits for the phone's `_adb-tls-connect._tcp` service on the same host and connects. */
-    private suspend fun connectAfterPairing(pairedEndpoint: WifiEndpoint) {
+    /**
+     * After a successful pair, waits for the phone's `_adb-tls-connect._tcp` service on the same host (or guid)
+     * and connects. If mDNS doesn't advertise it within [connectWait], prompts for the connect port while
+     * continuing to watch mDNS in the background so it still auto-connects the moment the phone advertises.
+     */
+    private suspend fun connectAfterPairing(pairedEndpoint: WifiEndpoint, pairedGuid: String?) {
         _state.value = WifiPairStep.Connecting
         val connectService: MdnsService? = withTimeoutOrNull(connectWait) {
             while (true) {
-                val found = pollServices().findConnect(pairedEndpoint.host.value)
+                val found = pollServices().findConnect(pairedEndpoint.host.value, pairedGuid)
                 if (found != null) {
                     return@withTimeoutOrNull found
                 }
@@ -261,9 +285,48 @@ class QrPairingViewModel(
 
         if (connectService != null) {
             connectAndReport(connectService.endpoint, failurePrefix = "Paired, but connect failed")
+            return
+        }
+
+        refresher.refresh()
+        val host = pairedEndpoint.host.value
+        _state.value = WifiPairStep.PairedNeedsConnect(
+            host = host,
+            message = "Paired with $host, but couldn't find its connect port automatically. Keep Wireless debugging on, or enter the port shown on the phone.",
+        )
+
+        // Keep watching mDNS in the background while the dialog stays open; auto-connect as soon as it appears.
+        while (true) {
+            delay(pollInterval)
+            val found = pollServices().findConnect(host, pairedGuid)
+            if (found != null) {
+                _state.value = WifiPairStep.Connecting
+                connectAndReport(found.endpoint, failurePrefix = "Paired, but connect failed")
+                return
+            }
+        }
+    }
+
+    private suspend fun connectManualFlow(intent: QrPairingIntent.ConnectManual) {
+        val trimmed = intent.endpointOrPort.trim()
+        val endpointResult = if (!trimmed.contains(':') && intent.fallbackHost.isNotBlank()) {
+            val portResult = WifiPort.parse(trimmed)
+            val hostResult = WifiHost.parse(intent.fallbackHost)
+            when {
+                portResult is WifiPortResult.Valid && hostResult is WifiHostResult.Valid ->
+                    WifiEndpointResult.Valid(WifiEndpoint(hostResult.host, portResult.port))
+                portResult is WifiPortResult.Invalid -> WifiEndpointResult.Invalid(portResult.reason)
+                else -> WifiEndpoint.parse(trimmed)
+            }
         } else {
-            _state.value = WifiPairStep.Done("Paired. adb will connect automatically once the phone is ready.")
-            refresher.refresh()
+            WifiEndpoint.parse(trimmed)
+        }
+        when (endpointResult) {
+            is WifiEndpointResult.Invalid -> _state.value = WifiPairStep.Failed(endpointResult.reason)
+            is WifiEndpointResult.Valid -> {
+                _state.value = WifiPairStep.Connecting
+                connectAndReport(endpointResult.endpoint, failurePrefix = "Connect failed")
+            }
         }
     }
 
@@ -300,7 +363,8 @@ class QrPairingViewModel(
         }
 
         if (intent.connectEndpoint.isBlank()) {
-            if (pairStage(pairingEndpoint, code)) connectAfterPairing(pairingEndpoint)
+            val pairOutcome = pairStage(pairingEndpoint, code)
+            if (pairOutcome.succeeded) connectAfterPairing(pairingEndpoint, pairOutcome.pairedGuid)
             return
         }
 

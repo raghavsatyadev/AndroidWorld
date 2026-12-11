@@ -50,8 +50,17 @@ fun parseMdnsServices(output: String): List<MdnsService> {
 fun List<MdnsService>.findPairing(serviceName: String): MdnsService? =
     firstOrNull { it.kind == MdnsServiceKind.Pairing && it.instanceName.equals(serviceName, ignoreCase = true) }
 
-fun List<MdnsService>.findConnect(host: String): MdnsService? =
-    firstOrNull { it.kind == MdnsServiceKind.Connect && it.endpoint.host.value == host }
+fun List<MdnsService>.findConnect(host: String, pairedGuid: String? = null): MdnsService? {
+    firstOrNull { it.kind == MdnsServiceKind.Connect && it.endpoint.host.value == host }?.let { return it }
+    if (pairedGuid.isNullOrBlank()) return null
+    val guidPrefix = pairedGuid.substringBeforeLast('-', missingDelimiterValue = pairedGuid)
+    return firstOrNull {
+        it.kind == MdnsServiceKind.Connect && (
+            it.instanceName.equals(pairedGuid, ignoreCase = true) ||
+                (guidPrefix.length >= 6 && it.instanceName.startsWith(guidPrefix, ignoreCase = true))
+            )
+    }
+}
 
 /** `_adb-tls-pairing._tcp` services (phones showing a pairing code), deduplicated by endpoint. */
 fun List<MdnsService>.pairingServices(excludeInstanceName: String? = null): List<MdnsService> =

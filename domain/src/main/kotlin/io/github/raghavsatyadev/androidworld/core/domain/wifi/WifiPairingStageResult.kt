@@ -18,6 +18,12 @@ sealed interface WifiPairingStageResult {
 /** `adb pair` reports success via stdout/stderr text (e.g. "Successfully paired to ..."), not a dedicated field. */
 fun parsePairStageResult(result: AdbTextResult): WifiPairingStageResult = toStageResult(result, successMarker = "success")
 
+private val PAIRED_GUID_PATTERN = Regex("""\[guid=([^\]]+)]""")
+
+/** Extracts the device mDNS guid (e.g. `adb-RZCY209TK4L-sqWgOc`) from `adb pair` stdout when present. */
+fun parsePairedGuid(stdout: String): String? =
+    PAIRED_GUID_PATTERN.find(stdout)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+
 /** `adb connect` reports success via "connected to ..." text. */
 fun parseConnectStageResult(result: AdbTextResult): WifiPairingStageResult = toStageResult(result, successMarker = "connected to")
 

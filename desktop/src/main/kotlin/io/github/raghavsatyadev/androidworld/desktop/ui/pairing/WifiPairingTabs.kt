@@ -50,13 +50,48 @@ internal fun BusyRow(text: String) {
 
 /** Pairing / connecting progress and the terminal result line shared by both tabs. */
 @Composable
-internal fun PairStatus(step: WifiPairStep) {
+internal fun PairStatus(
+    step: WifiPairStep,
+    onConnectManual: (endpointOrPort: String, fallbackHost: String) -> Unit = { _, _ -> },
+) {
     when (step) {
         is WifiPairStep.Pairing -> BusyRow("Pairing with ${step.endpoint}…")
         WifiPairStep.Connecting -> BusyRow("Connecting…")
+        is WifiPairStep.PairedNeedsConnect -> PairedNeedsConnectSection(step, onConnectManual)
         is WifiPairStep.Done -> Text(step.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
         is WifiPairStep.Failed -> Text(step.reason, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         else -> Unit
+    }
+}
+
+@Composable
+private fun PairedNeedsConnectSection(
+    step: WifiPairStep.PairedNeedsConnect,
+    onConnectManual: (endpointOrPort: String, fallbackHost: String) -> Unit,
+) {
+    var portOrEndpoint by remember(step.host) { mutableStateOf("") }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(step.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+        BusyRow("Still watching Wi-Fi for connect port…")
+        OutlinedTextField(
+            value = portOrEndpoint,
+            onValueChange = { portOrEndpoint = it },
+            label = { Text("Connect port (or IP:port)") },
+            placeholder = { Text("39905 or ${step.host}:39905") },
+            supportingText = { Text("Shown under IP address & Port on the Wireless debugging screen") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = { onConnectManual(portOrEndpoint.trim(), step.host) },
+            enabled = portOrEndpoint.isNotBlank(),
+            modifier = Modifier.align(Alignment.End),
+        ) {
+            Text("Connect")
+        }
     }
 }
 
@@ -65,6 +100,7 @@ internal fun QrTabContent(
     step: WifiPairStep,
     discovery: MdnsDiscoveryState,
     onStartQr: () -> Unit,
+    onConnectManual: (endpointOrPort: String, fallbackHost: String) -> Unit = { _, _ -> },
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -99,7 +135,7 @@ internal fun QrTabContent(
                 Button(onClick = onStartQr) { Text("Try again") }
             }
             WifiPairStep.Idle -> Button(onClick = onStartQr) { Text("Show QR code") }
-            else -> PairStatus(step)
+            else -> PairStatus(step, onConnectManual)
         }
     }
 }
@@ -109,6 +145,7 @@ internal fun PairingCodeTabContent(
     step: WifiPairStep,
     discovery: MdnsDiscoveryState,
     onPair: (pairingEndpoint: String, code: String, connectEndpoint: String) -> Unit,
+    onConnectManual: (endpointOrPort: String, fallbackHost: String) -> Unit = { _, _ -> },
 ) {
     var pairingEndpoint by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -200,7 +237,7 @@ internal fun PairingCodeTabContent(
             Button(onClick = { submit() }, enabled = canPair) { Text("Pair") }
         }
 
-        PairStatus(step)
+        PairStatus(step, onConnectManual)
     }
 }
 

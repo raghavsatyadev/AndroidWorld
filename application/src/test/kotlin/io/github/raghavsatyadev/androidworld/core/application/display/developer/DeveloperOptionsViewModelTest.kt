@@ -50,6 +50,10 @@ private class FakeDevice(
     var surfaceUpdates: Boolean = false,
     var surfaceFlingerAllowed: Boolean = true,
     var processLimit: Int = BackgroundProcessLimit.STANDARD,
+    /** Other `settings` (`namespace/key`) and system properties, for the commands the tests don't script individually. */
+    val settings: MutableMap<String, String> = mutableMapOf(),
+    val properties: MutableMap<String, String> = mutableMapOf(),
+    var refreshRateOverlay: Boolean = false,
 )
 
 private class FakeTransport(private val devices: Map<DeviceSerial, FakeDevice>) : AdbTransport {
@@ -79,6 +83,23 @@ private class FakeTransport(private val devices: Map<DeviceSerial, FakeDevice>) 
             "service call SurfaceFlinger 1002 i32 0" -> surfaceFlinger(device) {
                 device.surfaceUpdates = !device.surfaceUpdates
                 ok("Result: Parcel(NULL)")
+            }
+            else -> generic(device, rendered)
+        }
+    }
+
+    private fun generic(device: FakeDevice, rendered: String): AdbTextResult {
+        val parts = rendered.split(" ")
+        return when {
+            rendered.startsWith("settings get ") -> ok(device.settings["${parts[2]}/${parts[3]}"] ?: "null")
+            rendered.startsWith("settings put ") -> { device.settings["${parts[2]}/${parts[3]}"] = parts[4]; ok("") }
+            rendered.startsWith("getprop ") -> ok(device.properties[parts[1]] ?: "")
+            rendered.startsWith("setprop ") -> { device.properties[parts[1]] = parts[2]; ok("") }
+            rendered.startsWith("service call SurfaceFlinger 1034 i32 ") -> surfaceFlinger(device) {
+                when (parts[5]) {
+                    "2" -> ok("Result: Parcel(\n  0x00000000: 0000000${if (device.refreshRateOverlay) 1 else 0} '....')")
+                    else -> { device.refreshRateOverlay = parts[5] == "1"; ok("Result: Parcel(00000000 '....')") }
+                }
             }
             else -> error("unscripted command: $rendered")
         }

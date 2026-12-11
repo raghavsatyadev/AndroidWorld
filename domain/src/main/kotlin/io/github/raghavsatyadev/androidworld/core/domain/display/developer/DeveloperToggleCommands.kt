@@ -89,7 +89,7 @@ object ShowViewUpdatesCommand : ShellToggleCommand {
  */
 object ShowSurfaceUpdatesCommand : ShellToggleCommand {
     const val NEEDS_ROOT_MESSAGE = "Needs adb root — SurfaceFlinger rejects the shell user on this device"
-    private val REPLY_WORDS = Regex("""0x[0-9a-fA-F]+:((?:\s+[0-9a-fA-F]{8})+)""")
+    internal val REPLY_WORDS = Regex("""0x[0-9a-fA-F]+:((?:\s+[0-9a-fA-F]{8})+)""")
 
     override fun readRequest(serial: DeviceSerial) = shell(serial, "service", "call", "SurfaceFlinger", "1010")
 
@@ -108,8 +108,130 @@ object ShowSurfaceUpdatesCommand : ShellToggleCommand {
     }
 }
 
+private const val SYSPROPS_TRANSACTION_CODE = "1599295570"
+
+private fun Boolean.flag() = if (this) "1" else "0"
+
+/** "Force RTL layout direction": the setting, the property apps read, and a `SYSPROPS_TRANSACTION` poke. */
+object ForceRtlCommand : ShellToggleCommand {
+    private const val KEY = "debug.force_rtl"
+
+    override fun readRequest(serial: DeviceSerial) = shell(serial, "settings", "get", "global", KEY)
+
+    override fun writeRequests(serial: DeviceSerial, enabled: Boolean) = listOf(
+        shell(serial, "settings", "put", "global", KEY, enabled.flag()),
+        shell(serial, "setprop", KEY, enabled.flag()),
+        shell(serial, "service", "call", "activity", SYSPROPS_TRANSACTION_CODE),
+    )
+
+    override fun parseRead(result: AdbTextResult): DisplaySettingRead<Boolean> = parseSettingsOutput(result) { value ->
+        when (value) {
+            "1" -> true
+            "0", "null" -> false
+            else -> null
+        }
+    }
+}
+
+/** "Background ANR dialogs": `anr_show_background` shows "not responding" for background apps too. */
+object ShowAnrBackgroundCommand : ShellToggleCommand {
+    private const val KEY = "anr_show_background"
+
+    override fun readRequest(serial: DeviceSerial) = shell(serial, "settings", "get", "secure", KEY)
+
+    override fun writeRequests(serial: DeviceSerial, enabled: Boolean) =
+        listOf(shell(serial, "settings", "put", "secure", KEY, enabled.flag()))
+
+    override fun parseRead(result: AdbTextResult): DisplaySettingRead<Boolean> = parseSettingsOutput(result) { value ->
+        when (value) {
+            "1" -> true
+            "0", "null" -> false
+            else -> null
+        }
+    }
+}
+
+/** "StrictMode visual flash": a screen flash when an app's main thread does slow work. */
+object StrictModeVisualCommand : ShellToggleCommand {
+    private const val PROPERTY = "persist.sys.strictmode.visual"
+
+    override fun readRequest(serial: DeviceSerial) = shell(serial, "getprop", PROPERTY)
+
+    override fun writeRequests(serial: DeviceSerial, enabled: Boolean) = listOf(
+        shell(serial, "setprop", PROPERTY, enabled.flag()),
+        shell(serial, "service", "call", "activity", SYSPROPS_TRANSACTION_CODE),
+    )
+
+    override fun parseRead(result: AdbTextResult): DisplaySettingRead<Boolean> = parseSettingsOutput(result) { value ->
+        when (value) {
+            "1", "true" -> true
+            "", "0", "false" -> false
+            else -> null
+        }
+    }
+}
+
+/** "Verify apps over USB": on unless the setting is explicitly `0` (Android's default is on). */
+object VerifyAppsOverUsbCommand : ShellToggleCommand {
+    private const val KEY = "verifier_verify_adb_installs"
+
+    override fun readRequest(serial: DeviceSerial) = shell(serial, "settings", "get", "global", KEY)
+
+    override fun writeRequests(serial: DeviceSerial, enabled: Boolean) =
+        listOf(shell(serial, "settings", "put", "global", KEY, enabled.flag()))
+
+    override fun parseRead(result: AdbTextResult): DisplaySettingRead<Boolean> = parseSettingsOutput(result) { value ->
+        when (value) {
+            "1", "null" -> true
+            "0" -> false
+            else -> null
+        }
+    }
+}
+
+/** "Force activities to be resizable": multi-window for apps that did not declare support. */
+object ForceResizableActivitiesCommand : ShellToggleCommand {
+    private const val KEY = "force_resizable_activities"
+
+    override fun readRequest(serial: DeviceSerial) = shell(serial, "settings", "get", "global", KEY)
+
+    override fun writeRequests(serial: DeviceSerial, enabled: Boolean) =
+        listOf(shell(serial, "settings", "put", "global", KEY, enabled.flag()))
+
+    override fun parseRead(result: AdbTextResult): DisplaySettingRead<Boolean> = parseSettingsOutput(result) { value ->
+        when (value) {
+            "1" -> true
+            "0", "null" -> false
+            else -> null
+        }
+    }
+}
+
+/**
+ * "Show refresh rate": SurfaceFlinger's refresh-rate overlay — 1034 with `2` queries it, `1`/`0` set it.
+ * Like [ShowSurfaceUpdatesCommand] it is rejected for the shell user on production builds.
+ */
+object ShowRefreshRateCommand : ShellToggleCommand {
+    override fun readRequest(serial: DeviceSerial) = shell(serial, "service", "call", "SurfaceFlinger", "1034", "i32", "2")
+
+    override fun writeRequests(serial: DeviceSerial, enabled: Boolean) =
+        listOf(shell(serial, "service", "call", "SurfaceFlinger", "1034", "i32", enabled.flag()))
+
+    override fun parseRead(result: AdbTextResult): DisplaySettingRead<Boolean> {
+        if (!result.outcome.reachedDevice()) return DisplaySettingRead.TransportFailed(result.outcome)
+        val output = result.stdout + result.stderr
+        if (output.contains("not permitted", ignoreCase = true) || output.looksLikePermissionDenial()) {
+            return DisplaySettingRead.PermissionDenied(ShowSurfaceUpdatesCommand.NEEDS_ROOT_MESSAGE)
+        }
+        val words = ShowSurfaceUpdatesCommand.REPLY_WORDS.findAll(result.stdout)
+            .flatMap { it.groupValues[1].trim().split(Regex("\\s+")) }.toList()
+        if (words.isEmpty()) return DisplaySettingRead.Malformed(raw = result.stdout, reason = "expected a SurfaceFlinger reply")
+        return DisplaySettingRead.Value(words[0].toLong(16) != 0L)
+    }
+}
+
 /** Parses a one-value `settings get`/`getprop` reply with [value]; `null` from [value] means malformed. */
-private fun parseSettingsOutput(result: AdbTextResult, value: (String) -> Boolean?): DisplaySettingRead<Boolean> {
+internal fun <T> parseSettingsOutput(result: AdbTextResult, value: (String) -> T?): DisplaySettingRead<T> {
     if (!result.outcome.reachedDevice()) return DisplaySettingRead.TransportFailed(result.outcome)
     if (result.stderr.looksLikePermissionDenial()) return DisplaySettingRead.PermissionDenied(result.stderr)
     val parsed = value(result.stdout.trim()) ?: return DisplaySettingRead.Malformed(raw = result.stdout, reason = "unexpected value")

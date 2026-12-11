@@ -13,10 +13,19 @@ import io.github.raghavsatyadev.androidworld.core.domain.display.DisplaySettingR
 import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ActivityManagerDebugPort
 import io.github.raghavsatyadev.androidworld.core.domain.display.developer.AlwaysFinishActivitiesCommand
 import io.github.raghavsatyadev.androidworld.core.domain.display.developer.DevOptionsAction
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.AnimationScaleCommand
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ForceResizableActivitiesCommand
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ForceRtlCommand
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ScreenTimeoutCommand
 import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ShellToggleCommand
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ShellValueCommand
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ShowAnrBackgroundCommand
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ShowRefreshRateCommand
 import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ShowSurfaceUpdatesCommand
 import io.github.raghavsatyadev.androidworld.core.domain.display.developer.ShowViewUpdatesCommand
 import io.github.raghavsatyadev.androidworld.core.domain.display.developer.StayAwakeCommand
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.StrictModeVisualCommand
+import io.github.raghavsatyadev.androidworld.core.domain.display.developer.VerifyAppsOverUsbCommand
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +61,8 @@ class DeveloperOptionsViewModel(
 
     private val toggleRequests = DeveloperToggle.entries.associateWith { MutableSharedFlow<Boolean>(extraBufferCapacity = 1) }
     private val processLimitRequests = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    private val animationScaleRequests = MutableSharedFlow<Float>(extraBufferCapacity = 1)
+    private val screenTimeoutRequests = MutableSharedFlow<Int>(extraBufferCapacity = 1)
 
     init {
         scope.launch(dispatchers.io) {
@@ -65,12 +76,20 @@ class DeveloperOptionsViewModel(
             scope.launch(dispatchers.io) { requests.collectLatest { enabled -> applyToggle(toggle, enabled) } }
         }
         scope.launch(dispatchers.io) { processLimitRequests.collectLatest(::applyProcessLimit) }
+        scope.launch(dispatchers.io) {
+            animationScaleRequests.collectLatest { applyValue(it, AnimationScaleCommand, { s -> s.animationScale }) { s, f -> s.copy(animationScale = f) } }
+        }
+        scope.launch(dispatchers.io) {
+            screenTimeoutRequests.collectLatest { applyValue(it, ScreenTimeoutCommand, { s -> s.screenTimeoutMs }) { s, f -> s.copy(screenTimeoutMs = f) } }
+        }
     }
 
     fun handle(intent: DeveloperOptionsIntent) {
         when (intent) {
             is DeveloperOptionsIntent.SetToggle -> toggleRequests.getValue(intent.toggle).tryEmit(intent.enabled)
             is DeveloperOptionsIntent.SetProcessLimit -> processLimitRequests.tryEmit(intent.limit)
+            is DeveloperOptionsIntent.SetAnimationScale -> animationScaleRequests.tryEmit(intent.scale)
+            is DeveloperOptionsIntent.SetScreenTimeout -> screenTimeoutRequests.tryEmit(intent.timeoutMs)
             DeveloperOptionsIntent.Refresh -> {
                 val serial = eligibleSerial() ?: return
                 scope.launch(dispatchers.io) { refreshAll(serial) }
@@ -84,6 +103,12 @@ class DeveloperOptionsViewModel(
             if (!isCurrent(serial)) return
             setToggle(toggle, read.toFieldState(QuickToggleFieldState.Loading))
         }
+        val scale = AnimationScaleCommand.parseRead(transport.executeText(AnimationScaleCommand.readRequest(serial)))
+        if (!isCurrent(serial)) return
+        _state.update { it.copy(animationScale = scale.toFieldState(QuickToggleFieldState.Loading)) }
+        val timeout = ScreenTimeoutCommand.parseRead(transport.executeText(ScreenTimeoutCommand.readRequest(serial)))
+        if (!isCurrent(serial)) return
+        _state.update { it.copy(screenTimeoutMs = timeout.toFieldState(QuickToggleFieldState.Loading)) }
         val limit = activityManager.run(serial, DevOptionsAction.Read)
         if (!isCurrent(serial)) return
         _state.update { it.copy(processLimit = limit.toFieldState(QuickToggleFieldState.Loading, ::helperFailure)) }
@@ -119,6 +144,22 @@ class DeveloperOptionsViewModel(
         _state.update { it.copy(processLimit = result.toFieldState(previous, ::helperFailure)) }
     }
 
+    /** Writes [value] with [command] and shows what the device reads back; [field]/[set] pick the state slot. */
+    private suspend fun <T> applyValue(
+        value: T,
+        command: ShellValueCommand<T>,
+        field: (DeveloperOptionsViewState) -> QuickToggleFieldState<T>,
+        set: (DeveloperOptionsViewState, QuickToggleFieldState<T>) -> DeveloperOptionsViewState,
+    ) {
+        val serial = eligibleSerial() ?: return
+        val previous = field(_state.value)
+        _state.update { set(it, QuickToggleFieldState.Applying(value)) }
+        command.writeRequests(serial, value).forEach { transport.executeText(it) }
+        val readback = command.parseRead(transport.executeText(command.readRequest(serial)))
+        if (!isCurrent(serial)) return
+        _state.update { set(it, readback.toFieldState(previous)) }
+    }
+
     private suspend fun read(serial: DeviceSerial, toggle: DeveloperToggle): DisplaySettingRead<Boolean> =
         when (toggle) {
             DeveloperToggle.DontKeepActivities ->
@@ -143,6 +184,12 @@ class DeveloperOptionsViewModel(
         DeveloperToggle.StayAwake -> StayAwakeCommand
         DeveloperToggle.ShowViewUpdates -> ShowViewUpdatesCommand
         DeveloperToggle.ShowSurfaceUpdates -> ShowSurfaceUpdatesCommand
+        DeveloperToggle.ShowRefreshRate -> ShowRefreshRateCommand
+        DeveloperToggle.ForceRtl -> ForceRtlCommand
+        DeveloperToggle.ShowAnrBackground -> ShowAnrBackgroundCommand
+        DeveloperToggle.StrictModeVisual -> StrictModeVisualCommand
+        DeveloperToggle.VerifyAppsOverUsb -> VerifyAppsOverUsbCommand
+        DeveloperToggle.ForceResizableActivities -> ForceResizableActivitiesCommand
         DeveloperToggle.DontKeepActivities -> error("written through the activity manager helper")
     }
 

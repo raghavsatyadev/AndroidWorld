@@ -68,6 +68,9 @@ fun WifiPairingDialogHost(graph: AppGraph) {
         discovery = discovery,
         onStartQr = { pairing.handle(QrPairingIntent.StartQr) },
         onConnectDiscovered = { pairing.handle(QrPairingIntent.ConnectDiscovered(it)) },
+        onConnectManual = { endpointOrPort, fallbackHost ->
+            pairing.handle(QrPairingIntent.ConnectManual(endpointOrPort, fallbackHost))
+        },
         onPair = { pairingEndpoint, code, connectEndpoint ->
             pairing.handle(
                 QrPairingIntent.PairWithCode(
@@ -90,6 +93,7 @@ fun WifiPairingDialogContent(
     discovery: MdnsDiscoveryState,
     onStartQr: () -> Unit,
     onConnectDiscovered: (WifiEndpoint) -> Unit,
+    onConnectManual: (endpointOrPort: String, fallbackHost: String) -> Unit = { _, _ -> },
     onPair: (pairingEndpoint: String, code: String, connectEndpoint: String) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -123,9 +127,9 @@ fun WifiPairingDialogContent(
                 }
 
                 if (selectedTab == 0) {
-                    QrTabContent(step = step, discovery = discovery, onStartQr = onStartQr)
+                    QrTabContent(step = step, discovery = discovery, onStartQr = onStartQr, onConnectManual = onConnectManual)
                 } else {
-                    PairingCodeTabContent(step = step, discovery = discovery, onPair = onPair)
+                    PairingCodeTabContent(step = step, discovery = discovery, onPair = onPair, onConnectManual = onConnectManual)
                 }
 
                 NearbyPairedDevices(
