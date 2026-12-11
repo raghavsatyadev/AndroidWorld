@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -42,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppAction
 import io.github.raghavsatyadev.androidworld.core.application.currentapp.CurrentAppDisplay
@@ -81,7 +83,7 @@ fun CurrentAppCardContent(
     SectionCard(
         title = "Foreground app",
         trailing = {
-            StableBusySlot(busy = state.refreshing) {
+            StableBusySlot(busy = state.refreshing || state.busy != null) {
                 IconTooltip("Refresh current app") {
                     IconButton(onClick = onRefresh, modifier = Modifier.desktopHover(CircleShape)) {
                         Icon(Icons.Outlined.Refresh, "Refresh current app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -132,16 +134,26 @@ private fun AppDetails(display: CurrentAppDisplay.App, state: CurrentAppViewStat
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         AppIconImage(info?.icon)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(info?.label ?: display.app.packageName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                info?.label ?: display.app.packageName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 display.app.packageName,
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 display.app.activity.substringAfterLast('/'),
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -155,33 +167,21 @@ private fun AppDetails(display: CurrentAppDisplay.App, state: CurrentAppViewStat
     }
     val busy = state.busy != null
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (display.killed) {
-            Button(
-                onClick = { onAction(CurrentAppAction.Launch) },
-                enabled = !busy,
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Launch")
-            }
-        } else {
-            Button(
-                onClick = { onAction(CurrentAppAction.Restart) },
-                enabled = !busy,
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Icon(Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Restart")
-            }
-            SecondaryAction("Force stop", Icons.Rounded.Stop, !busy) { onAction(CurrentAppAction.Kill) }
+        Button(
+            onClick = { onAction(if (display.killed) CurrentAppAction.Launch else CurrentAppAction.Restart) },
+            enabled = !busy,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.widthIn(min = 116.dp),
+        ) {
+            Icon(if (display.killed) Icons.Rounded.PlayArrow else Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (display.killed) "Launch" else "Restart")
         }
+        SecondaryAction("Force stop", Icons.Rounded.Stop, !busy && !display.killed) { onAction(CurrentAppAction.Kill) }
         SecondaryAction("Process death", Icons.Rounded.Stop, !busy && !display.killed) { onAction(CurrentAppAction.ProcessDeath) }
         SecondaryAction("Reset permissions", Icons.Rounded.RestartAlt, !busy) { onAction(CurrentAppAction.ResetPermissions) }
         DangerAction("Clear data", Icons.Outlined.DeleteSweep, !busy) { onAction(CurrentAppAction.ClearData) }
         DangerAction("Uninstall", Icons.Outlined.Delete, !busy && details?.system != true) { onAction(CurrentAppAction.Uninstall) }
-        StableBusySlot(busy = busy, size = 36.dp, indicatorSize = 28.dp) {}
     }
 }
 
