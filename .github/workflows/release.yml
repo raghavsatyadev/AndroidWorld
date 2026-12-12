@@ -20,6 +20,16 @@ jobs:
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
+      - name: Check out the tagged source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Check the tag matches appVersion
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          app=$(sed -n 's/^appVersion=//p' gradle.properties | tr -d '[:space:]')
+          [ "$app" = "${GITHUB_REF_NAME#v}" ] || { echo "Tag $GITHUB_REF_NAME does not match appVersion=$app in gradle.properties; bump it first." >&2; exit 1; }
+
       - name: Download builds
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:

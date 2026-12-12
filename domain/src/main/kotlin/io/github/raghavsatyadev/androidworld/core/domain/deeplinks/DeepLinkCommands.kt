@@ -53,9 +53,26 @@ private fun List<UriMatcher>.matchesAny(value: String): Boolean = isEmpty() || a
         UriMatcherKind.PATH_PREFIX, UriMatcherKind.SSP_PREFIX -> value.startsWith(matcher.value)
         UriMatcherKind.PATH_SUFFIX -> value.endsWith(matcher.value)
         UriMatcherKind.PATH_PATTERN, UriMatcherKind.QUERY_PATTERN, UriMatcherKind.FRAGMENT_PATTERN, UriMatcherKind.SSP_PATTERN ->
-            Regex.escape(matcher.value).replace("\\.\\*", ".*").toRegex().matches(value)
+            runCatching { simpleGlobRegex(matcher.value).matches(value) }.getOrDefault(false)
         UriMatcherKind.PATH_ADVANCED_PATTERN, UriMatcherKind.QUERY_ADVANCED_PATTERN,
         UriMatcherKind.FRAGMENT_ADVANCED_PATTERN, UriMatcherKind.SSP_ADVANCED_PATTERN -> runCatching { Regex(matcher.value).matches(value) }.getOrDefault(false)
         UriMatcherKind.SSP_LITERAL -> value == matcher.value
     }
 }
+
+/** `PatternMatcher.PATTERN_SIMPLE_GLOB`: `.` any char, `x*` repeats the previous char, `\` escapes the next one. */
+private fun simpleGlobRegex(pattern: String): Regex {
+    val out = StringBuilder()
+    var i = 0
+    while (i < pattern.length) {
+        val c = pattern[i]
+        when {
+            c == '\\' && i + 1 < pattern.length -> { out.append(globLiteral(pattern[i + 1])); i += 2 }
+            c == '.' || c == '*' -> { out.append(c); i++ }
+            else -> { out.append(globLiteral(c)); i++ }
+        }
+    }
+    return Regex(out.toString(), RegexOption.DOT_MATCHES_ALL)
+}
+
+private fun globLiteral(c: Char): String = if (c.isLetterOrDigit()) c.toString() else "\\$c"

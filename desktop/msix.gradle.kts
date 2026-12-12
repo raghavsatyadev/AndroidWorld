@@ -5,7 +5,9 @@
 // MSIX_CERT_PASSWORD: the Store signs its own copy; a local install needs a trusted certificate.
 
 val msixVersion = providers.gradleProperty("appVersion").get() + ".0"
-val appImage = layout.buildDirectory.dir("compose/binaries/main-release/app/AndroidWorld")
+// The image folder is named after the variant's packageName (build.gradle.kts): "AndroidWorld [D]" for dev.
+val appImageName = if (providers.gradleProperty("appVariant").orNull.equals("dev", ignoreCase = true)) "AndroidWorld [D]" else "AndroidWorld"
+val appImage = layout.buildDirectory.dir("compose/binaries/main-release/app/$appImageName")
 val msixDir = layout.buildDirectory.dir("msix")
 
 fun msixProperty(name: String): String = providers.gradleProperty(name).get()
@@ -35,6 +37,7 @@ tasks.register("packageMsix") {
         val out = msixDir.get().asFile
         val root = out.resolve("layout")
         out.deleteRecursively()
+        check(appImage.get().asFile.isDirectory) { "No app image at ${appImage.get().asFile}: run createReleaseDistributable with the same -PappVariant" }
         copy { from(appImage); into(root) }
         copy { from("msix/Assets"); into(root.resolve("Assets")) }
         val manifest = file("msix/AppxManifest.xml").readText()

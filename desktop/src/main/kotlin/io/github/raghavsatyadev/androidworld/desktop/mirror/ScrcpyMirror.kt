@@ -7,6 +7,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.net.Socket
 import java.nio.ByteBuffer
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.random.Random
@@ -82,8 +83,13 @@ class ScrcpyMirror {
 
         fun adb(vararg args: String): String {
             val process = ProcessBuilder(listOf(setup.adb, "-s", serial) + args).redirectErrorStream(true).start()
+            // Bounded: a blocking read or wait cannot be unblocked by interrupting the worker, so a hung adb would pin it.
+            if (!process.waitFor(30L, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                error("Could not reach the device. adb did not answer.")
+            }
             val result = process.inputStream.bufferedReader().readText()
-            check(process.waitFor() == 0) { "Could not reach the device. ${result.trim()}" }
+            check(process.exitValue() == 0) { "Could not reach the device. ${result.trim()}" }
             return result.trim()
         }
 
@@ -148,6 +154,11 @@ class ScrcpyMirror {
                 candidate.soTimeout = 0 // A still screen sends no packets; that is not a failure.
                 sessionControl.set(ScrcpyControl(inputSocket.getOutputStream(), onFailure))
                 return input
+            } catch (rejected: IllegalStateException) {
+                // The device answered and cannot share H.264; retrying cannot change that, so report it.
+                runCatching { video.getAndSet(null)?.close() }
+                runCatching { controlSocket.getAndSet(null)?.close() }
+                throw rejected
             } catch (_: Exception) {
                 runCatching { video.getAndSet(null)?.close() }
                 runCatching { controlSocket.getAndSet(null)?.close() }

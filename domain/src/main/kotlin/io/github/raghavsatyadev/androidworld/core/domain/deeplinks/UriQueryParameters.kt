@@ -30,7 +30,9 @@ object UriQueryParameters {
         val bytes = mutableListOf<Byte>()
         var i = 0
         while (i < value.length) {
-            val hex = if (value[i] == '%' && i + 2 < value.length) value.substring(i + 1, i + 3).toIntOrNull(16) else null
+            val hex = if (value[i] == '%' && i + 2 < value.length) {
+                value.substring(i + 1, i + 3).takeIf { digits -> digits.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' } }?.toInt(16)
+            } else null
             if (hex != null) { bytes += hex.toByte(); i += 3 }
             else {
                 val end = if (value[i].isHighSurrogate() && i + 1 < value.length && value[i + 1].isLowSurrogate()) i + 2 else i + 1
