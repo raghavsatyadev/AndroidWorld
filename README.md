@@ -80,7 +80,9 @@ Help me install AndroidWorld and set up its local MCP server: https://github.com
 Requires **JDK 21** and `adb` on `PATH`:
 
 ```bash
-git clone https://github.com/raghavsatyadev/AndroidWorld.git && cd AndroidWorld && ./gradlew :desktop:run
+git clone https://github.com/raghavsatyadev/AndroidWorld.git
+cd AndroidWorld
+./gradlew :desktop:run
 ```
 
 To run only the headless local MCP server, pass `--args="--mcp"` to `:desktop:run` (it hands off automatically when the GUI opens).
