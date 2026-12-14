@@ -5,18 +5,16 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 // Pure Kotlin, KMP-ready per docs/adr/0002. No IntelliJ/Swing/ProcessBuilder/filesystem/JVM-networking
 // types belong here — enforced by the root :architectureCheck task.
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(appkit.plugins.kotlin.jvm)
 }
 
 dependencies {
-    implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.datetime)
-    implementation(libs.kotlinx.serialization.json)
+    implementation(appkit.bundles.kotlin)
 
-    testImplementation(libs.junit.jupiter)
+    testImplementation(appkit.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(appkit.kotlinx.coroutines.test)
+    testRuntimeOnly(appkit.junit.platform.launcher)
 }
 
 kotlin {

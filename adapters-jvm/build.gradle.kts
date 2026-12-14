@@ -5,19 +5,19 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 // JVM-only per docs/adr/0001: implements :domain ports needing the JVM (centralized process
 // execution, filesystem, host LAN IP discovery). Depends on :domain only. No IntelliJ/Swing types.
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(appkit.plugins.kotlin.jvm)
 }
 
 dependencies {
     implementation(project(":domain"))
-    implementation(libs.kotlinx.coroutines.core)
+    implementation(appkit.kotlinx.coroutines.core)
     implementation(libs.sqlite.jdbc)
 
-    testImplementation(libs.junit.jupiter)
+    testImplementation(appkit.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.mockk)
-    testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(appkit.kotlinx.coroutines.test)
+    testImplementation(appkit.mockk)
+    testRuntimeOnly(appkit.junit.platform.launcher)
 }
 
 kotlin {

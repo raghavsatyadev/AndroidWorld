@@ -1,9 +1,9 @@
 plugins {
     base
-    alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.kotlin.serialization) apply false
-    alias(libs.plugins.compose) apply false
-    alias(libs.plugins.compose.compiler) apply false
+    alias(appkit.plugins.kotlin.jvm) apply false
+    alias(appkit.plugins.kotlin.serialization) apply false
+    alias(appkit.plugins.compose.multiplatform) apply false
+    alias(appkit.plugins.compose.compiler) apply false
 }
 
 tasks.wrapper {

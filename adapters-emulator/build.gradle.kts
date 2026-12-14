@@ -5,23 +5,23 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 // JVM-only adapter implementing the :domain emulator-screen ports over the emulator's gRPC API;
 // proto is Apache-2.0 from the Android SDK (emulator/lib).
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(appkit.plugins.kotlin.jvm)
     alias(libs.plugins.protobuf)
 }
 
 dependencies {
     implementation(project(":domain"))
-    implementation(libs.kotlinx.coroutines.core)
+    implementation(appkit.kotlinx.coroutines.core)
     implementation(libs.grpc.netty.shaded)
     implementation(libs.grpc.protobuf)
     implementation(libs.grpc.stub)
     implementation(libs.protobuf.java)
     compileOnly(libs.javax.annotation.api)
 
-    testImplementation(libs.junit.jupiter)
+    testImplementation(appkit.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(appkit.kotlinx.coroutines.test)
+    testRuntimeOnly(appkit.junit.platform.launcher)
 }
 
 protobuf {

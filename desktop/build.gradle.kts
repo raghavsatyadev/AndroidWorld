@@ -1,10 +1,10 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.compose)
-    alias(libs.plugins.compose.compiler)
+    alias(appkit.plugins.kotlin.jvm)
+    alias(appkit.plugins.kotlin.serialization)
+    alias(appkit.plugins.compose.multiplatform)
+    alias(appkit.plugins.compose.compiler)
 }
 
 /** ProGuard for `packageRelease*`; the Compose plugin's default (7.x) is older. */
@@ -25,26 +25,26 @@ dependencies {
     implementation(project(":adapters-adb"))
     implementation(project(":adapters-emulator"))
     implementation(compose.desktop.currentOs)
-    implementation(libs.compose.material3)
-    implementation(libs.compose.constraintlayout)
+    implementation(appkit.compose.material3)
+    implementation(appkit.compose.constraint.mp)
     implementation(libs.compose.icons.extended)
-    implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.coroutines.swing)
-    implementation(libs.kotlinx.serialization.json)
+    implementation(appkit.compose.ui.tooling.preview)
+    implementation(appkit.kotlinx.coroutines.core)
+    implementation(appkit.kotlinx.coroutines.swing)
+    implementation(appkit.kotlinx.serialization.json)
     implementation(libs.jcodec)
     implementation(libs.zxing.core)
-    implementation(libs.jna.platform)
+    implementation(appkit.jna.platform)
     implementation(appkit.bundles.appkit.diagnostics)
     implementation(appkit.bundles.appkit.theme)
     implementation(appkit.appkit.ui.components)
     implementation(appkit.appkit.ui.motion)
     implementation(appkit.bundles.appkit.desktop)
     implementation(appkit.appkit.settings.transfer)
-    testImplementation(libs.junit.jupiter)
+    testImplementation(appkit.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(appkit.kotlinx.coroutines.test)
+    testRuntimeOnly(appkit.junit.platform.launcher)
 }
 
 tasks.test {

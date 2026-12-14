@@ -5,21 +5,20 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 // Pure Kotlin, KMP-ready per docs/adr/0002. Depends on :domain only — never :adapters-jvm,
 // :adapters-adb, or :intellij. Enforced by the root :architectureCheck task.
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(appkit.plugins.kotlin.jvm)
 }
 
 dependencies {
     implementation(project(":domain"))
-    implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.datetime)
-    // MCP JSON-RPC (ADR 0015); JsonElement API only, no compiler plugin. Already shipped via :domain.
-    implementation(libs.kotlinx.serialization.json)
+    // coroutines + datetime + serialization-json (MCP JSON-RPC, ADR 0015; JsonElement API only, no
+    // compiler plugin).
+    implementation(appkit.bundles.kotlin)
 
-    testImplementation(libs.junit.jupiter)
+    testImplementation(appkit.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.mockk)
-    testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(appkit.kotlinx.coroutines.test)
+    testImplementation(appkit.mockk)
+    testRuntimeOnly(appkit.junit.platform.launcher)
 }
 
 kotlin {

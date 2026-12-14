@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 // adapters, ADR 0005) plus tool discovery, built on :adapters-jvm's process executor for the binary
 // path. Depends on :domain and :adapters-jvm only.
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(appkit.plugins.kotlin.jvm)
 }
 
 // The on-device app-info helper (ADR 0007): plain Java run on the device by `app_process`, compiled
@@ -56,7 +56,7 @@ sourceSets.main {
 dependencies {
     implementation(project(":domain"))
     implementation(project(":adapters-jvm"))
-    implementation(libs.kotlinx.coroutines.core)
+    implementation(appkit.kotlinx.coroutines.core)
 
     // ddmlib (docs/adr/0005's preferred transport): a plain JVM library published by Google, not
     // an IntelliJ Platform API — safe to depend on directly here without pulling in
@@ -75,15 +75,15 @@ dependencies {
 
     d8(libs.r8)
 
-    testImplementation(libs.junit.jupiter)
+    testImplementation(appkit.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.mockk)
+    testImplementation(appkit.kotlinx.coroutines.test)
+    testImplementation(appkit.mockk)
     // Tests exercise DdmlibAdbTransport directly against real ddmlib types (mocked via mockk), so
     // the test source set needs ddmlib on its own compile+runtime classpath even though main does
     // not (see the compileOnly comment above).
     testImplementation(libs.ddmlib)
-    testRuntimeOnly(libs.junit.platform.launcher)
+    testRuntimeOnly(appkit.junit.platform.launcher)
 }
 
 kotlin {
