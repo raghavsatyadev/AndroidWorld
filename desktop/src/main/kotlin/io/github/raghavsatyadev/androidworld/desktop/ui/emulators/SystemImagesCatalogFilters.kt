@@ -43,7 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImageServices
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 internal enum class CatalogStatusFilter(val label: String) {
     Available("Available"),

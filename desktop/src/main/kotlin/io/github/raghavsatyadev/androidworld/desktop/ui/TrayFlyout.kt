@@ -85,7 +85,7 @@ private val FlyoutItemShape = RoundedCornerShape(4.dp)
 @Composable
 fun AndroidWorldTrayHost(
     mcpStatus: McpStatus,
-    darkTheme: Boolean?,
+    darkTheme: Boolean,
     onShowWindow: () -> Unit,
     onQuit: () -> Unit,
 ) {
@@ -160,7 +160,7 @@ fun AndroidWorldTrayHost(
 fun TrayFlyoutWindow(
     anchor: TrayAnchor,
     mcpStatus: McpStatus,
-    darkTheme: Boolean?,
+    darkTheme: Boolean,
     onDismiss: () -> Unit,
     onShowWindow: () -> Unit,
     onQuit: () -> Unit,

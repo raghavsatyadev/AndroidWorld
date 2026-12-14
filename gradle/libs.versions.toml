@@ -17,11 +17,8 @@ grpc = "1.86.0"
 protobuf = "5.38.0-RC1"
 protobuf-plugin = "0.10.1"
 jna = "5.19.1"
-local-diagnostics = "0.1.1"
 
 [libraries]
-diagnostics-core = { module = "com.github.raghavsatyadev.LocalDiagnostics:diagnostics-core", version.ref = "local-diagnostics" }
-diagnostics-ui = { module = "com.github.raghavsatyadev.LocalDiagnostics:diagnostics-ui", version.ref = "local-diagnostics" }
 jcodec = { module = "org.jcodec:jcodec", version = "0.2.5" }
 zxing-core = { module = "com.google.zxing:core", version = "3.5.4" }
 ddmlib = { module = "com.android.tools.ddms:ddmlib", version.ref = "ddmlib" }

@@ -44,7 +44,7 @@ server read most settings when they start.
 | `mcpPort` | MCP server port; `0` picks a free one |
 | `mcpToken` | The bearer token agents send (plain text); `null` makes a new one |
 | `pinnedPackages` | Apps pinned in the app list |
-| `darkTheme` | `true`, `false`, or `null` to follow the system |
+| `themeMode` | `"LIGHT"` or `"DARK"` (default `"DARK"`) |
 | `shareMaxSize`, `shareMaxFps`, `shareBitRate`, `shareAuto` | Screen share stream settings |
 | `recentProxies` | Recent proxy `host:port` values, newest first |
 | `deepLinks` | Deep-link launcher history and form options |

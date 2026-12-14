@@ -16,7 +16,7 @@
   "mcpPort": 0,
   "mcpToken": null,
   "pinnedPackages": ["com.example.app"],
-  "darkTheme": null,
+  "themeMode": "DARK",
   "shareMaxSize": 1280,
   "shareMaxFps": 30,
   "shareBitRate": 8000000,

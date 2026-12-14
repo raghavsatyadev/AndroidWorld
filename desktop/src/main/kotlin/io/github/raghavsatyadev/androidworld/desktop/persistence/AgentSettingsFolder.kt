@@ -1,13 +1,9 @@
 package io.github.raghavsatyadev.androidworld.desktop.persistence
 
-import java.nio.file.Files
+import io.github.raghavsatyadev.appkit.settings.AgentSettingsFolder as DropFolder
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -28,32 +24,16 @@ import kotlinx.serialization.json.put
  */
 class AgentSettingsFolder(private val store: AppStore, private val dir: Path = AppStore.appDirectory()) {
 
+    /** The shared AppKit drop-folder loop; this class only maps [StoredState] to and from JSON. */
+    private val drop = DropFolder(dir.toFile(), exportJson = { exportJson() }, importJson = { importJson(it) })
+
     /** Applies a waiting import before anything reads the settings. */
     fun applyPending() {
-        runCatching { applyIfPresent() }
-        runCatching { writeCurrent() }
+        runBlocking { drop.applyPending() }
     }
 
     fun start(scope: CoroutineScope) {
-        scope.launch(Dispatchers.IO) {
-            while (isActive) {
-                delay(POLL_MS)
-                runCatching { if (applyIfPresent()) writeCurrent() }
-            }
-        }
-    }
-
-    private fun applyIfPresent(): Boolean {
-        val drop = dir.resolve(IMPORT)
-        if (!Files.isRegularFile(drop)) return false
-        Files.writeString(dir.resolve(RESULT), importJson(Files.readString(drop)))
-        Files.move(drop, dir.resolve(APPLIED), StandardCopyOption.REPLACE_EXISTING)
-        return true
-    }
-
-    private fun writeCurrent() {
-        Files.createDirectories(dir)
-        Files.writeString(dir.resolve(CURRENT), exportJson())
+        drop.start(scope)
     }
 
     fun exportJson(): String = json.encodeToString(JsonObject.serializer(), buildJsonObject {
@@ -121,6 +101,7 @@ class AgentSettingsFolder(private val store: AppStore, private val dir: Path = A
     /** Returns what is wrong with [s], or null. */
     private fun check(s: StoredState): String? = when {
         s.mcpAccess !in MCP_ACCESS -> "mcpAccess must be one of $MCP_ACCESS"
+        s.themeMode != null && s.themeMode !in THEME_MODES -> "themeMode must be one of $THEME_MODES"
         s.logMinLevel != null && s.logMinLevel !in LOG_LEVELS -> "logMinLevel must be null or one of $LOG_LEVELS"
         s.mcpPort !in 0..65535 -> "mcpPort must be 0 (any free port) to 65535"
         s.logcatBufferSizeKb <= 0 -> "logcatBufferSizeKb must be above 0"
@@ -142,15 +123,11 @@ class AgentSettingsFolder(private val store: AppStore, private val dir: Path = A
         const val APP_ID = "androidworld"
         const val SCHEMA_URL =
             "https://raw.githubusercontent.com/raghavsatyadev/AndroidWorld/master/docs/settings.schema.json"
-        const val IMPORT = "settings-import.json"
-        const val APPLIED = "settings-import.applied.json"
-        const val RESULT = "settings-import.result.json"
-        const val CURRENT = "settings.current.json"
-        const val POLL_MS = 3_000L
         val HEADER_KEYS = setOf("\$schema", "schemaVersion", "app")
 
         /** What the app remembers about the session or a device, not a user choice. */
-        val INTERNAL_KEYS = setOf("selectedSerial", "selectedPackageSerial", "selectedPackageName", "lastView", "originalLocales")
+        val INTERNAL_KEYS = setOf("selectedSerial", "selectedPackageSerial", "selectedPackageName", "lastView", "originalLocales", "darkTheme")
+        val THEME_MODES = listOf("LIGHT", "DARK")
         val MCP_ACCESS = listOf("Off", "ReadOnly", "FullControl")
         val LOG_LEVELS = listOf("VERBOSE", "DEBUG", "INFO", "WARN", "ERROR", "ASSERT")
         val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }

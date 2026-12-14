@@ -1,6 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.content
 
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement

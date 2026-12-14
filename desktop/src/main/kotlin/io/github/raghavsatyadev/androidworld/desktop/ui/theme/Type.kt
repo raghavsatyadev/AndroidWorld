@@ -4,49 +4,13 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.platform.Font as PlatformFont
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import io.github.raghavsatyadev.appkit.theme.ui.flexFontFamily
 
-private const val GFLEX_RESOURCE = "font/gflex_variable.ttf"
 private const val TABULAR_FIGURES = "tnum"
-
-private val gflexBytes: ByteArray by lazy {
-    (Thread.currentThread().contextClassLoader?.getResourceAsStream(GFLEX_RESOURCE)
-        ?: GflexFontAnchor::class.java.classLoader?.getResourceAsStream(GFLEX_RESOURCE)
-        ?: error("Missing bundled font resource: $GFLEX_RESOURCE"))
-        .use { it.readAllBytes() }
-}
-
-private object GflexFontAnchor
-
-private fun gflexFont(
-    weight: FontWeight,
-    opsz: Float,
-    rond: Float,
-    wdth: Float = 100f,
-    grad: Float = 0f,
-): Font {
-    val identity = "gflex:w=${weight.weight}:opsz=$opsz:rond=$rond:wdth=$wdth:grad=$grad"
-    return PlatformFont(
-        identity = identity,
-        getData = { gflexBytes },
-        weight = weight,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(weight.weight),
-            FontVariation.width(wdth),
-            FontVariation.Setting("opsz", opsz),
-            FontVariation.Setting("ROND", rond),
-            FontVariation.Setting("GRAD", grad),
-        ),
-    )
-}
 
 /** Monospace family reserved strictly for logcat, shell commands, package names, and device serials/ABIs. */
 val AppMonoFontFamily: FontFamily = FontFamily.Monospace
@@ -60,40 +24,28 @@ val MonoCodeStyle: TextStyle = TextStyle(
     fontFeatureSettings = TABULAR_FIGURES,
 )
 
+/** Google Sans Flex (AppKit `:theme-ui`) at per-role optical sizes; grade drops a little in dark. */
 @Composable
-fun appTypography(darkTheme: Boolean): Typography = remember(darkTheme) {
-    buildAppTypography(darkTheme)
-}
-
-internal fun buildAppTypography(darkTheme: Boolean): Typography {
+fun appTypography(darkTheme: Boolean): Typography {
     val bodyGrade = if (darkTheme) -25f else 0f
     val displayGrade = if (darkTheme) -12f else 0f
+    val displayHeroFamily = flexFontFamily(opsz = 96f, wdth = 104f, rond = 55f, grad = displayGrade)
+    val displayMidFamily = flexFontFamily(opsz = 72f, wdth = 104f, rond = 55f, grad = displayGrade)
+    val headlineFamily = flexFontFamily(opsz = 48f, wdth = 104f, rond = 55f, grad = displayGrade)
+    val titleBodyFamily = flexFontFamily(opsz = 18f, wdth = 100f, rond = 15f, grad = bodyGrade)
+    val compactBodyFamily = flexFontFamily(opsz = 14f, wdth = 100f, rond = 15f, grad = bodyGrade)
+    return remember(displayHeroFamily, displayMidFamily, headlineFamily, titleBodyFamily, compactBodyFamily) {
+        buildAppTypography(displayHeroFamily, displayMidFamily, headlineFamily, titleBodyFamily, compactBodyFamily)
+    }
+}
 
-    val displayHeroFamily = FontFamily(
-        gflexFont(FontWeight.SemiBold, opsz = 96f, rond = 55f, wdth = 104f, grad = displayGrade),
-        gflexFont(FontWeight.Bold, opsz = 96f, rond = 55f, wdth = 104f, grad = displayGrade),
-    )
-    val displayMidFamily = FontFamily(
-        gflexFont(FontWeight.SemiBold, opsz = 72f, rond = 55f, wdth = 104f, grad = displayGrade),
-        gflexFont(FontWeight.Bold, opsz = 72f, rond = 55f, wdth = 104f, grad = displayGrade),
-    )
-    val headlineFamily = FontFamily(
-        gflexFont(FontWeight.Medium, opsz = 48f, rond = 55f, wdth = 104f, grad = displayGrade),
-        gflexFont(FontWeight.SemiBold, opsz = 48f, rond = 55f, wdth = 104f, grad = displayGrade),
-        gflexFont(FontWeight.Bold, opsz = 48f, rond = 55f, wdth = 104f, grad = displayGrade),
-    )
-    val titleBodyFamily = FontFamily(
-        gflexFont(FontWeight.Normal, opsz = 18f, rond = 15f, wdth = 100f, grad = bodyGrade),
-        gflexFont(FontWeight.Medium, opsz = 18f, rond = 15f, wdth = 100f, grad = bodyGrade),
-        gflexFont(FontWeight.SemiBold, opsz = 18f, rond = 15f, wdth = 100f, grad = bodyGrade),
-        gflexFont(FontWeight.Bold, opsz = 18f, rond = 15f, wdth = 100f, grad = bodyGrade),
-    )
-    val compactBodyFamily = FontFamily(
-        gflexFont(FontWeight.Normal, opsz = 14f, rond = 15f, wdth = 100f, grad = bodyGrade),
-        gflexFont(FontWeight.Medium, opsz = 14f, rond = 15f, wdth = 100f, grad = bodyGrade),
-        gflexFont(FontWeight.SemiBold, opsz = 14f, rond = 15f, wdth = 100f, grad = bodyGrade),
-    )
-
+private fun buildAppTypography(
+    displayHeroFamily: FontFamily,
+    displayMidFamily: FontFamily,
+    headlineFamily: FontFamily,
+    titleBodyFamily: FontFamily,
+    compactBodyFamily: FontFamily,
+): Typography {
     val baseline = Typography()
     return Typography(
         displayLarge = baseline.displayLarge.copy(

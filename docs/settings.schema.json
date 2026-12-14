@@ -109,11 +109,16 @@
         "type": "string"
       }
     },
-    "darkTheme": {
-      "description": "true = dark theme, false = light, null = follow the system. Default null.",
+    "themeMode": {
+      "description": "App theme: LIGHT or DARK. Default DARK (null reads as DARK).",
       "type": [
-        "boolean",
+        "string",
         "null"
+      ],
+      "enum": [
+        "LIGHT",
+        "DARK",
+        null
       ]
     },
     "shareMaxSize": {

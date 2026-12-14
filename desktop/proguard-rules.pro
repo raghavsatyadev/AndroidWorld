@@ -25,6 +25,8 @@
 # --- Our code: kotlinx.serialization (MCP server, settings) reaches parts of it by name, and the
 # on-device helper jar is read as a resource next to these classes. ---
 -keep class io.github.raghavsatyadev.androidworld.** { *; }
+# AppKit desktop helpers reach JNA structures and Win32 callbacks by reflection.
+-keep class io.github.raghavsatyadev.appkit.desktop.** { *; }
 
 # --- Native code calls back into these (JNI, JNA). ---
 -keep class com.sun.jna.** { *; }

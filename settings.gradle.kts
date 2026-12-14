@@ -12,8 +12,11 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         google()
-        mavenLocal { content { includeGroup("com.github.raghavsatyadev.LocalDiagnostics") } }
+        mavenLocal { content { includeGroup("com.github.raghavsatyadev.AppKit") } }
         maven("https://jitpack.io") { content { includeGroupByRegex("com\\.github\\.raghavsatyadev.*") } }
+    }
+    versionCatalogs {
+        create("appkit") { from("com.github.raghavsatyadev.AppKit:catalog:0.1.0") }
     }
 }
 

@@ -25,10 +25,11 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.settings.SettingsScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.system.DeviceSettingsScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.system.PropertiesScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.system.ServicesScreen
+import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 
 /** Maps a [Location] to its screen. The only place that knows every screen. */
 @Composable
-fun Destinations(graph: AppGraph, location: Location, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Unit) {
+fun Destinations(graph: AppGraph, location: Location, themeMode: AppThemeMode, onThemeMode: (AppThemeMode) -> Unit) {
     when (location.section) {
         Section.Overview -> DeviceScreen(graph)
         Section.Installed -> AppsScreen(graph.apps)
@@ -50,6 +51,6 @@ fun Destinations(graph: AppGraph, location: Location, darkTheme: Boolean?, onDar
         Section.DeviceSettings -> DeviceSettingsScreen(graph.system)
         Section.Services -> ServicesScreen(graph.system)
         Section.PersonalData -> ContentScreen(graph.content)
-        Section.General -> SettingsScreen(graph, darkTheme, onDarkTheme)
+        Section.General -> SettingsScreen(graph, themeMode, onThemeMode)
     }
 }

@@ -45,7 +45,7 @@ import io.github.raghavsatyadev.androidworld.core.application.sdk.ImageTaskKind
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesState
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImageServices
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal

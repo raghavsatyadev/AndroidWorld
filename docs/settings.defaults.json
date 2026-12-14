@@ -13,7 +13,7 @@
   "logPackageFilterOn": true,
   "logWrap": false,
   "pinnedPackages": [],
-  "darkTheme": null,
+  "themeMode": null,
   "shareMaxSize": 1280,
   "shareMaxFps": 30,
   "shareBitRate": 8000000,

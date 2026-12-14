@@ -1,6 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.device
 
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 
 import androidx.compose.foundation.layout.Arrangement

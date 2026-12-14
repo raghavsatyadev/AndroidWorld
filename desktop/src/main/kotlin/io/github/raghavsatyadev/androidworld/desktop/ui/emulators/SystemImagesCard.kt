@@ -30,7 +30,7 @@ import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesSt
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesViewModel
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton

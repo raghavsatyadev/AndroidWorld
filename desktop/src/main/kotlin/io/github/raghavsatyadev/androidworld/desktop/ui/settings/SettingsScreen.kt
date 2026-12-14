@@ -42,13 +42,15 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
-import io.github.raghavsatyadev.diagnostics.ui.DiagnosticsSettingsSection
+import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.raghavsatyadev.appkit.theme.AppThemeMode
+import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeSwitchRow
 
 /** UI snapshot for the MCP card inside [SettingsScreenContent]. */
 data class McpSettingsUiState(
@@ -69,7 +71,7 @@ data class ToolsSettingsUiState(
 )
 
 @Composable
-fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Unit) {
+fun SettingsScreen(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMode) -> Unit) {
     val mcp = graph.mcp
     val mcpStatus by mcp.status.collectAsState()
     val scope = rememberCoroutineScope()
@@ -107,7 +109,7 @@ fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?)
         mcpState = McpSettingsUiState(mcpStatus, mcpToken, showMcpToken, mcpConnectingClient),
         toolsState = ToolsSettingsUiState(adb, scrcpy, captureDir, bufferKb, adbOutcome, scrcpyOutcome),
         copyScreenshots = copyScreenshots,
-        darkTheme = darkTheme,
+        themeMode = themeMode,
         onMcpAccessChange = mcp::setAccess,
         onToggleShowMcpToken = { showMcpToken = !showMcpToken },
         onCopyMcpUrl = {
@@ -170,7 +172,7 @@ fun SettingsScreen(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?)
             copyScreenshots = value
             graph.store.update { it.copy(copyScreenshotsToClipboard = value) }
         },
-        onDarkTheme = onDarkTheme,
+        onThemeMode = onThemeMode,
     )
 }
 
@@ -180,7 +182,7 @@ fun SettingsScreenContent(
     mcpState: McpSettingsUiState,
     toolsState: ToolsSettingsUiState,
     copyScreenshots: Boolean,
-    darkTheme: Boolean?,
+    themeMode: AppThemeMode,
     onMcpAccessChange: (McpAccess) -> Unit,
     onToggleShowMcpToken: () -> Unit,
     onCopyMcpUrl: () -> Unit,
@@ -195,7 +197,7 @@ fun SettingsScreenContent(
     onHelpTool: (ToolId) -> Unit,
     onSaveTools: () -> Unit,
     onCopyScreenshotsChange: (Boolean) -> Unit,
-    onDarkTheme: (Boolean?) -> Unit,
+    onThemeMode: (AppThemeMode) -> Unit,
     nowMillis: Long = System.currentTimeMillis(),
     onDisconnectMcpSession: (String) -> Unit = {},
 ) {
@@ -229,9 +231,9 @@ fun SettingsScreenContent(
         )
         AppearanceCardContent(
             copyScreenshots = copyScreenshots,
-            darkTheme = darkTheme,
+            themeMode = themeMode,
             onCopyScreenshotsChange = onCopyScreenshotsChange,
-            onDarkTheme = onDarkTheme,
+            onThemeMode = onThemeMode,
         )
         DiagnosticsSettingsSection()
         AboutCard()
@@ -283,7 +285,7 @@ private fun SettingsScreenPreview(dark: Boolean) {
                 ),
             ),
             copyScreenshots = true,
-            darkTheme = dark,
+            themeMode = AppThemeMode.of(dark),
             onMcpAccessChange = {},
             onToggleShowMcpToken = {},
             onCopyMcpUrl = {},
@@ -298,7 +300,7 @@ private fun SettingsScreenPreview(dark: Boolean) {
             onHelpTool = {},
             onSaveTools = {},
             onCopyScreenshotsChange = {},
-            onDarkTheme = {},
+            onThemeMode = {},
         )
     }
 }
@@ -332,13 +334,13 @@ private fun ToolsCardContent(
 @Composable
 private fun AppearanceCardContent(
     copyScreenshots: Boolean,
-    darkTheme: Boolean?,
+    themeMode: AppThemeMode,
     onCopyScreenshotsChange: (Boolean) -> Unit,
-    onDarkTheme: (Boolean?) -> Unit,
+    onThemeMode: (AppThemeMode) -> Unit,
 ) {
     SectionCard(title = "Appearance and behaviour") {
         SwitchRow("Copy screenshots to the clipboard", copyScreenshots, onCopyScreenshotsChange)
-        ThemePicker(darkTheme, onDarkTheme)
+        ExpressiveThemeSwitchRow(themeMode, onThemeMode)
     }
 }
 

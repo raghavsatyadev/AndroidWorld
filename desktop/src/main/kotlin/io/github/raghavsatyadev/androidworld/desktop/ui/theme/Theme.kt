@@ -1,6 +1,5 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -18,8 +17,8 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun AndroidWorldTheme(dark: Boolean? = null, content: @Composable () -> Unit) {
-    val isDark = dark ?: isSystemInDarkTheme()
+fun AndroidWorldTheme(dark: Boolean, content: @Composable () -> Unit) {
+    val isDark = dark
     val semantics = if (isDark) DarkSemanticColors else LightSemanticColors
     CompositionLocalProvider(LocalSemanticColors provides semantics) {
         MaterialExpressiveTheme(

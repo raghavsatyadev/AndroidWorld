@@ -1,6 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState

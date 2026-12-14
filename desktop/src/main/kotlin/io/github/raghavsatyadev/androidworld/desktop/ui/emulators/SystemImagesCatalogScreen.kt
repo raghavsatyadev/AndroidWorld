@@ -47,7 +47,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImageServices
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImages
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
 

@@ -29,7 +29,10 @@ data class StoredState(
     val mcpToken: String? = null,
     val pinnedPackages: List<String> = emptyList(),
     val originalLocales: Map<String, String> = emptyMap(),
+    /** Legacy light/dark flag; read only to migrate into [themeMode]. */
     val darkTheme: Boolean? = null,
+    /** "LIGHT" or "DARK" (AppThemeMode storage form). */
+    val themeMode: String? = null,
     /** Screen share stream settings (scrcpy max_size, max_fps, video_bit_rate). */
     val shareMaxSize: Int = 1280,
     val shareMaxFps: Int = 30,

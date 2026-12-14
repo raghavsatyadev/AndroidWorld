@@ -1,6 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.settings
 
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

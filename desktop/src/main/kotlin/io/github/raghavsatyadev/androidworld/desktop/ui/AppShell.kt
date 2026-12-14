@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -76,9 +75,8 @@ import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFacts
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.IconTooltip
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.ThemeToggleButton
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
@@ -89,10 +87,12 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.nav.RailGroup
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Section
 import io.github.raghavsatyadev.androidworld.desktop.ui.pairing.WifiPairingDialogHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
+import io.github.raghavsatyadev.appkit.theme.AppThemeMode
+import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AppShell(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Unit) {
+fun AppShell(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMode) -> Unit) {
     val location by graph.navigator.location.collectAsState()
     val mcpStatus by graph.mcp.status.collectAsState()
     val deviceBarState by graph.deviceBar.state.collectAsState()
@@ -106,12 +106,12 @@ fun AppShell(graph: AppGraph, darkTheme: Boolean?, onDarkTheme: (Boolean?) -> Un
         onOpenArea = graph.navigator::open,
         onSelectSection = graph.navigator::select,
         onDeviceBarIntent = graph.deviceBar::handle,
-        dark = darkTheme ?: isSystemInDarkTheme(),
-        onToggleDark = { dark -> onDarkTheme(dark) },
+        themeMode = themeMode,
+        onThemeMode = onThemeMode,
         snackbar = snackbar,
     ) {
         AnimatedContent(location, transitionSpec = fadeThrough(), contentKey = { it.encode() }) { at ->
-            Destinations(graph, at, darkTheme, onDarkTheme)
+            Destinations(graph, at, themeMode, onThemeMode)
         }
     }
     ConfirmDialogHost(graph.confirmations)
@@ -128,8 +128,8 @@ fun AppShellContent(
     onOpenArea: (Area) -> Unit,
     onSelectSection: (Section) -> Unit,
     onDeviceBarIntent: (DeviceBarIntent) -> Unit,
-    dark: Boolean,
-    onToggleDark: (Boolean) -> Unit,
+    themeMode: AppThemeMode,
+    onThemeMode: (AppThemeMode) -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable () -> Unit,
 ) {
@@ -177,7 +177,7 @@ fun AppShellContent(
                                 }
                             }
                             DeviceBarContent(deviceBarState, onDeviceBarIntent)
-                            ThemeToggleButton(dark, onToggleDark, Modifier.padding(start = 8.dp))
+                            ExpressiveThemeToggleButton(themeMode, onThemeMode, Modifier.padding(start = 8.dp))
                         }
                         AnimatedVisibility(location.area.sections.size > 1, enter = reveal(), exit = conceal()) {
                             SectionTabs(location, onSelectSection)
@@ -215,8 +215,8 @@ private fun AppShellPreview(dark: Boolean, location: Location) {
             onOpenArea = {},
             onSelectSection = {},
             onDeviceBarIntent = {},
-            dark = dark,
-            onToggleDark = {},
+            themeMode = AppThemeMode.of(dark),
+            onThemeMode = {},
         ) {
             Box(Modifier.padding(24.dp)) {
                 SectionCard(title = "${location.area.label} · ${location.section.label}") {

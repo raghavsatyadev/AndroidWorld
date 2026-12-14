@@ -1,6 +1,5 @@
 package io.github.raghavsatyadev.androidworld.desktop
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,16 +20,27 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.AndroidWorldTrayHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.AppShell
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.SOURCE_CODE_URL
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
-import io.github.raghavsatyadev.androidworld.desktop.ui.theme.ThemeRevealHost
-import io.github.raghavsatyadev.androidworld.desktop.window.AppWindowFrame
-import io.github.raghavsatyadev.diagnostics.DesktopDiagnosticsPlatform
-import io.github.raghavsatyadev.diagnostics.DiagnosticsConfig
-import io.github.raghavsatyadev.diagnostics.DiagnosticsManager
-import io.github.raghavsatyadev.diagnostics.ui.DiagnosticsHost
+import io.github.raghavsatyadev.appkit.desktop.window.AppWindowFrame
+import io.github.raghavsatyadev.appkit.desktop.window.SingleInstance
+import io.github.raghavsatyadev.appkit.desktop.window.coverFractionalEdge
+import io.github.raghavsatyadev.appkit.diagnostics.DesktopDiagnosticsPlatform
+import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsConfig
+import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsManager
+import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsHost
+import io.github.raghavsatyadev.appkit.theme.AppThemeMode
+import io.github.raghavsatyadev.appkit.theme.ThemeRevealHost
+import java.io.File
 import java.awt.SystemTray
 import java.lang.management.ManagementFactory
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.MutableSharedFlow
+
+/** One running copy per user; the lock and port files stay in `~/.androidworld` as before. */
+private val singleInstance = SingleInstance(File(System.getProperty("user.home"), ".androidworld"))
+
+/** Reads the saved theme, migrating the old `darkTheme` flag; anything unknown falls back to dark. */
+private fun AppStore.savedThemeMode(): AppThemeMode =
+    AppThemeMode.fromStorage(state.themeMode ?: state.darkTheme?.let { if (it) "DARK" else "LIGHT" })
 
 @Suppress("DEPRECATION") // classpath painterResource is the simplest way to load the window icon SVG
 fun main(args: Array<String>) {
@@ -42,7 +52,7 @@ fun main(args: Array<String>) {
 
     // A second launch brings the open (or tray-hidden) window forward instead of starting another copy.
     val showRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    if (!SingleInstance.acquire(headless = false, onShow = { showRequests.tryEmit(Unit) })) return
+    if (!singleInstance.acquire(headless = false, onShow = { _ -> showRequests.tryEmit(Unit) })) return
 
     // Opt-in only: nothing is captured or written until the user agrees.
     DiagnosticsManager.initialize(
@@ -59,12 +69,12 @@ fun main(args: Array<String>) {
         val mcpStatus by graph.mcp.status.collectAsState()
         val traySupported = remember { runCatching { SystemTray.isSupported() }.getOrDefault(false) }
         val appIcon = painterResource("androidworld-logo.svg")
-        var dark by remember { mutableStateOf(graph.store.state.darkTheme) }
+        var themeMode by remember { mutableStateOf(graph.store.savedThemeMode()) }
         var windowVisible by remember { mutableStateOf(true) }
 
         fun quitApp() {
             graph.dispose()
-            SingleInstance.release()
+            singleInstance.release()
             exitApplication()
         }
 
@@ -75,7 +85,7 @@ fun main(args: Array<String>) {
 
         AndroidWorldTrayHost(
             mcpStatus = mcpStatus,
-            darkTheme = dark,
+            darkTheme = themeMode.isDark,
             onShowWindow = ::showWindow,
             onQuit = ::quitApp,
         )
@@ -120,13 +130,12 @@ fun main(args: Array<String>) {
                     window.requestFocus()
                 }
             }
-            val isDark = dark ?: isSystemInDarkTheme()
-            ThemeRevealHost(themeKey = isDark) {
-                AndroidWorldTheme(dark = isDark) {
-                    AppWindowFrame(title = "AndroidWorld", icon = appIcon) {
-                        AppShell(graph, dark) { value ->
-                            dark = value
-                            graph.store.update { it.copy(darkTheme = value) }
+            ThemeRevealHost(themeKey = themeMode) {
+                AndroidWorldTheme(dark = themeMode.isDark) {
+                    AppWindowFrame(title = "AndroidWorld", icon = appIcon, dark = themeMode.isDark) {
+                        AppShell(graph, themeMode) { mode ->
+                            themeMode = mode
+                            graph.store.update { it.copy(themeMode = mode.toStorage()) }
                         }
                     }
                     DiagnosticsHost()
@@ -143,7 +152,7 @@ fun main(args: Array<String>) {
  */
 private fun runHeadlessMcp(args: Array<String>) {
     val stopLatch = CountDownLatch(1)
-    if (!SingleInstance.acquire(headless = true, onHandoff = { stopLatch.countDown() })) {
+    if (!singleInstance.acquire(headless = true, onHandoff = { stopLatch.countDown() })) {
         val port = AppStore().state.mcpPort
         println("ANDROIDWORLD-MCP already running${if (port > 0) " on http://127.0.0.1:$port/mcp" else ""}")
         return
@@ -165,7 +174,7 @@ private fun runHeadlessMcp(args: Array<String>) {
     Runtime.getRuntime().addShutdownHook(
         Thread {
             graph.dispose()
-            SingleInstance.release()
+            singleInstance.release()
         },
     )
 
@@ -175,7 +184,7 @@ private fun runHeadlessMcp(args: Array<String>) {
     } else {
         System.err.println("ANDROIDWORLD-MCP failed to start: ${status.error ?: "unknown error"}")
         graph.dispose()
-        SingleInstance.release()
+        singleInstance.release()
         return
     }
 
@@ -185,6 +194,6 @@ private fun runHeadlessMcp(args: Array<String>) {
         // Shutdown requested.
     } finally {
         graph.dispose()
-        SingleInstance.release()
+        singleInstance.release()
     }
 }
