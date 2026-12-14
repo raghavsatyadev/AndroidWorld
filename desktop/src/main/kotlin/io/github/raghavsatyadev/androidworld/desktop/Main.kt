@@ -19,9 +19,14 @@ import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.persistence.AppStore
 import io.github.raghavsatyadev.androidworld.desktop.ui.AndroidWorldTrayHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.AppShell
+import io.github.raghavsatyadev.androidworld.desktop.ui.settings.SOURCE_CODE_URL
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.ThemeRevealHost
 import io.github.raghavsatyadev.androidworld.desktop.window.AppWindowFrame
+import io.github.raghavsatyadev.diagnostics.DesktopDiagnosticsPlatform
+import io.github.raghavsatyadev.diagnostics.DiagnosticsConfig
+import io.github.raghavsatyadev.diagnostics.DiagnosticsManager
+import io.github.raghavsatyadev.diagnostics.ui.DiagnosticsHost
 import java.awt.SystemTray
 import java.lang.management.ManagementFactory
 import java.util.concurrent.CountDownLatch
@@ -38,6 +43,16 @@ fun main(args: Array<String>) {
     // A second launch brings the open (or tray-hidden) window forward instead of starting another copy.
     val showRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     if (!SingleInstance.acquire(headless = false, onShow = { showRequests.tryEmit(Unit) })) return
+
+    // Opt-in only: nothing is captured or written until the user agrees.
+    DiagnosticsManager.initialize(
+        DiagnosticsConfig(
+            appName = "AndroidWorld",
+            appVersion = System.getProperty("jpackage.app-version") ?: "development build",
+            githubRepo = SOURCE_CODE_URL,
+        ),
+        DesktopDiagnosticsPlatform("androidworld"),
+    )
 
     application {
         val graph = remember { AppGraph() }
@@ -114,6 +129,7 @@ fun main(args: Array<String>) {
                             graph.store.update { it.copy(darkTheme = value) }
                         }
                     }
+                    DiagnosticsHost()
                 }
             }
         }

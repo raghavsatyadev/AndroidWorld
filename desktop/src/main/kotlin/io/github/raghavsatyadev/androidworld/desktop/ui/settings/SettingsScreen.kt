@@ -42,6 +42,7 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.diagnostics.ui.DiagnosticsSettingsSection
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import kotlinx.coroutines.Dispatchers
@@ -232,6 +233,7 @@ fun SettingsScreenContent(
             onCopyScreenshotsChange = onCopyScreenshotsChange,
             onDarkTheme = onDarkTheme,
         )
+        DiagnosticsSettingsSection()
         AboutCard()
     }
 }

@@ -35,6 +35,8 @@ dependencies {
     implementation(libs.jcodec)
     implementation(libs.zxing.core)
     implementation(libs.jna.platform)
+    implementation(libs.diagnostics.core)
+    implementation(libs.diagnostics.ui)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.kotlinx.coroutines.test)
