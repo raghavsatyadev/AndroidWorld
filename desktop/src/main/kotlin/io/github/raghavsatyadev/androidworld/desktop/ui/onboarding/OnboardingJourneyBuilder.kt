@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarPresentation
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
+import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
 import io.github.raghavsatyadev.appkit.onboarding.ChecklistSparkGraphic
 import io.github.raghavsatyadev.appkit.onboarding.DeviceLinkGraphic
@@ -48,6 +49,7 @@ internal fun buildAndroidWorldOnboardingSteps(
     env: OnboardingEnvironmentState,
     onVerifyAdb: () -> Unit,
     onRescanDevices: () -> Unit,
+    onSelectDevice: (DeviceSerial) -> Unit,
     onPairWifi: () -> Unit,
     onEnableMcp: () -> Unit,
     onCopyMcpSnippet: () -> Unit,
@@ -117,10 +119,18 @@ internal fun buildAndroidWorldOnboardingSteps(
                         id = "android_device",
                         title = "Connected Android device",
                         subtitle = deviceSubtitle(env.deviceBar),
-                        actionLabel = if (env.deviceBar.bar is DeviceBarPresentation.SelectDevice) "Select" else "Rescan",
+                        actionLabel = "Rescan",
                         status = deviceSetupStatus(env.deviceBar),
                         required = false,
-                        helperHint = if (onlineDevice == null) "Enable USB debugging on your phone or start an emulator." else null,
+                        helperHint = when {
+                            env.deviceBar.bar is DeviceBarPresentation.SelectDevice ->
+                                "Pick any detected USB, Wi-Fi, or emulator device from the inline selector."
+                            onlineDevice == null ->
+                                "Enable USB debugging on your phone or start an emulator."
+                            env.deviceBar.picker.items.size > 1 ->
+                                "You can switch target devices anytime using the inline selector."
+                            else -> null
+                        },
                         icon = Icons.Outlined.PhoneAndroid,
                         onAction = onRescanDevices,
                     ),
@@ -135,7 +145,18 @@ internal fun buildAndroidWorldOnboardingSteps(
                         onAction = onPairWifi,
                     ),
                 ),
-                media = OnboardingMedia.Graphic { mod -> DeviceLinkGraphic(mod) },
+                media = if (env.deviceBar.picker.items.size > 1) {
+                    OnboardingMedia.Interactive { mod ->
+                        OnboardingDeviceSelectorStage(
+                            deviceBar = env.deviceBar,
+                            onSelectDevice = onSelectDevice,
+                            onRescan = onRescanDevices,
+                            modifier = mod,
+                        )
+                    }
+                } else {
+                    OnboardingMedia.Graphic { mod -> DeviceLinkGraphic(mod) }
+                },
                 primaryActionLabel = "Continue",
             ),
         )
@@ -366,7 +387,7 @@ internal fun buildAndroidWorldOnboardingSteps(
 private fun deviceSubtitle(bar: DeviceBarViewState): String = when (val p = bar.bar) {
     DeviceBarPresentation.Loading -> "Scanning connected USB, Wi-Fi, and emulator devices…"
     DeviceBarPresentation.NoDevice -> "No device detected yet. Connect a phone or start an emulator."
-    is DeviceBarPresentation.SelectDevice -> "${p.deviceCount} devices detected — click Select to attach one."
+    is DeviceBarPresentation.SelectDevice -> "${p.deviceCount} devices detected — pick a target device in the inline selector."
     is DeviceBarPresentation.Online -> "Connected to ${p.device.displayName} (${p.device.serial.value})"
     is DeviceBarPresentation.Unauthorized -> "${p.device.displayName} needs USB debugging authorization on screen."
     is DeviceBarPresentation.Offline -> "${p.device.displayName} is offline — reconnect USB or restart ADB."

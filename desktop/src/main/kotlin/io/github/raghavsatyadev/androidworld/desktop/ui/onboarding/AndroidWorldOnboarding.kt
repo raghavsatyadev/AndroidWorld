@@ -16,6 +16,7 @@ import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBa
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClientConnection
+import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveredTool
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolExecutablePath
@@ -128,14 +129,8 @@ fun AndroidWorldOnboarding(
         themeMode = themeMode,
         onThemeMode = onThemeMode,
         onVerifyAdb = { scanAdb(force = true) },
-        onRescanDevices = {
-            val firstOnline = deviceBar.picker.items.firstOrNull()
-            if (deviceBar.bar is DeviceBarPresentation.SelectDevice && firstOnline != null) {
-                graph.deviceBar.handle(DeviceBarIntent.SelectDevice(firstOnline.serial))
-            } else {
-                graph.deviceBar.handle(DeviceBarIntent.Refresh)
-            }
-        },
+        onRescanDevices = { graph.deviceBar.handle(DeviceBarIntent.Refresh) },
+        onSelectDevice = { serial -> graph.deviceBar.handle(DeviceBarIntent.SelectDevice(serial)) },
         onPairWifi = { graph.deviceBar.handle(DeviceBarIntent.RequestPairOverWifi) },
         onEnableMcp = {
             val next = if (mcpStatus.running) McpAccess.Off else McpAccess.FullControl
@@ -189,6 +184,7 @@ fun AndroidWorldOnboardingContent(
     onThemeMode: (AppThemeMode) -> Unit,
     onVerifyAdb: () -> Unit,
     onRescanDevices: () -> Unit,
+    onSelectDevice: (DeviceSerial) -> Unit,
     onPairWifi: () -> Unit,
     onEnableMcp: () -> Unit,
     onCopyMcpSnippet: () -> Unit,
@@ -212,6 +208,7 @@ fun AndroidWorldOnboardingContent(
             env = env,
             onVerifyAdb = onVerifyAdb,
             onRescanDevices = onRescanDevices,
+            onSelectDevice = onSelectDevice,
             onPairWifi = onPairWifi,
             onEnableMcp = onEnableMcp,
             onCopyMcpSnippet = onCopyMcpSnippet,
@@ -275,6 +272,7 @@ private fun AndroidWorldOnboardingPreview(dark: Boolean) {
             onThemeMode = {},
             onVerifyAdb = {},
             onRescanDevices = {},
+            onSelectDevice = {},
             onPairWifi = {},
             onEnableMcp = {},
             onCopyMcpSnippet = {},

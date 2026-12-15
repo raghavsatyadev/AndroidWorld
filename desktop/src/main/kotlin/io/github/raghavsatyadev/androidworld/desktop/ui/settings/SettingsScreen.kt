@@ -251,7 +251,7 @@ fun SettingsScreenContent(
             primaryWorkflow = primaryWorkflow,
             onReplayOnboarding = onReplayOnboarding,
         )
-        DiagnosticsSettingsSection()
+        SupportDiagnosticsCardContent()
         AboutCard()
     }
 }
@@ -354,9 +354,9 @@ private fun AppearanceCardContent(
     onCopyScreenshotsChange: (Boolean) -> Unit,
     onThemeMode: (AppThemeMode) -> Unit,
 ) {
-    SectionCard(title = "Appearance and behaviour") {
+    SectionCard(title = "Appearance") {
+        ExpressiveThemeSwitchRow(mode = themeMode, onModeChange = onThemeMode)
         SwitchRow("Copy screenshots to the clipboard", copyScreenshots, onCopyScreenshotsChange)
-        ExpressiveThemeSwitchRow(themeMode, onThemeMode)
     }
 }
 
@@ -365,7 +365,7 @@ private fun SetupGuideCardContent(
     primaryWorkflow: AndroidWorldWorkflow,
     onReplayOnboarding: () -> Unit,
 ) {
-    SectionCard(title = "Setup guide and workflow") {
+    SectionCard(title = "Setup & Onboarding") {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -386,6 +386,18 @@ private fun SetupGuideCardContent(
                 Text("Re-run Setup Guide")
             }
         }
+    }
+}
+
+@Composable
+private fun SupportDiagnosticsCardContent() {
+    SectionCard(title = "Support & Diagnostics") {
+        Text(
+            text = "Diagnostics & Logs",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DiagnosticsSettingsSection()
     }
 }
 

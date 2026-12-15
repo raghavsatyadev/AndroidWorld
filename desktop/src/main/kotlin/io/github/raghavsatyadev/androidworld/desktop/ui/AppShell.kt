@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -61,6 +64,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.onboarding.AndroidWorldO
 import io.github.raghavsatyadev.androidworld.desktop.ui.onboarding.AndroidWorldWorkflow
 import io.github.raghavsatyadev.androidworld.desktop.ui.pairing.WifiPairingDialogHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 
@@ -175,7 +179,24 @@ fun AppShellContent(
                                 }
                             }
                             DeviceBarContent(deviceBarState, onDeviceBarIntent)
-                            ExpressiveThemeToggleButton(themeMode, onThemeMode, Modifier.padding(start = 8.dp))
+                            ExpressiveThemeToggleButton(
+                                mode = themeMode,
+                                onModeChange = onThemeMode,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                            val onSettings = location.area == Area.Settings
+                            IconTooltip("Settings") {
+                                IconButton(
+                                    onClick = { onOpenArea(Area.Settings) },
+                                    modifier = Modifier.padding(start = 4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (onSettings) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                        contentDescription = "Settings",
+                                        tint = if (onSettings) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                         AnimatedVisibility(location.area.sections.size > 1, enter = reveal(), exit = conceal()) {
                             SectionTabs(location, onSelectSection)
