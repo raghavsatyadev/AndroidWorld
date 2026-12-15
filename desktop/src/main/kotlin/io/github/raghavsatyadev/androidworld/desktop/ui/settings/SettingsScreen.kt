@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -42,6 +43,7 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.onboarding.AndroidWorldWorkflow
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -71,7 +73,13 @@ data class ToolsSettingsUiState(
 )
 
 @Composable
-fun SettingsScreen(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMode) -> Unit) {
+fun SettingsScreen(
+    graph: AppGraph,
+    themeMode: AppThemeMode,
+    onThemeMode: (AppThemeMode) -> Unit,
+    primaryWorkflow: AndroidWorldWorkflow = AndroidWorldWorkflow.AiAgentMcp,
+    onReplayOnboarding: () -> Unit = {},
+) {
     val mcp = graph.mcp
     val mcpStatus by mcp.status.collectAsState()
     val scope = rememberCoroutineScope()
@@ -173,6 +181,8 @@ fun SettingsScreen(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppTh
             graph.store.update { it.copy(copyScreenshotsToClipboard = value) }
         },
         onThemeMode = onThemeMode,
+        primaryWorkflow = primaryWorkflow,
+        onReplayOnboarding = onReplayOnboarding,
     )
 }
 
@@ -198,6 +208,8 @@ fun SettingsScreenContent(
     onSaveTools: () -> Unit,
     onCopyScreenshotsChange: (Boolean) -> Unit,
     onThemeMode: (AppThemeMode) -> Unit,
+    primaryWorkflow: AndroidWorldWorkflow = AndroidWorldWorkflow.AiAgentMcp,
+    onReplayOnboarding: () -> Unit = {},
     nowMillis: Long = System.currentTimeMillis(),
     onDisconnectMcpSession: (String) -> Unit = {},
 ) {
@@ -234,6 +246,10 @@ fun SettingsScreenContent(
             themeMode = themeMode,
             onCopyScreenshotsChange = onCopyScreenshotsChange,
             onThemeMode = onThemeMode,
+        )
+        SetupGuideCardContent(
+            primaryWorkflow = primaryWorkflow,
+            onReplayOnboarding = onReplayOnboarding,
         )
         DiagnosticsSettingsSection()
         AboutCard()
@@ -341,6 +357,35 @@ private fun AppearanceCardContent(
     SectionCard(title = "Appearance and behaviour") {
         SwitchRow("Copy screenshots to the clipboard", copyScreenshots, onCopyScreenshotsChange)
         ExpressiveThemeSwitchRow(themeMode, onThemeMode)
+    }
+}
+
+@Composable
+private fun SetupGuideCardContent(
+    primaryWorkflow: AndroidWorldWorkflow,
+    onReplayOnboarding: () -> Unit,
+) {
+    SectionCard(title = "Setup guide and workflow") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Primary workflow: ${primaryWorkflow.title}",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = "Re-run the guided setup to switch your Home screen focus, re-verify ADB/scrcpy, or connect an AI agent.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            FilledTonalButton(onClick = onReplayOnboarding) {
+                Text("Re-run Setup Guide")
+            }
+        }
     }
 }
 

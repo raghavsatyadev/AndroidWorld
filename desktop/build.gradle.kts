@@ -39,6 +39,7 @@ dependencies {
     implementation(appkit.bundles.appkit.theme)
     implementation(appkit.appkit.ui.components)
     implementation(appkit.appkit.ui.motion)
+    implementation(appkit.appkit.onboarding)
     implementation(appkit.bundles.appkit.desktop)
     implementation(appkit.appkit.settings.transfer)
     testImplementation(appkit.junit.jupiter)

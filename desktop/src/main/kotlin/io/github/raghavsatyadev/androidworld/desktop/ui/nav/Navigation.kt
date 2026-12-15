@@ -31,7 +31,8 @@ import kotlinx.coroutines.flow.update
 
 /** A tab inside an [Area]. Areas with a single section show no tab row. */
 enum class Section(val label: String) {
-    Overview("Overview"),
+    Overview("Home"),
+    Remote("Remote & Controls"),
     Installed("Installed"),
     Display("Display"),
     Developer("Developer"),
@@ -68,7 +69,13 @@ enum class Area(
     val sections: List<Section>,
     val group: RailGroup,
 ) {
-    Device("Device", Icons.Outlined.PhoneAndroid, Icons.Rounded.PhoneAndroid, listOf(Section.Overview), RailGroup.LiveDevice),
+    Device(
+        "Home",
+        Icons.Outlined.PhoneAndroid,
+        Icons.Rounded.PhoneAndroid,
+        listOf(Section.Overview, Section.Remote),
+        RailGroup.LiveDevice,
+    ),
     Screen(
         "Screen",
         Icons.Outlined.ScreenShare,

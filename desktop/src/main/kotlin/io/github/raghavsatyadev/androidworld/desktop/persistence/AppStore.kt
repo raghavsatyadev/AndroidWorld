@@ -42,6 +42,9 @@ data class StoredState(
     /** Most recent first, each `host:port` as [io.github.raghavsatyadev.androidworld.core.domain.network.ProxyEndpoint.render] writes it. */
     val recentProxies: List<String> = emptyList(),
     val deepLinks: StoredDeepLinks = StoredDeepLinks(),
+    val onboardingCompleted: Boolean = false,
+    /** Primary workflow selected in onboarding: "mcp", "mirror", or "debug". */
+    val primaryWorkflow: String = "mcp",
 )
 
 /** The device deep-link launcher's history and remembered form options. */

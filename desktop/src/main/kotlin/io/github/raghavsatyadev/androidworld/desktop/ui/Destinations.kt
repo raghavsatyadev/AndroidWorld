@@ -13,6 +13,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.controls.DisplayScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.LinkLauncherScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.NetworkScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RegionScreen
+import io.github.raghavsatyadev.androidworld.desktop.ui.device.DeviceControlsHubScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.device.DeviceScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.emulators.EmulatorsScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.inspector.LayoutInspectorScreen
@@ -21,6 +22,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.emulator.EmulatorScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.mirror.MirrorScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Location
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Section
+import io.github.raghavsatyadev.androidworld.desktop.ui.onboarding.AndroidWorldWorkflow
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.SettingsScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.system.DeviceSettingsScreen
 import io.github.raghavsatyadev.androidworld.desktop.ui.system.PropertiesScreen
@@ -29,9 +31,17 @@ import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 
 /** Maps a [Location] to its screen. The only place that knows every screen. */
 @Composable
-fun Destinations(graph: AppGraph, location: Location, themeMode: AppThemeMode, onThemeMode: (AppThemeMode) -> Unit) {
+fun Destinations(
+    graph: AppGraph,
+    location: Location,
+    themeMode: AppThemeMode,
+    onThemeMode: (AppThemeMode) -> Unit,
+    primaryWorkflow: AndroidWorldWorkflow,
+    onReplayOnboarding: () -> Unit,
+) {
     when (location.section) {
-        Section.Overview -> DeviceScreen(graph)
+        Section.Overview -> DeviceScreen(graph, primaryWorkflow, onReplayOnboarding)
+        Section.Remote -> DeviceControlsHubScreen(graph)
         Section.Installed -> AppsScreen(graph.apps)
         Section.Display -> DisplayScreen(graph.controls)
         Section.Developer -> DeveloperScreen(graph.controls)
@@ -51,6 +61,6 @@ fun Destinations(graph: AppGraph, location: Location, themeMode: AppThemeMode, o
         Section.DeviceSettings -> DeviceSettingsScreen(graph.system)
         Section.Services -> ServicesScreen(graph.system)
         Section.PersonalData -> ContentScreen(graph.content)
-        Section.General -> SettingsScreen(graph, themeMode, onThemeMode)
+        Section.General -> SettingsScreen(graph, themeMode, onThemeMode, primaryWorkflow, onReplayOnboarding)
     }
 }

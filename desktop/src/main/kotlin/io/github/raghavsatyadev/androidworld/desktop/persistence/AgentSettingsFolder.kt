@@ -106,6 +106,7 @@ class AgentSettingsFolder(private val store: AppStore, private val dir: Path = A
         s.mcpPort !in 0..65535 -> "mcpPort must be 0 (any free port) to 65535"
         s.logcatBufferSizeKb <= 0 -> "logcatBufferSizeKb must be above 0"
         s.shareMaxSize < 0 || s.shareMaxFps <= 0 || s.shareBitRate <= 0 -> "share values must be above 0"
+        s.primaryWorkflow !in WORKFLOWS -> "primaryWorkflow must be one of $WORKFLOWS"
         else -> null
     }
 
@@ -130,6 +131,7 @@ class AgentSettingsFolder(private val store: AppStore, private val dir: Path = A
         val THEME_MODES = listOf("LIGHT", "DARK")
         val MCP_ACCESS = listOf("Off", "ReadOnly", "FullControl")
         val LOG_LEVELS = listOf("VERBOSE", "DEBUG", "INFO", "WARN", "ERROR", "ASSERT")
+        val WORKFLOWS = listOf("mcp", "mirror", "debug")
         val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
     }
 }
