@@ -236,7 +236,7 @@ fun AndroidWorldOnboardingContent(
             onComplete(chosen)
         },
         topBarTrailing = {
-            ExpressiveThemeToggleButton(themeMode = themeMode, onThemeMode = onThemeMode)
+            ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeMode)
         },
     )
 }
