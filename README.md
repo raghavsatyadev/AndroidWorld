@@ -22,6 +22,12 @@ Desktop app for managing Android phones and emulators, with a built-in local MCP
   <img src="docs/store/screenshots/03-commands.png" width="46%" alt="ADB shell command catalog with category filters">
 </p>
 
+## In action
+
+<p align="center">
+  <img src="docs/media/demo.gif" alt="AndroidWorld desktop app walkthrough showing device management and navigation" width="720" />
+</p>
+
 ---
 
 ## Install
