@@ -46,7 +46,7 @@ Help me install AndroidWorld and set up its local MCP server: https://github.com
 
 ### Manual install
 
-On **Windows**, download the `.msi` installer from **[Releases](https://github.com/raghavsatyadev/AndroidWorld/releases/latest)**. Android SDK platform-tools (`adb`) should be on `PATH`; Google's [`android` CLI](https://developer.android.com/tools) (headless AVDs) and [scrcpy](https://github.com/Genymobile/scrcpy) (screen mirroring) are optional.
+On **Windows**, download the `.msi` installer from **[Releases](https://github.com/raghavsatyadev/AndroidWorld/releases/latest)**. Android SDK platform-tools (`adb`) should be on `PATH`; Google's [`android` CLI](https://developer.android.com/tools) (headless AVDs) and [scrcpy](https://github.com/Genymobile/scrcpy) (screen mirroring) are optional. The latest release can be older than `master`; build from source to get the newest screens.
 
 To run from source on Windows, macOS, or Linux (requires **JDK 21** and `adb` on `PATH`):
 
@@ -84,6 +84,8 @@ To run only the headless local MCP server, pass `--args="--mcp"` to `:desktop:ru
     </td>
   </tr>
 </table>
+
+On first launch, a short setup guide asks what you use AndroidWorld for most, checks `adb` and your device (with wireless pairing if you need it), and helps you start the MCP server or check scrcpy. The Home screen then puts that workflow first. The header has the device picker and the MCP server status with the number of connected agents.
 
 A sun/moon button in the header switches light or dark with a circular reveal, app rows and the system images card grow into their pages, and the Windows build caches its classes to speed up later launches.
 
