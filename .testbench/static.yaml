@@ -1,0 +1,59 @@
+# AndroidWorld host checks (TestBench `static_cmd`). Gradle flows share TestBench's one-build lock.
+# Gradle needs JDK 21 (jvmToolchain 21). Non-Gradle guards start with `bash` so they run in Git Bash.
+
+- id: androidworld_static_01_source_guards
+  project_id: androidworld
+  name: "Static: dark/light only and window title unchanged"
+  journey: static
+  driver: static_cmd
+  tier: smoke
+  target_surface: host
+  timeout_sec: 60
+  command: >-
+    bash -c "grep -q 'title = .AndroidWorld.,' desktop/src/main/kotlin/io/github/raghavsatyadev/androidworld/desktop/Main.kt
+    && ! grep -rnE 'isSystemInDarkTheme|follow_system|FollowSystem|Follow [Ss]ystem|AppThemeMode\.SYSTEM' desktop/src/main application/src/main domain/src/main"
+  component_tags: ["AndroidWorld"]
+
+- id: androidworld_static_02_mcp_server_tests
+  project_id: androidworld
+  name: "Static: MCP server core and tool registry tests"
+  journey: static
+  driver: static_cmd
+  tier: smoke
+  target_surface: host
+  timeout_sec: 600
+  command: '.\gradlew.bat :application:test --tests "*McpServerCoreTest" --tests "*McpToolsTest" --no-daemon -Pkotlin.compiler.execution.strategy=in-process -q'
+  component_tags: ["AndroidWorld", "McpServerCore"]
+
+- id: androidworld_static_03_core_tests
+  project_id: androidworld
+  name: "Static: domain and application tests"
+  journey: static
+  driver: static_cmd
+  tier: nightly
+  target_surface: host
+  timeout_sec: 900
+  command: '.\gradlew.bat :domain:test :application:test --no-daemon -Pkotlin.compiler.execution.strategy=in-process -q'
+  component_tags: ["AndroidWorld", "McpServerCore"]
+
+- id: androidworld_static_04_adapter_tests
+  project_id: androidworld
+  name: "Static: JVM, ADB and emulator adapter tests"
+  journey: static
+  driver: static_cmd
+  tier: nightly
+  target_surface: host
+  timeout_sec: 900
+  command: '.\gradlew.bat :adapters-jvm:test :adapters-adb:test :adapters-emulator:test --no-daemon -Pkotlin.compiler.execution.strategy=in-process -q'
+  component_tags: ["AndroidWorld", "Adb"]
+
+- id: androidworld_static_05_desktop_tests
+  project_id: androidworld
+  name: "Static: Compose Desktop compile (MainKt) and desktop tests"
+  journey: static
+  driver: static_cmd
+  tier: nightly
+  target_surface: host
+  timeout_sec: 900
+  command: '.\gradlew.bat :desktop:test --no-daemon -Pkotlin.compiler.execution.strategy=in-process -q'
+  component_tags: ["AndroidWorld"]

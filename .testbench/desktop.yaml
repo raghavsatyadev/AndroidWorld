@@ -1,0 +1,128 @@
+# AndroidWorld Windows desktop journeys (TestBench `desktop_cua`).
+#
+# Preconditions: installed %LOCALAPPDATA%\AndroidWorld\AndroidWorld.exe (or the app already open)
+# and onboarding already completed; otherwise the onboarding screen replaces the whole shell.
+# Keep other windows with "AndroidWorld" in their title closed: the driver matches by substring.
+#
+# Labels come from desktop/src/main/kotlin/.../desktop/ui. The packaged runtime has no
+# `jdk.accessibility` module, so Compose content is likely missing from the Windows UIA tree
+# (unconfirmed) and `click_text` may need vision/OCR support in the driver.
+#
+# Never click (they change live settings, agent configs or reveal the token): "Off", "Read only",
+# "Full control", "Regenerate", "Show", "Save", "Disconnect", "Enable MCP Server", or any client
+# button under "Connect an AI agent", or the Remote card buttons on Home > Remote & Controls
+# ("Home", "Back", "Power", volume, media): they send keys to the connected device. Do not open
+# the "Screen" area: it starts mirroring the selected device.
+
+- id: androidworld_01_desktop_launch_and_home
+  project_id: androidworld
+  name: "Desktop: launch or attach, shell renders"
+  journey: core
+  driver: desktop_cua
+  tier: smoke
+  precondition: logged_in
+  target_surface: desktop
+  privacy_blur: true
+  timeout_sec: 120
+  visual_diff_threshold_pct: 40.0
+  component_tags: ["AndroidWorld", "McpServerCore", "Adb"]
+  steps:
+    - action: assert_window
+      target: "AndroidWorld"
+      screenshot: false
+    - action: wait
+      value: "6"
+      note: "Let ADB discovery and the first frame settle"
+    - action: assert_window
+      target: "AndroidWorld"
+  visual_expectations:
+    - "A left navigation rail shows the items Home, Screen, Apps, Logcat, a More (or Less) toggle, and Settings at the bottom"
+    - "A top header shows the current area title, a device picker (a device name, 'No device connected', 'Looking for devices…' or 'Select a device'), a theme toggle and a settings gear icon"
+    - "The content area is fully drawn with cards or lists, not a blank surface"
+  forbidden_visuals:
+    - "Blank white or black window after launch"
+    - "App crash dialog, Java exception dialog or 'Failed to launch JVM' message"
+    - "Stacktrace or unhandled error banner"
+    - "Overlapping or clipped navigation rail labels or header controls"
+
+- id: androidworld_02_desktop_settings_and_theme
+  project_id: androidworld
+  name: "Desktop: Settings, theme toggle and setup guide replay"
+  journey: settings
+  driver: desktop_cua
+  tier: nightly
+  precondition: logged_in
+  target_surface: desktop
+  privacy_blur: true
+  timeout_sec: 180
+  visual_diff_threshold_pct: 40.0
+  component_tags: ["AndroidWorld"]
+  steps:
+    - action: assert_window
+      target: "AndroidWorld"
+      screenshot: false
+    - action: click_text
+      target: "Settings"
+      note: "Target the rail item or header gear, not the System area's 'Settings' tab"
+    - action: wait
+      value: "2"
+    - action: click_text
+      target: "Re-run Setup Guide"
+      note: "In the 'Setup & Onboarding' card, below the fold at 1280x840: driver must scroll it into view"
+    - action: wait
+      value: "3"
+    - action: click_text
+      target: "Skip"
+      note: "Leaves the guide keeping the saved workflow and returns to Home"
+    - action: wait
+      value: "2"
+    - action: assert_window
+      target: "AndroidWorld"
+  visual_expectations:
+    - "The Settings page shows the 'MCP server' card followed by 'Tools and capture' with 'adb path' and 'scrcpy path' fields"
+    - "The header keeps a single light/dark theme toggle and a highlighted settings gear"
+    - "The setup guide opens on 'Choose your primary workflow' with Skip and Continue controls"
+    - "After Skip the Home page and navigation rail are shown again"
+  forbidden_visuals:
+    - "A 'Follow system' or 'System default' theme option"
+    - "Blank page, crash dialog or stacktrace"
+    - "Unreadable text contrast or mixed light and dark surfaces"
+    - "The setup guide still covering the app at the end of the flow"
+
+- id: androidworld_03_desktop_mcp_and_diagnostics
+  project_id: androidworld
+  name: "Desktop: MCP server card (read-only inspection)"
+  journey: core
+  driver: desktop_cua
+  tier: nightly
+  precondition: logged_in
+  target_surface: desktop
+  privacy_blur: true
+  timeout_sec: 150
+  visual_diff_threshold_pct: 40.0
+  component_tags: ["AndroidWorld", "McpServerCore"]
+  steps:
+    - action: assert_window
+      target: "AndroidWorld"
+      screenshot: false
+    - action: click_text
+      target: "Settings"
+      note: "Target the rail item or header gear, not the System area's 'Settings' tab"
+    - action: wait
+      value: "3"
+      note: "MCP card is at the top of Settings. 'Support & Diagnostics' / 'Diagnostics & Logs' is further down and needs driver scroll support to inspect"
+    - action: assert_window
+      target: "AndroidWorld"
+    - action: click_text
+      target: "Home"
+      note: "Leave the app on Home; on Settings only the rail item reads 'Home'"
+  visual_expectations:
+    - "The 'MCP server' card shows an Off / Read only / Full control selector with exactly one segment selected"
+    - "The card shows either a local http://127.0.0.1 URL or the text 'Server is off.'"
+    - "The access token is masked as dots with a 'Show' button beside it"
+    - "'Connect an AI agent' lists client buttons (Claude Code, Antigravity, Cursor, VS Code, Gemini CLI, Codex, Windsurf), a tool count and 'Copy JSON'"
+  forbidden_visuals:
+    - "Access token shown in clear text"
+    - "'Could not start:' error in the MCP server card"
+    - "Crash dialog, stacktrace or blank page"
+    - "Clipped or wrapped client buttons and segment labels"
