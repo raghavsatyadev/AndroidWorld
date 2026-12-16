@@ -2,6 +2,8 @@
 #
 # Preconditions: installed %LOCALAPPDATA%\AndroidWorld\AndroidWorld.exe (or the app already open)
 # and onboarding already completed; otherwise the onboarding screen replaces the whole shell.
+# The first-run "Enable local crash & bug logs?" dialog must already be answered: it covers every page.
+# Install a build of the commit under test first: the driver reuses whatever window is already open.
 # Keep other windows with "AndroidWorld" in their title closed: the driver matches by substring.
 #
 # Labels come from desktop/src/main/kotlin/.../desktop/ui. The packaged runtime has no
@@ -30,6 +32,9 @@
     - action: assert_window
       target: "AndroidWorld"
       screenshot: false
+    - action: click_text_optional
+      target: "Not now"
+      note: "Dismiss the first-run diagnostics consent dialog if present (declines, captures nothing)"
     - action: wait
       value: "6"
       note: "Let ADB discovery and the first frame settle"
@@ -61,6 +66,9 @@
     - action: assert_window
       target: "AndroidWorld"
       screenshot: false
+    - action: click_text_optional
+      target: "Not now"
+      note: "Dismiss the first-run diagnostics consent dialog if present (declines, captures nothing)"
     - action: click_text
       target: "Settings"
       note: "Target the rail item or header gear, not the System area's 'Settings' tab"
@@ -105,6 +113,9 @@
     - action: assert_window
       target: "AndroidWorld"
       screenshot: false
+    - action: click_text_optional
+      target: "Not now"
+      note: "Dismiss the first-run diagnostics consent dialog if present (declines, captures nothing)"
     - action: click_text
       target: "Settings"
       note: "Target the rail item or header gear, not the System area's 'Settings' tab"

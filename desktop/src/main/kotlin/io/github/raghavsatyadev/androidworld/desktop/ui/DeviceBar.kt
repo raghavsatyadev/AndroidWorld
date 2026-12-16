@@ -68,7 +68,7 @@ fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> U
         is DeviceBarPresentation.Online -> bar.device.displayName to kindIcon(bar.device.connectionKind)
         is DeviceBarPresentation.Unauthorized -> "${bar.device.displayName} · allow USB debugging" to kindIcon(bar.device.connectionKind)
         is DeviceBarPresentation.Offline -> "${bar.device.displayName} · offline" to kindIcon(bar.device.connectionKind)
-        is DeviceBarPresentation.Error -> "adb: ${bar.message}" to Icons.Filled.PhoneAndroid
+        is DeviceBarPresentation.Error -> errorLabel(bar.message) to Icons.Filled.PhoneAndroid
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box {
@@ -144,6 +144,10 @@ private fun DeviceBarDarkPreview() {
         }
     }
 }
+
+/** A missing or unsupported device is not an adb failure, so only adb's own messages get the "adb:" prefix. */
+private fun errorLabel(message: String): String =
+    if (message.startsWith("Device ") || message.startsWith("adb")) message else "adb: $message"
 
 private fun stateLabel(state: DeviceConnectionState): String = when (state) {
     DeviceConnectionState.Online -> "online"
