@@ -1,49 +1,36 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.onboarding
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.ScreenShare
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarPresentation
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarViewState
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
-import io.github.raghavsatyadev.appkit.onboarding.ChecklistSparkGraphic
-import io.github.raghavsatyadev.appkit.onboarding.DeviceLinkGraphic
+import io.github.raghavsatyadev.appkit.onboarding.OnboardingFeature
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingMedia
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingSetupItem
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingSetupStatus
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingStep
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingSummaryHighlight
-import io.github.raghavsatyadev.appkit.onboarding.OnboardingVideoSource
 
-/**
- * Builds the setup guide: what is included, then one optional step per tool, the same for everyone.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val OnboardingEnvironmentState.adbFound
+  get() = adbOutcome as? DiscoveryOutcome.Found
+
+private val OnboardingEnvironmentState.scrcpyFound
+  get() = scrcpyOutcome as? DiscoveryOutcome.Found
+
+private val OnboardingEnvironmentState.onlineDevice
+  get() = (deviceBar.bar as? DeviceBarPresentation.Online)?.device
+
+/** The setup guide: what is included, then one optional step per tool, the same for everyone. */
 internal fun buildAndroidWorldOnboardingSteps(
   env: OnboardingEnvironmentState,
   onVerifyAdb: () -> Unit,
@@ -55,381 +42,290 @@ internal fun buildAndroidWorldOnboardingSteps(
   onConnectMcpClient: (McpClient) -> Unit,
   onVerifyScrcpy: () -> Unit,
   onTestCapture: () -> Unit,
-): List<OnboardingStep> {
-  val adbFound = env.adbOutcome as? DiscoveryOutcome.Found
-  val scrcpyFound = env.scrcpyOutcome as? DiscoveryOutcome.Found
-  val onlineDevice = (env.deviceBar.bar as? DeviceBarPresentation.Online)?.device
+): List<OnboardingStep> =
+  listOf(
+    featuresStep(),
+    deviceStep(env, onVerifyAdb, onRescanDevices, onSelectDevice, onPairWifi),
+    agentStep(env, onEnableMcp, onCopyMcpSnippet, onConnectMcpClient),
+    mirrorStep(env, onVerifyScrcpy, onTestCapture),
+    readyStep(env),
+  )
 
-  return buildList {
-    // Step 1: What is included
-    add(
-      OnboardingStep.WalkthroughStep(
-        id = "features",
-        eyebrow = "Welcome to AndroidWorld",
-        title = "Your Android devices, from your desk",
-        subtitle = "Everything below is included. Next, a short setup.",
-        highlights =
-          listOf(
-            "Coding agents like Claude Code, Codex or Cursor can read the screen and drive the device over MCP.",
-            "Mirror the screen live, take screenshots and inspect the layout tree.",
-            "Filter live logcat, restart apps and open deep links.",
-          ),
-        media =
-          OnboardingMedia.Graphic { mod ->
-            DesktopAdbFlowGraphic(
-              scene = AdbFlowScene.Overview,
-              adbReady = adbFound != null,
-              deviceConnected = onlineDevice != null,
-              modifier = mod,
-            )
-          },
-        primaryActionLabel = "Continue",
-      )
-    )
+private fun featuresStep() =
+  OnboardingStep.WalkthroughStep(
+    id = "features",
+    eyebrow = "Welcome",
+    title = "Your Android devices, from your desk",
+    subtitle = "All of this is included. The next pages set up what it needs.",
+    features =
+      listOf(
+        OnboardingFeature(
+          "Mirror and capture",
+          "See the screen live, take screenshots and inspect the layout tree.",
+          Icons.Outlined.ScreenShare,
+        ),
+        OnboardingFeature(
+          "Logs and app controls",
+          "Filter logcat by app, restart or stop apps, and open deep links.",
+          Icons.AutoMirrored.Outlined.Notes,
+        ),
+        OnboardingFeature(
+          "Coding agents",
+          "Claude Code, Codex, Antigravity or Cursor can read the screen and use the device.",
+          Icons.Outlined.Hub,
+        ),
+        OnboardingFeature(
+          "Shell, databases and preferences",
+          "Run commands and look inside debug builds without leaving the window.",
+          Icons.Outlined.Terminal,
+        ),
+      ),
+  )
 
-    // Step 2: Live ADB & device setup
-    add(
-      OnboardingStep.SetupStep(
-        id = "adb_device_setup",
-        eyebrow = "Core prerequisites",
-        title = "Verify ADB & connect a device",
-        subtitle =
-          "AndroidWorld talks to phones and emulators over ADB. Let's check your environment right now.",
-        items =
-          listOf(
-            OnboardingSetupItem(
-              id = "adb_binary",
-              title = "ADB platform-tools",
-              subtitle =
-                adbFound?.let { "Found ADB ${it.tool.version} (${it.tool.path.value})" }
-                  ?: "Required to discover devices, inspect UI trees, and stream logs.",
-              actionLabel = if (adbFound != null) "Rescan" else "Verify ADB",
-              status =
-                when {
-                  env.adbScanning -> OnboardingSetupStatus.InProgress
-                  adbFound != null -> OnboardingSetupStatus.Completed
-                  else ->
-                    OnboardingSetupStatus.NeedsAttention("adb not found on PATH or Android SDK")
-                },
-              required = false,
-              helperHint =
-                if (adbFound == null)
-                  "Install Android Platform Tools or set a custom path later in Settings."
-                else null,
-              icon = Icons.Outlined.Terminal,
-              onAction = onVerifyAdb,
-            ),
-            OnboardingSetupItem(
-              id = "android_device",
-              title = "Connected Android device",
-              subtitle = deviceSubtitle(env.deviceBar),
-              actionLabel = "Rescan",
-              status = deviceSetupStatus(env.deviceBar),
-              required = false,
-              helperHint =
-                when {
-                  env.deviceBar.bar is DeviceBarPresentation.SelectDevice ->
-                    "Pick any detected USB, Wi-Fi, or emulator device from the inline selector."
-                  onlineDevice == null -> "Enable USB debugging on your phone or start an emulator."
-                  env.deviceBar.picker.items.size > 1 ->
-                    "You can switch target devices anytime using the inline selector."
-                  else -> null
-                },
-              icon = Icons.Outlined.PhoneAndroid,
-              onAction = onRescanDevices,
-            ),
-            OnboardingSetupItem(
-              id = "wifi_pair",
-              title = "Wireless debugging (optional)",
-              subtitle = "Pair an Android 11+ phone over LAN using QR code or pairing code.",
-              actionLabel = "Pair Wi-Fi",
-              status =
-                if (onlineDevice != null) OnboardingSetupStatus.Skipped
-                else OnboardingSetupStatus.Pending,
-              required = false,
-              icon = Icons.Outlined.Wifi,
-              onAction = onPairWifi,
-            ),
-          ),
-        media =
-          if (env.deviceBar.picker.items.size > 1) {
-            OnboardingMedia.Interactive { mod ->
-              OnboardingDeviceSelectorStage(
-                deviceBar = env.deviceBar,
-                onSelectDevice = onSelectDevice,
-                onRescan = onRescanDevices,
-                modifier = mod,
-              )
-            }
-          } else {
-            OnboardingMedia.Graphic { mod -> DeviceLinkGraphic(mod) }
-          },
-        primaryActionLabel = "Continue",
-      )
-    )
-
-    // Step 3: MCP server
-    add(
-      OnboardingStep.SetupStep(
-        id = "mcp_setup",
-        eyebrow = "AI Agent MCP Control",
-        title = "Start & connect the MCP server",
-        subtitle =
-          "Expose live UI trees (~20 ms), tap/swipe controls, and crash diagnostics to coding agents over loopback HTTP.",
-        items =
-          listOf(
-            OnboardingSetupItem(
-              id = "mcp_server",
-              title = "Local MCP server",
-              subtitle =
-                if (env.mcpStatus.running) {
-                  "${env.mcpStatus.url} · ${env.mcpStatus.toolCount} tools active"
-                } else {
-                  "Start the token-protected server on 127.0.0.1."
-                },
-              actionLabel = if (env.mcpStatus.running) "Running" else "Enable",
-              status =
-                when {
-                  env.mcpStatus.error != null ->
-                    OnboardingSetupStatus.NeedsAttention(env.mcpStatus.error)
-                  env.mcpStatus.running -> OnboardingSetupStatus.Completed
-                  else -> OnboardingSetupStatus.Pending
-                },
-              required = false,
-              icon = Icons.Outlined.Hub,
-              onAction = onEnableMcp,
-            ),
-            OnboardingSetupItem(
-              id = "mcp_snippet",
-              title = "Wire your AI agent",
-              subtitle =
-                env.mcpConnectedClient?.let { "Connected ${it.displayName} as \"androidworld\"." }
-                  ?: "Use the 1-click buttons on the left or copy the JSON config snippet.",
-              actionLabel = if (env.mcpSnippetCopied) "Copied" else "Copy JSON",
-              status =
-                when {
-                  env.mcpConnectedClient != null || env.mcpSnippetCopied ->
-                    OnboardingSetupStatus.Completed
-                  env.mcpStatus.running -> OnboardingSetupStatus.Pending
-                  else -> OnboardingSetupStatus.NeedsAttention("Enable MCP server first")
-                },
-              required = false,
-              icon = Icons.Outlined.ContentCopy,
-              onAction = onCopyMcpSnippet,
-            ),
-          ),
-        media =
-          OnboardingMedia.Interactive { mod ->
-            McpOnboardingInteractiveStage(
-              mcpStatus = env.mcpStatus,
-              snippet = env.mcpSnippet,
-              connectingClient = env.mcpConnectingClient,
-              onConnectClient = onConnectMcpClient,
-              onCopySnippet = onCopyMcpSnippet,
-              modifier = mod,
-            )
-          },
-        primaryActionLabel = "Continue",
-      )
-    )
-
-    // Step 4: Mirror and capture
-    add(
-      OnboardingStep.SetupStep(
-        id = "mirror_setup",
-        eyebrow = "Live Screen Mirror & Inspect",
-        title = "Verify scrcpy & capture tools",
-        subtitle = "Check low-latency mirroring and instant screenshot / UI hierarchy readiness.",
-        items =
-          listOf(
-            OnboardingSetupItem(
-              id = "scrcpy_binary",
-              title = "scrcpy screen mirror",
-              subtitle =
-                scrcpyFound?.let { "Found scrcpy ${it.tool.version} (${it.tool.path.value})" }
-                  ?: "Optional for live 60 fps mirroring; screenshots and layout trees work with ADB alone.",
-              actionLabel = if (scrcpyFound != null) "Rescan" else "Verify",
-              status =
-                when {
-                  env.scrcpyScanning -> OnboardingSetupStatus.InProgress
-                  scrcpyFound != null -> OnboardingSetupStatus.Completed
-                  else -> OnboardingSetupStatus.Pending
-                },
-              required = false,
-              icon = Icons.Outlined.ScreenShare,
-              onAction = onVerifyScrcpy,
-            ),
-            OnboardingSetupItem(
-              id = "capture_check",
-              title = "Screenshot & layout capture",
-              subtitle =
-                if (onlineDevice != null) {
-                  "Ready on ${onlineDevice.displayName}. Run a quick test capture now."
-                } else {
-                  "Connect a device to run a live screenshot capture test."
-                },
-              actionLabel = if (env.captureVerified) "Captured" else "Test capture",
-              status =
-                when {
-                  env.captureVerified -> OnboardingSetupStatus.Completed
-                  onlineDevice != null -> OnboardingSetupStatus.Pending
-                  else -> OnboardingSetupStatus.NeedsAttention("No online device")
-                },
-              required = false,
-              icon = Icons.Outlined.PhotoCamera,
-              onAction = onTestCapture,
-            ),
-          ),
-        media =
-          OnboardingMedia.Video(
-            source =
-              OnboardingVideoSource(
-                uri = "",
-                title = "Live Mirror & Layout Inspector",
-                subtitle = "Stream 60 fps device frames and inspect clickable view bounds",
-                durationLabel = "0:12",
-              ),
-            fallbackGraphic = { mod ->
-              DesktopAdbFlowGraphic(
-                scene = AdbFlowScene.Mirror,
-                adbReady = adbFound != null,
-                deviceConnected = onlineDevice != null,
-                modifier = mod,
-              )
+private fun deviceStep(
+  env: OnboardingEnvironmentState,
+  onVerifyAdb: () -> Unit,
+  onRescanDevices: () -> Unit,
+  onSelectDevice: (DeviceSerial) -> Unit,
+  onPairWifi: () -> Unit,
+): OnboardingStep.SetupStep {
+  val adb = env.adbFound
+  val device = env.onlineDevice
+  return OnboardingStep.SetupStep(
+    id = "adb_device_setup",
+    eyebrow = "Device",
+    title = "Connect a device",
+    subtitle =
+      "On the phone, turn on USB debugging in Developer options and connect the cable. A running " +
+        "emulator works too.",
+    items =
+      listOf(
+        OnboardingSetupItem(
+          id = "adb_binary",
+          title = "Android platform tools (adb)",
+          subtitle =
+            adb?.let { "Version ${it.tool.version}, ${it.tool.path.value}" }
+              ?: "AndroidWorld uses adb to talk to the device.",
+          actionLabel = "Check again",
+          status =
+            when {
+              env.adbScanning -> OnboardingSetupStatus.InProgress
+              adb != null -> OnboardingSetupStatus.Completed
+              else ->
+                OnboardingSetupStatus.NeedsAttention(
+                  "adb was not found. Install Android platform tools, then check again."
+                )
             },
-          ),
-        primaryActionLabel = "Continue",
-      )
-    )
+          helperHint = if (adb == null) "You can also set the path in Settings." else null,
+          icon = Icons.Outlined.Terminal,
+          onAction = onVerifyAdb,
+        ),
+        OnboardingSetupItem(
+          id = "android_device",
+          title = "Device",
+          subtitle = deviceSubtitle(env.deviceBar),
+          actionLabel = "Look again",
+          status = deviceSetupStatus(env.deviceBar),
+          icon = Icons.Outlined.PhoneAndroid,
+          onAction = onRescanDevices,
+        ),
+        OnboardingSetupItem(
+          id = "wifi_pair",
+          title = "No cable? Pair over Wi-Fi",
+          subtitle =
+            "Android 11 and newer, with Wireless debugging on. Use the QR or pairing code.",
+          actionLabel = "Pair over Wi-Fi",
+          status =
+            if (device != null) OnboardingSetupStatus.Skipped else OnboardingSetupStatus.Pending,
+          icon = Icons.Outlined.Wifi,
+          onAction = onPairWifi,
+        ),
+      ),
+    // With several devices connected, the side panel is where the user picks one.
+    media =
+      if (env.deviceBar.picker.items.size > 1) {
+        OnboardingMedia.Interactive { mod ->
+          OnboardingDeviceSelectorStage(
+            deviceBar = env.deviceBar,
+            onSelectDevice = onSelectDevice,
+            onRescan = onRescanDevices,
+            modifier = mod,
+          )
+        }
+      } else {
+        null
+      },
+  )
+}
 
-    // Step 5: Logs and app controls
-    add(
-      OnboardingStep.WalkthroughStep(
-        id = "debug_walkthrough",
-        eyebrow = "Quick Device Debugging",
-        title = "Debug apps & logs without clutter",
-        subtitle =
-          "Logs, device status and controls for the app on screen are one click away from Home.",
-        highlights =
-          listOf(
-            "Filter live logcat by active foreground app or severity level (${env.logcatBufferKb} KB ring buffer).",
-            "Restart, force-stop, or capture screenshots of the active app right from Home.",
-            "Power tools (dumpsys, shell, databases, preferences, deep links) stay neatly tucked in the rail.",
-          ),
-        interactiveDemo = { mod ->
-          Row(
-            modifier = mod.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            Icon(
-              imageVector =
-                if (onlineDevice != null) Icons.Outlined.CheckCircle else Icons.Outlined.Usb,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(22.dp),
-            )
-            Column(Modifier.weight(1f)) {
-              Text(
-                text = onlineDevice?.displayName ?: "Waiting for a target device",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-              )
-              Text(
-                text =
-                  onlineDevice?.let {
-                    "Serial ${it.serial.value} · Ready for logcat & app controls"
-                  } ?: "Plug in a phone or launch an emulator anytime.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-            FilledTonalButton(onClick = onRescanDevices, shapes = ButtonDefaults.shapes()) {
-              Text("Rescan")
-            }
-          }
-        },
-        media =
-          OnboardingMedia.Video(
-            source =
-              OnboardingVideoSource(
-                uri = "",
-                title = "Logcat & App Lifecycle Flow",
-                subtitle = "Real-time ADB log stream paired with foreground app inspection",
-                durationLabel = "0:10",
-              ),
-            fallbackGraphic = { mod ->
-              DesktopAdbFlowGraphic(
-                scene = AdbFlowScene.Logcat,
-                adbReady = adbFound != null,
-                deviceConnected = onlineDevice != null,
-                modifier = mod,
-              )
+private fun agentStep(
+  env: OnboardingEnvironmentState,
+  onEnableMcp: () -> Unit,
+  onCopyMcpSnippet: () -> Unit,
+  onConnectMcpClient: (McpClient) -> Unit,
+): OnboardingStep.SetupStep {
+  val mcp = env.mcpStatus
+  return OnboardingStep.SetupStep(
+    id = "mcp_setup",
+    eyebrow = "Coding agents",
+    title = "Let a coding agent use the device",
+    subtitle =
+      "Skip this if you don't use one. The MCP server runs only on this computer and needs a token.",
+    items =
+      listOf(
+        OnboardingSetupItem(
+          id = "mcp_server",
+          title = "MCP server",
+          subtitle =
+            if (mcp.running) {
+              "Running at ${mcp.url} with ${mcp.toolCount} tools."
+            } else {
+              "Gives agents full control of the device. You can limit it to read-only or turn it off later."
             },
-          ),
-        primaryActionLabel = "Review setup",
-      )
-    )
+          actionLabel = "Turn on",
+          status =
+            when {
+              mcp.error != null -> OnboardingSetupStatus.NeedsAttention(mcp.error)
+              mcp.running -> OnboardingSetupStatus.Completed
+              else -> OnboardingSetupStatus.Pending
+            },
+          icon = Icons.Outlined.Hub,
+          onAction = onEnableMcp,
+        ),
+        OnboardingSetupItem(
+          id = "mcp_snippet",
+          title = "Your agent",
+          subtitle =
+            when {
+              env.mcpConnectedClient != null ->
+                "${env.mcpConnectedClient.displayName} is connected as \"androidworld\"."
+              mcp.running -> "Choose your agent in the panel, or copy the settings for another one."
+              else -> "Turn on the server first."
+            },
+          actionLabel = if (env.mcpSnippetCopied) "Copied" else "Copy settings",
+          status =
+            if (env.mcpConnectedClient != null) {
+              OnboardingSetupStatus.Completed
+            } else {
+              OnboardingSetupStatus.Pending
+            },
+          icon = Icons.Outlined.ContentCopy,
+          onAction = onCopyMcpSnippet,
+        ),
+      ),
+    media =
+      if (mcp.running) {
+        OnboardingMedia.Interactive { mod ->
+          McpOnboardingInteractiveStage(
+            mcpStatus = mcp,
+            snippet = env.mcpSnippet,
+            connectingClient = env.mcpConnectingClient,
+            onConnectClient = onConnectMcpClient,
+            modifier = mod,
+          )
+        }
+      } else {
+        null
+      },
+  )
+}
 
-    // Step 6: Ready summary
-    add(
-      OnboardingStep.ReadyStep(
-        id = "ready",
-        eyebrow = "All set",
-        title = "Your workspace is ready",
-        subtitle =
-          "You can finish any step you skipped later, or run this guide again from Settings.",
-        summaryItems =
-          listOf(
-            OnboardingSummaryHighlight(
-              label = "ADB & Device",
-              value =
-                buildString {
-                  append(adbFound?.let { "ADB ${it.tool.version}" } ?: "ADB not detected yet")
-                  append(" · ")
-                  append(onlineDevice?.displayName ?: "No device connected")
-                },
-              icon = Icons.Outlined.PhoneAndroid,
-            ),
-            OnboardingSummaryHighlight(
-              label = "MCP server",
-              value =
-                if (env.mcpStatus.running) "Running (${env.mcpStatus.toolCount} tools)"
-                else "Off (turn it on from Home)",
-              icon = Icons.Outlined.Hub,
-            ),
-            OnboardingSummaryHighlight(
-              label = "Mirror & capture",
-              value = scrcpyFound?.let { "scrcpy ${it.tool.version} ready" } ?: "ADB capture ready",
-              icon = Icons.Outlined.ScreenShare,
-            ),
-            OnboardingSummaryHighlight(
-              label = "Logcat buffer",
-              value = "${env.logcatBufferKb} KB ring buffer ready",
-              icon = Icons.AutoMirrored.Outlined.Notes,
-            ),
-          ),
-        media = OnboardingMedia.Graphic { mod -> ChecklistSparkGraphic(mod) },
-        primaryActionLabel = "Open workspace",
-      )
-    )
-  }
+private fun mirrorStep(
+  env: OnboardingEnvironmentState,
+  onVerifyScrcpy: () -> Unit,
+  onTestCapture: () -> Unit,
+): OnboardingStep.SetupStep {
+  val scrcpy = env.scrcpyFound
+  val device = env.onlineDevice
+  return OnboardingStep.SetupStep(
+    id = "mirror_setup",
+    eyebrow = "Screen",
+    title = "Check the screen tools",
+    subtitle = "Live mirroring needs scrcpy. Screenshots and the layout tree work without it.",
+    items =
+      listOf(
+        OnboardingSetupItem(
+          id = "scrcpy_binary",
+          title = "scrcpy",
+          subtitle =
+            scrcpy?.let { "Version ${it.tool.version}, ${it.tool.path.value}" }
+              ?: "Not found. Install it to mirror the screen, then check again.",
+          actionLabel = "Check again",
+          status =
+            when {
+              env.scrcpyScanning -> OnboardingSetupStatus.InProgress
+              scrcpy != null -> OnboardingSetupStatus.Completed
+              else -> OnboardingSetupStatus.Pending
+            },
+          icon = Icons.Outlined.ScreenShare,
+          onAction = onVerifyScrcpy,
+        ),
+        OnboardingSetupItem(
+          id = "capture_check",
+          title = "Screenshot",
+          subtitle =
+            when {
+              env.captureVerified -> "It works. The screenshot is in Capture."
+              device != null -> "Take one from ${device.displayName} to see that it works."
+              else -> "Connect a device to try this."
+            },
+          actionLabel = "Take a screenshot",
+          status =
+            if (env.captureVerified) {
+              OnboardingSetupStatus.Completed
+            } else {
+              OnboardingSetupStatus.Pending
+            },
+          icon = Icons.Outlined.PhotoCamera,
+          onAction = onTestCapture,
+        ),
+      ),
+  )
+}
+
+private fun readyStep(env: OnboardingEnvironmentState): OnboardingStep.ReadyStep {
+  val device = env.onlineDevice
+  return OnboardingStep.ReadyStep(
+    id = "ready",
+    eyebrow = "Setup",
+    title = if (device != null) "AndroidWorld is ready" else "Connect a device when you need it",
+    subtitle = "You can run this guide again from Settings.",
+    summaryItems =
+      listOf(
+        OnboardingSummaryHighlight(
+          label = "adb",
+          value = env.adbFound?.let { "Version ${it.tool.version}" } ?: "Not found",
+          icon = Icons.Outlined.Terminal,
+        ),
+        OnboardingSummaryHighlight(
+          label = "Device",
+          value = device?.displayName ?: "Not connected",
+          icon = Icons.Outlined.PhoneAndroid,
+        ),
+        OnboardingSummaryHighlight(
+          label = "MCP server",
+          value = if (env.mcpStatus.running) "On, ${env.mcpStatus.toolCount} tools" else "Off",
+          icon = Icons.Outlined.Hub,
+        ),
+        OnboardingSummaryHighlight(
+          label = "scrcpy",
+          value = env.scrcpyFound?.let { "Version ${it.tool.version}" } ?: "Not found",
+          icon = Icons.Outlined.ScreenShare,
+        ),
+      ),
+    primaryActionLabel = "Open AndroidWorld",
+  )
 }
 
 private fun deviceSubtitle(bar: DeviceBarViewState): String =
   when (val p = bar.bar) {
-    DeviceBarPresentation.Loading -> "Scanning connected USB, Wi-Fi, and emulator devices…"
-    DeviceBarPresentation.NoDevice ->
-      "No device detected yet. Connect a phone or start an emulator."
-    is DeviceBarPresentation.SelectDevice ->
-      "${p.deviceCount} devices detected — pick a target device in the inline selector."
-    is DeviceBarPresentation.Online ->
-      "Connected to ${p.device.displayName} (${p.device.serial.value})"
-    is DeviceBarPresentation.Unauthorized ->
-      "${p.device.displayName} needs USB debugging authorization on screen."
-    is DeviceBarPresentation.Offline ->
-      "${p.device.displayName} is offline — reconnect USB or restart ADB."
-    is DeviceBarPresentation.Error -> "ADB error: ${p.message}"
+    DeviceBarPresentation.Loading -> "Looking for USB, Wi-Fi and emulator devices."
+    DeviceBarPresentation.NoDevice -> "Nothing connected yet."
+    is DeviceBarPresentation.SelectDevice -> "${p.deviceCount} devices found."
+    is DeviceBarPresentation.Online -> "${p.device.displayName} (${p.device.serial.value})"
+    is DeviceBarPresentation.Unauthorized -> p.device.displayName
+    is DeviceBarPresentation.Offline -> p.device.displayName
+    is DeviceBarPresentation.Error -> "adb reported a problem."
   }
 
 private fun deviceSetupStatus(bar: DeviceBarViewState): OnboardingSetupStatus =
@@ -438,9 +334,12 @@ private fun deviceSetupStatus(bar: DeviceBarViewState): OnboardingSetupStatus =
     is DeviceBarPresentation.Online -> OnboardingSetupStatus.Completed
     DeviceBarPresentation.NoDevice -> OnboardingSetupStatus.Pending
     is DeviceBarPresentation.SelectDevice ->
-      OnboardingSetupStatus.NeedsAttention("${p.deviceCount} devices waiting")
+      OnboardingSetupStatus.NeedsAttention("Choose one in the panel.")
     is DeviceBarPresentation.Unauthorized ->
-      OnboardingSetupStatus.NeedsAttention("Allow USB debugging on phone")
-    is DeviceBarPresentation.Offline -> OnboardingSetupStatus.NeedsAttention("Device offline")
+      OnboardingSetupStatus.NeedsAttention(
+        "Unlock the phone and tap Allow on the debugging prompt."
+      )
+    is DeviceBarPresentation.Offline ->
+      OnboardingSetupStatus.NeedsAttention("The device is offline. Reconnect it.")
     is DeviceBarPresentation.Error -> OnboardingSetupStatus.NeedsAttention(p.message)
   }

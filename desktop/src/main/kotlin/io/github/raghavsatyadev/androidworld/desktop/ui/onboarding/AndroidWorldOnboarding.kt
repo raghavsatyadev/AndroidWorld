@@ -52,7 +52,6 @@ data class OnboardingEnvironmentState(
   val mcpConnectedClient: McpClient? = null,
   val mcpConnectingClient: McpClient? = null,
   val captureVerified: Boolean = false,
-  val logcatBufferKb: Int = 1024,
 )
 
 @Composable
@@ -121,7 +120,6 @@ fun AndroidWorldOnboarding(
       mcpConnectedClient = mcpConnectedClient,
       mcpConnectingClient = mcpConnectingClient,
       captureVerified = captureVerified,
-      logcatBufferKb = graph.store.state.logcatBufferSizeKb,
     )
 
   AndroidWorldOnboardingContent(
@@ -133,16 +131,17 @@ fun AndroidWorldOnboarding(
     onSelectDevice = { serial -> graph.deviceBar.handle(DeviceBarIntent.SelectDevice(serial)) },
     onPairWifi = { graph.deviceBar.handle(DeviceBarIntent.RequestPairOverWifi) },
     onEnableMcp = {
-      val next = if (mcpStatus.running) McpAccess.Off else McpAccess.FullControl
-      graph.mcp.setAccess(next)
-      if (next != McpAccess.Off) graph.toast("MCP server enabled", FeedbackSeverity.Success)
+      if (!mcpStatus.running) {
+        graph.mcp.setAccess(McpAccess.FullControl)
+        graph.toast("MCP server is on", FeedbackSeverity.Success)
+      }
     },
     onCopyMcpSnippet = {
       val snippet = graph.mcp.configSnippet()
       if (snippet != null) {
         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(snippet), null)
         mcpSnippetCopied = true
-        graph.toast("MCP JSON snippet copied", FeedbackSeverity.Success)
+        graph.toast("MCP settings copied", FeedbackSeverity.Success)
       } else {
         graph.toast("Turn on the MCP server first", FeedbackSeverity.Warning)
       }
@@ -170,9 +169,8 @@ fun AndroidWorldOnboarding(
     onTestCapture = {
       if (deviceBar.bar is DeviceBarPresentation.Online) {
         graph.capture.handle(CaptureIntent.CaptureScreenshot)
-        captureVerified = true
       } else {
-        graph.toast("Connect an online device to test capture", FeedbackSeverity.Warning)
+        graph.toast("Connect a device first", FeedbackSeverity.Warning)
       }
     },
     onComplete = onComplete,
@@ -219,7 +217,7 @@ fun AndroidWorldOnboardingContent(
         back = "Back",
         next = "Continue",
         skip = "Skip",
-        done = "Open workspace",
+        done = "Open AndroidWorld",
       ),
     onSkip = onComplete,
     topBarTrailing = {
