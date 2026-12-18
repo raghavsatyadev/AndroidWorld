@@ -16,7 +16,7 @@ dependencyResolutionManagement {
         maven("https://jitpack.io") { content { includeGroupByRegex("com\\.github\\.raghavsatyadev.*") } }
     }
     versionCatalogs {
-        create("appkit") { from("com.github.raghavsatyadev.AppKit:catalog:0.2.4") }
+        create("appkit") { from("com.github.raghavsatyadev.AppKit:catalog:0.2.8") }
     }
 }
 

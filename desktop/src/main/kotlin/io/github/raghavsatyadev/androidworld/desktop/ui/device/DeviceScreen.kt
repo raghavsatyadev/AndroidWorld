@@ -69,7 +69,6 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Area
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Section
-import io.github.raghavsatyadev.androidworld.desktop.ui.onboarding.AndroidWorldWorkflow
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.rememberMissingTool
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import java.awt.Toolkit
@@ -78,327 +77,346 @@ import kotlin.time.Duration.Companion.minutes
 
 @Composable
 fun DeviceScreen(
-    graph: AppGraph,
-    primaryWorkflow: AndroidWorldWorkflow,
-    onReplayOnboarding: () -> Unit,
+  graph: AppGraph,
+  onReplayOnboarding: () -> Unit,
 ) {
-    val facts by graph.deviceFacts.state.collectAsState()
-    val bar by graph.deviceBar.state.collectAsState()
-    val mcpStatus by graph.mcp.status.collectAsState()
-    val currentAppVm = graph.currentApp
-    val currentApp by currentAppVm.state.collectAsState()
-    val missingAdb = if (facts is DeviceFactsViewState.NoDevice) rememberMissingTool(graph, ToolId.Adb) else null
+  val facts by graph.deviceFacts.state.collectAsState()
+  val bar by graph.deviceBar.state.collectAsState()
+  val mcpStatus by graph.mcp.status.collectAsState()
+  val currentAppVm = graph.currentApp
+  val currentApp by currentAppVm.state.collectAsState()
+  val missingAdb =
+    if (facts is DeviceFactsViewState.NoDevice) rememberMissingTool(graph, ToolId.Adb) else null
 
-    DisposableEffect(currentAppVm, facts !is DeviceFactsViewState.NoDevice) {
-        if (facts !is DeviceFactsViewState.NoDevice) {
-            currentAppVm.setVisible(true)
-            currentAppVm.setWindowFocused(true)
-        }
-        onDispose { currentAppVm.setVisible(false) }
+  DisposableEffect(currentAppVm, facts !is DeviceFactsViewState.NoDevice) {
+    if (facts !is DeviceFactsViewState.NoDevice) {
+      currentAppVm.setVisible(true)
+      currentAppVm.setWindowFocused(true)
     }
+    onDispose { currentAppVm.setVisible(false) }
+  }
 
-    DeviceScreenContent(
-        workflow = primaryWorkflow,
-        facts = facts,
-        deviceBar = bar,
-        mcpStatus = mcpStatus,
-        missingAdb = missingAdb != null,
-        currentApp = currentApp,
-        onFactsIntent = graph.deviceFacts::handle,
-        onRefreshDevices = { graph.deviceBar.handle(DeviceBarIntent.Refresh) },
-        onPairWifi = { graph.deviceBar.handle(DeviceBarIntent.RequestPairOverWifi) },
-        onPrimaryAction = {
-            when (primaryWorkflow) {
-                AndroidWorldWorkflow.AiAgentMcp -> {
-                    if (!mcpStatus.running) {
-                        graph.mcp.setAccess(McpAccess.FullControl)
-                        graph.toast("MCP server enabled", FeedbackSeverity.Success)
-                    } else {
-                        val snippet = graph.mcp.configSnippet()
-                        if (snippet != null) {
-                            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(snippet), null)
-                            graph.toast("MCP JSON snippet copied", FeedbackSeverity.Success)
-                        }
-                    }
-                }
-                AndroidWorldWorkflow.ScreenMirrorInspect -> graph.navigator.open(Area.Screen, Section.Share)
-                AndroidWorldWorkflow.QuickDebugLogcat -> graph.navigator.open(Area.Logcat, Section.Logcat)
-            }
-        },
-        onSecondaryAction = {
-            when (primaryWorkflow) {
-                AndroidWorldWorkflow.AiAgentMcp -> graph.navigator.open(Area.Settings, Section.General)
-                AndroidWorldWorkflow.ScreenMirrorInspect -> graph.navigator.open(Area.Screen, Section.Inspector)
-                AndroidWorldWorkflow.QuickDebugLogcat -> graph.capture.handle(CaptureIntent.CaptureScreenshot)
-            }
-        },
-        onOpenAreaSection = { area, section -> graph.navigator.open(area, section) },
-        onCurrentAppAction = currentAppVm::perform,
-        onReplayOnboarding = onReplayOnboarding,
-        onCommandCopied = { graph.toast("Command copied") },
-    )
+  DeviceScreenContent(
+    facts = facts,
+    deviceBar = bar,
+    mcpStatus = mcpStatus,
+    missingAdb = missingAdb != null,
+    currentApp = currentApp,
+    onFactsIntent = graph.deviceFacts::handle,
+    onRefreshDevices = { graph.deviceBar.handle(DeviceBarIntent.Refresh) },
+    onPairWifi = { graph.deviceBar.handle(DeviceBarIntent.RequestPairOverWifi) },
+    onOpenMirror = { graph.navigator.open(Area.Screen, Section.Share) },
+    onScreenshot = { graph.capture.handle(CaptureIntent.CaptureScreenshot) },
+    onMcpAction = {
+      if (!mcpStatus.running) {
+        graph.mcp.setAccess(McpAccess.FullControl)
+        graph.toast("MCP server enabled", FeedbackSeverity.Success)
+      } else {
+        val snippet = graph.mcp.configSnippet()
+        if (snippet != null) {
+          Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(snippet), null)
+          graph.toast("MCP JSON snippet copied", FeedbackSeverity.Success)
+        }
+      }
+    },
+    onOpenAreaSection = { area, section -> graph.navigator.open(area, section) },
+    onCurrentAppAction = currentAppVm::perform,
+    onReplayOnboarding = onReplayOnboarding,
+    onCommandCopied = { graph.toast("Command copied") },
+  )
 }
 
 /**
- * De-convoluted Hero Home Screen: focuses squarely on the active connected device and the
- * 1-click primary action for the user's chosen workflow, keeping power tools in secondary tabs.
+ * De-convoluted Hero Home Screen: the active device with mirror, screenshot and MCP one click away,
+ * keeping power tools in secondary tabs.
  */
 @Composable
 fun DeviceScreenContent(
-    workflow: AndroidWorldWorkflow,
-    facts: DeviceFactsViewState,
-    deviceBar: DeviceBarViewState,
-    mcpStatus: McpStatus,
-    missingAdb: Boolean,
-    currentApp: CurrentAppViewState,
-    onFactsIntent: (DeviceFactsIntent) -> Unit,
-    onRefreshDevices: () -> Unit,
-    onPairWifi: () -> Unit,
-    onPrimaryAction: () -> Unit,
-    onSecondaryAction: () -> Unit,
-    onOpenAreaSection: (Area, Section) -> Unit,
-    onCurrentAppAction: (CurrentAppAction, String) -> Unit,
-    onReplayOnboarding: () -> Unit,
-    onCommandCopied: () -> Unit = {},
+  facts: DeviceFactsViewState,
+  deviceBar: DeviceBarViewState,
+  mcpStatus: McpStatus,
+  missingAdb: Boolean,
+  currentApp: CurrentAppViewState,
+  onFactsIntent: (DeviceFactsIntent) -> Unit,
+  onRefreshDevices: () -> Unit,
+  onPairWifi: () -> Unit,
+  onOpenMirror: () -> Unit,
+  onScreenshot: () -> Unit,
+  onMcpAction: () -> Unit,
+  onOpenAreaSection: (Area, Section) -> Unit,
+  onCurrentAppAction: (CurrentAppAction, String) -> Unit,
+  onReplayOnboarding: () -> Unit,
+  onCommandCopied: () -> Unit = {},
 ) {
+  Column(
+    modifier =
+      Modifier.fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 24.dp, vertical = 20.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+      modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth(),
+      verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Column(
-            modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            ActiveDeviceHeroCard(
-                workflow = workflow,
-                facts = facts,
-                deviceBar = deviceBar,
-                mcpStatus = mcpStatus,
-                missingAdb = missingAdb,
-                onFactsIntent = onFactsIntent,
-                onRefreshDevices = onRefreshDevices,
-                onPairWifi = onPairWifi,
-                onPrimaryAction = onPrimaryAction,
-                onSecondaryAction = onSecondaryAction,
-                onReplayOnboarding = onReplayOnboarding,
-                onCommandCopied = onCommandCopied,
-            )
+      ActiveDeviceHeroCard(
+        facts = facts,
+        deviceBar = deviceBar,
+        mcpStatus = mcpStatus,
+        missingAdb = missingAdb,
+        onFactsIntent = onFactsIntent,
+        onRefreshDevices = onRefreshDevices,
+        onPairWifi = onPairWifi,
+        onOpenMirror = onOpenMirror,
+        onScreenshot = onScreenshot,
+        onMcpAction = onMcpAction,
+        onReplayOnboarding = onReplayOnboarding,
+        onCommandCopied = onCommandCopied,
+      )
 
-            if (facts !is DeviceFactsViewState.NoDevice) {
-                QuietForegroundStrip(
-                    currentApp = currentApp,
-                    onAction = onCurrentAppAction,
-                    onOpenRemote = { onOpenAreaSection(Area.Device, Section.Remote) },
-                )
-            }
+      if (facts !is DeviceFactsViewState.NoDevice) {
+        QuietForegroundStrip(
+          currentApp = currentApp,
+          onAction = onCurrentAppAction,
+          onOpenRemote = { onOpenAreaSection(Area.Device, Section.Remote) },
+        )
+      }
 
-            QuickLaunchStrip(
-                workflow = workflow,
-                onOpenAreaSection = onOpenAreaSection,
-                onReplayOnboarding = onReplayOnboarding,
-            )
-        }
+      QuickLaunchStrip(
+        onOpenAreaSection = onOpenAreaSection,
+        onReplayOnboarding = onReplayOnboarding,
+      )
     }
+  }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun QuietForegroundStrip(
-    currentApp: CurrentAppViewState,
-    onAction: (CurrentAppAction, String) -> Unit,
-    onOpenRemote: () -> Unit,
+  currentApp: CurrentAppViewState,
+  onAction: (CurrentAppAction, String) -> Unit,
+  onOpenRemote: () -> Unit,
 ) {
-    val display = currentApp.display
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+  val display = currentApp.display
+  Surface(
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            when (display) {
-                is CurrentAppDisplay.App -> {
-                    AppIconImage(display.snapshot.info?.icon)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = display.snapshot.info?.label ?: display.app.packageName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = display.app.packageName,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = {
-                            val act = if (display.killed) CurrentAppAction.Launch else CurrentAppAction.Restart
-                            onAction(act, display.app.packageName)
-                        },
-                        enabled = currentApp.busy == null,
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            if (display.killed) Icons.Rounded.PlayArrow else Icons.Rounded.RestartAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (display.killed) "Launch" else "Restart")
-                    }
-                }
-                else -> {
-                    Column(Modifier.weight(1f)) {
-                        Text("Foreground app", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = when (display) {
-                                CurrentAppDisplay.Locked -> "Device screen is locked"
-                                is CurrentAppDisplay.Home -> "Launcher home"
-                                CurrentAppDisplay.Reading -> "Reading active app…"
-                                is CurrentAppDisplay.Error -> display.reason
-                                is CurrentAppDisplay.App -> ""
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            TextButton(onClick = onOpenRemote, shapes = ButtonDefaults.shapes()) {
-                Text("Remote & Controls")
-                Spacer(Modifier.width(4.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(16.dp))
-            }
+      when (display) {
+        is CurrentAppDisplay.App -> {
+          AppIconImage(display.snapshot.info?.icon)
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+              text = display.snapshot.info?.label ?: display.app.packageName,
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = display.app.packageName,
+              style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+          FilledTonalButton(
+            onClick = {
+              val act = if (display.killed) CurrentAppAction.Launch else CurrentAppAction.Restart
+              onAction(act, display.app.packageName)
+            },
+            enabled = currentApp.busy == null,
+            shapes = ButtonDefaults.shapes(),
+          ) {
+            Icon(
+              if (display.killed) Icons.Rounded.PlayArrow else Icons.Rounded.RestartAlt,
+              contentDescription = null,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(if (display.killed) "Launch" else "Restart")
+          }
         }
+        else -> {
+          Column(Modifier.weight(1f)) {
+            Text(
+              "Foreground app",
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+              text =
+                when (display) {
+                  CurrentAppDisplay.Locked -> "Device screen is locked"
+                  is CurrentAppDisplay.Home -> "Launcher home"
+                  CurrentAppDisplay.Reading -> "Reading active app…"
+                  is CurrentAppDisplay.Error -> display.reason
+                  is CurrentAppDisplay.App -> ""
+                },
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
+      TextButton(onClick = onOpenRemote, shapes = ButtonDefaults.shapes()) {
+        Text("Remote & Controls")
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(16.dp))
+      }
     }
+  }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun QuickLaunchStrip(
-    workflow: AndroidWorldWorkflow,
-    onOpenAreaSection: (Area, Section) -> Unit,
-    onReplayOnboarding: () -> Unit,
+  onOpenAreaSection: (Area, Section) -> Unit,
+  onReplayOnboarding: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = "Quick workspace jumps",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = onReplayOnboarding, shapes = ButtonDefaults.shapes()) {
-                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Workflow: ${workflow.shortTitle}")
-            }
-        }
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            QuickJumpPill("Screen Mirror", Icons.Outlined.ScreenShare) {
-                onOpenAreaSection(Area.Screen, Section.Share)
-            }
-            QuickJumpPill("Live Logcat", Icons.AutoMirrored.Outlined.Notes) {
-                onOpenAreaSection(Area.Logcat, Section.Logcat)
-            }
-            QuickJumpPill("Installed Apps", Icons.Outlined.Apps) {
-                onOpenAreaSection(Area.Apps, Section.Installed)
-            }
-            QuickJumpPill("Remote & Controls", Icons.Outlined.Tune) {
-                onOpenAreaSection(Area.Device, Section.Remote)
-            }
-        }
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text(
+        text = "Quick workspace jumps",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      TextButton(onClick = onReplayOnboarding, shapes = ButtonDefaults.shapes()) {
+        Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Setup guide")
+      }
     }
+
+    FlowRow(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      QuickJumpPill("Screen Mirror", Icons.Outlined.ScreenShare) {
+        onOpenAreaSection(Area.Screen, Section.Share)
+      }
+      QuickJumpPill("Live Logcat", Icons.AutoMirrored.Outlined.Notes) {
+        onOpenAreaSection(Area.Logcat, Section.Logcat)
+      }
+      QuickJumpPill("Installed Apps", Icons.Outlined.Apps) {
+        onOpenAreaSection(Area.Apps, Section.Installed)
+      }
+      QuickJumpPill("Remote & Controls", Icons.Outlined.Tune) {
+        onOpenAreaSection(Area.Device, Section.Remote)
+      }
+    }
+  }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun QuickJumpPill(label: String, icon: ImageVector, onClick: () -> Unit) {
-    FilledTonalButton(
-        onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label)
-    }
+  FilledTonalButton(
+    onClick = onClick,
+    shapes = ButtonDefaults.shapes(),
+    colors =
+      ButtonDefaults.filledTonalButtonColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+      ),
+  ) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(label)
+  }
 }
 
 @Preview(name = "Hero Home Light", widthDp = 1120, heightDp = 760)
 @Composable
 private fun DeviceScreenLightPreview() {
-    DeviceScreenPreview(dark = false)
+  DeviceScreenPreview(dark = false)
 }
 
 @Preview(name = "Hero Home Dark", widthDp = 1120, heightDp = 760)
 @Composable
 private fun DeviceScreenDarkPreview() {
-    DeviceScreenPreview(dark = true)
+  DeviceScreenPreview(dark = true)
 }
 
 @Composable
 private fun DeviceScreenPreview(dark: Boolean) {
-    val fg = ForegroundState.App(packageName = "com.example.shop.debug", activity = ".checkout.CheckoutActivity")
-    PreviewSurface(dark = dark) {
-        DeviceScreenContent(
-            workflow = AndroidWorldWorkflow.AiAgentMcp,
-            facts = DeviceFactsViewState.Connected(
-                DeviceFactsSnapshot(
-                    serial = PreviewFixtures.pixelSerial,
-                    facts = mapOf(
-                        DeviceFactId.AndroidVersion to DeviceFactState.Available(DeviceFactValue.AndroidVersion("15", 35)),
-                        DeviceFactId.Resolution to DeviceFactState.Available(DeviceFactValue.Resolution(1344, 2992)),
-                        DeviceFactId.Battery to DeviceFactState.Available(DeviceFactValue.Battery(88, charging = true)),
+  val fg =
+    ForegroundState.App(
+      packageName = "com.example.shop.debug",
+      activity = ".checkout.CheckoutActivity",
+    )
+  PreviewSurface(dark = dark) {
+    DeviceScreenContent(
+      facts =
+        DeviceFactsViewState.Connected(
+          DeviceFactsSnapshot(
+            serial = PreviewFixtures.pixelSerial,
+            facts =
+              mapOf(
+                DeviceFactId.AndroidVersion to
+                  DeviceFactState.Available(DeviceFactValue.AndroidVersion("15", 35)),
+                DeviceFactId.Resolution to
+                  DeviceFactState.Available(DeviceFactValue.Resolution(1344, 2992)),
+                DeviceFactId.Battery to
+                  DeviceFactState.Available(DeviceFactValue.Battery(88, charging = true)),
+              ),
+          )
+        ),
+      deviceBar = PreviewFixtures.sampleDeviceBar,
+      mcpStatus = PreviewFixtures.sampleMcpStatus,
+      missingAdb = false,
+      currentApp =
+        CurrentAppViewState(
+          display =
+            CurrentAppDisplay.App(
+              snapshot =
+                CurrentAppSnapshot(
+                  foreground = fg,
+                  details =
+                    PackageDetails(
+                      "2.4.0-debug",
+                      20400L,
+                      26,
+                      35,
+                      debuggable = true,
+                      system = false,
+                      emptyList(),
+                    ),
+                  process = ProcessInfo(pid = 14820, runningFor = 18.minutes),
+                  info =
+                    AppInfo(
+                      "com.example.shop.debug",
+                      "Sample Shop",
+                      isDebuggable = true,
+                      icon = null,
                     ),
                 ),
+              app = fg,
+              killed = false,
             ),
-            deviceBar = PreviewFixtures.sampleDeviceBar,
-            mcpStatus = PreviewFixtures.sampleMcpStatus,
-            missingAdb = false,
-            currentApp = CurrentAppViewState(
-                display = CurrentAppDisplay.App(
-                    snapshot = CurrentAppSnapshot(
-                        foreground = fg,
-                        details = PackageDetails("2.4.0-debug", 20400L, 26, 35, debuggable = true, system = false, emptyList()),
-                        process = ProcessInfo(pid = 14820, runningFor = 18.minutes),
-                        info = AppInfo("com.example.shop.debug", "Sample Shop", isDebuggable = true, icon = null),
-                    ),
-                    app = fg,
-                    killed = false,
-                ),
-                deviceOnline = true,
-            ),
-            onFactsIntent = {},
-            onRefreshDevices = {},
-            onPairWifi = {},
-            onPrimaryAction = {},
-            onSecondaryAction = {},
-            onOpenAreaSection = { _, _ -> },
-            onCurrentAppAction = { _, _ -> },
-            onReplayOnboarding = {},
-        )
-    }
+          deviceOnline = true,
+        ),
+      onFactsIntent = {},
+      onRefreshDevices = {},
+      onPairWifi = {},
+      onOpenMirror = {},
+      onScreenshot = {},
+      onMcpAction = {},
+      onOpenAreaSection = { _, _ -> },
+      onCurrentAppAction = { _, _ -> },
+      onReplayOnboarding = {},
+    )
+  }
 }

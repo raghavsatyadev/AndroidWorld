@@ -91,7 +91,7 @@ To run only the headless local MCP server, pass `--args="--mcp"` to `:desktop:ru
   </tr>
 </table>
 
-On first launch, a short setup guide asks what you use AndroidWorld for most, checks `adb` and your device (with wireless pairing if you need it), and helps you start the MCP server or check scrcpy. The Home screen then puts that workflow first. The header has the device picker and the MCP server status with the number of connected agents.
+On first launch, a short setup guide shows what is included, checks `adb` and your device (with wireless pairing if you need it), helps you start the MCP server, and checks scrcpy. Every step is optional. The Home screen has live mirror, a quick screenshot and the MCP server one click away. The header has the device picker and the MCP server status with the number of connected agents.
 
 A sun/moon button in the header switches light or dark with a circular reveal, app rows and the system images card grow into their pages, and the Windows build caches its classes to speed up later launches.
 

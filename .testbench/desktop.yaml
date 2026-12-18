@@ -81,7 +81,7 @@
       value: "3"
     - action: click_text
       target: "Skip"
-      note: "Leaves the guide keeping the saved workflow and returns to Home"
+      note: "Leaves the guide and returns to Home"
     - action: wait
       value: "2"
     - action: assert_window
@@ -89,7 +89,7 @@
   visual_expectations:
     - "The Settings page shows the 'MCP server' card followed by 'Tools and capture' with 'adb path' and 'scrcpy path' fields"
     - "The header keeps a single light/dark theme toggle and a highlighted settings gear"
-    - "The setup guide opens on 'Choose your primary workflow' with Skip and Continue controls"
+    - "The setup guide opens on 'Your Android devices, from your desk' (a feature list, nothing to pick) with Skip and Continue controls"
     - "After Skip the Home page and navigation rail are shown again"
   forbidden_visuals:
     - "A 'Follow system' or 'System default' theme option"
