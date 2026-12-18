@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="desktop/src/main/resources/androidworld-logo.svg" alt="AndroidWorld logo" width="112">
+<img src="desktop/src/main/resources/app_icon.png" alt="AndroidWorld logo" width="112">
 
 # AndroidWorld
 

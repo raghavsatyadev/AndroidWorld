@@ -59,6 +59,7 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import java.awt.GraphicsEnvironment
+import java.awt.Image
 import java.awt.Point
 import java.awt.SystemTray
 import java.awt.Toolkit
@@ -68,6 +69,7 @@ import java.awt.event.MouseEvent
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 
 /** Physical screen coordinates reported by AWT `TrayIcon` mouse events. */
@@ -392,15 +394,13 @@ internal fun resolveFlyoutLogicalOrigin(
 }
 
 private fun loadTrayAwtImage(width: Int, height: Int): java.awt.Image {
-    val painter = Thread.currentThread().contextClassLoader
-        ?.getResourceAsStream("androidworld-logo.svg")
-        ?.use { loadSvgPainter(it, Density(2f)) }
-    if (painter != null) {
-        return painter.toAwtImage(
-            density = Density(2f),
-            layoutDirection = LayoutDirection.Ltr,
-            size = Size(width.coerceAtLeast(16).toFloat(), height.coerceAtLeast(16).toFloat()),
-        )
+    val img = Thread.currentThread().contextClassLoader
+        ?.getResourceAsStream("tray_icon.png")
+        ?.use { ImageIO.read(it) }
+    if (img != null) {
+        val w = width.coerceAtLeast(16)
+        val h = height.coerceAtLeast(16)
+        return if (img.width == w && img.height == h) img else img.getScaledInstance(w, h, Image.SCALE_SMOOTH)
     }
     return BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)
 }

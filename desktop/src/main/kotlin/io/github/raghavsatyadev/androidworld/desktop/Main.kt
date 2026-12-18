@@ -68,7 +68,7 @@ fun main(args: Array<String>) {
         val graph = remember { AppGraph() }
         val mcpStatus by graph.mcp.status.collectAsState()
         val traySupported = remember { runCatching { SystemTray.isSupported() }.getOrDefault(false) }
-        val appIcon = painterResource("androidworld-logo.svg")
+        val appIcon = painterResource("app_icon.png")
         var themeMode by remember { mutableStateOf(graph.store.savedThemeMode()) }
         var windowVisible by remember { mutableStateOf(true) }
 
