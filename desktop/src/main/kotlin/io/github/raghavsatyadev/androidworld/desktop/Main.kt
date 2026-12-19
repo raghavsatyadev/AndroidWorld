@@ -112,9 +112,8 @@ fun main(args: Array<String>) {
             LaunchedEffect(windowVisible) {
                 if (windowVisible) {
                     window.isMinimized = false
-                    window.isAlwaysOnTop = true
+                    // No always-on-top toggle here: at startup it leaves every text field unable to take typing.
                     window.toFront()
-                    window.isAlwaysOnTop = false
                     window.requestFocus()
                 }
             }
