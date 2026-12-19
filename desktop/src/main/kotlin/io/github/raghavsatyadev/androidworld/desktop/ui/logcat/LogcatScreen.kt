@@ -116,7 +116,7 @@ fun LogcatScreenContent(
     onIntent: (LogcatControlsIntent) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    LaunchedEffect(rows.size, state.follow) {
+    LaunchedEffect(rows.lastOrNull()?.sequence, state.follow) {
         if (state.follow && rows.isNotEmpty()) listState.scrollToItem(rows.lastIndex)
     }
 

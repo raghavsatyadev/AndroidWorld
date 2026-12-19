@@ -354,8 +354,8 @@ private fun DeviceFrame(image: ImageBitmap, onTouch: (Int, Int, Int, Int, Int) -
         contentDescription = "Device screen",
         contentScale = ContentScale.Fit,
         modifier = Modifier.fillMaxSize()
+            .onSizeChanged { box = it }
             .pointerInput(image.width, image.height) {
-                box = size
                 var down = false
                 awaitPointerEventScope {
                     while (true) {

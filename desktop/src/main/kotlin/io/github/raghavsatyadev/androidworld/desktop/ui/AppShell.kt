@@ -78,16 +78,19 @@ fun AppShell(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMod
   Toasts(graph, snackbar)
 
   if (showOnboarding) {
-    AndroidWorldOnboarding(
-      graph = graph,
-      themeMode = themeMode,
-      onThemeMode = onThemeMode,
-      onComplete = {
-        graph.store.update { it.copy(onboardingCompleted = true) }
-        graph.navigator.open(Area.Device, Section.Overview)
-        showOnboarding = false
-      },
-    )
+    Box(Modifier.fillMaxSize()) {
+      AndroidWorldOnboarding(
+        graph = graph,
+        themeMode = themeMode,
+        onThemeMode = onThemeMode,
+        onComplete = {
+          graph.store.update { it.copy(onboardingCompleted = true) }
+          graph.navigator.open(Area.Device, Section.Overview)
+          showOnboarding = false
+        },
+      )
+      SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
   } else {
     AppShellContent(
       location = location,

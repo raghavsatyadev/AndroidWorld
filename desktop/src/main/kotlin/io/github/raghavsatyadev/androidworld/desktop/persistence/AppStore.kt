@@ -97,18 +97,29 @@ class AppStore(private val file: Path = defaultFile()) {
     return token
   }
 
-  private fun load(): StoredState = runCatching {
-    if (Files.exists(file)) json.decodeFromString(StoredState.serializer(), Files.readString(file))
-    else StoredState()
+  private fun load(): StoredState {
+    if (!Files.exists(file)) return StoredState()
+    return try {
+      json.decodeFromString(StoredState.serializer(), Files.readString(file))
+    } catch (_: Exception) {
+      runCatching {
+        val backup = file.resolveSibling("${file.fileName}.corrupt-${System.currentTimeMillis()}")
+        Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING)
+      }
+      StoredState()
+    }
   }
-    .getOrDefault(StoredState())
 
   private fun save(value: StoredState) {
     runCatching {
       Files.createDirectories(file.parent)
       val tmp = file.resolveSibling("${file.fileName}.tmp")
       Files.writeString(tmp, json.encodeToString(StoredState.serializer(), value))
-      Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+      try {
+        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+      } catch (_: Exception) {
+        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
+      }
     }
   }
 

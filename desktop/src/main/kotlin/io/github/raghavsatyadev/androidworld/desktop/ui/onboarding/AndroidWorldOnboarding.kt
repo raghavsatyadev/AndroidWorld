@@ -133,7 +133,11 @@ fun AndroidWorldOnboarding(
     onEnableMcp = {
       if (!mcpStatus.running) {
         graph.mcp.setAccess(McpAccess.FullControl)
-        graph.toast("MCP server is on", FeedbackSeverity.Success)
+        if (graph.mcp.status.value.running) {
+          graph.toast("MCP server is on", FeedbackSeverity.Success)
+        } else {
+          graph.toast("Could not start MCP server (check port availability)", FeedbackSeverity.Error)
+        }
       }
     },
     onCopyMcpSnippet = {

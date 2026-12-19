@@ -118,6 +118,8 @@ class ScrcpyMirror {
             } catch (failure: Exception) {
                 if (!isClosedForSend) close(failure)
             } finally {
+                // Clear interrupt flag so adb cleanup commands run to completion.
+                Thread.interrupted()
                 closeControl()
                 closeSockets()
                 server.getAndSet(null)?.destroyForcibly()
