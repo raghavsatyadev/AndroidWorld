@@ -90,7 +90,6 @@ private fun deviceStep(
   onPairWifi: () -> Unit,
 ): OnboardingStep.SetupStep {
   val adb = env.adbFound
-  val device = env.onlineDevice
   return OnboardingStep.SetupStep(
     id = "adb_device_setup",
     eyebrow = "Device",
@@ -135,8 +134,7 @@ private fun deviceStep(
           subtitle =
             "Android 11 and newer, with Wireless debugging on. Use the QR or pairing code.",
           actionLabel = "Pair over Wi-Fi",
-          status =
-            if (device != null) OnboardingSetupStatus.Skipped else OnboardingSetupStatus.Pending,
+          status = OnboardingSetupStatus.Pending,
           icon = Icons.Outlined.Wifi,
           onAction = onPairWifi,
         ),
@@ -148,7 +146,6 @@ private fun deviceStep(
           OnboardingDeviceSelectorStage(
             deviceBar = env.deviceBar,
             onSelectDevice = onSelectDevice,
-            onRescan = onRescanDevices,
             modifier = mod,
           )
         }
@@ -172,7 +169,7 @@ private fun agentStep(
     subtitle =
       "Skip this if you don't use one. The MCP server runs only on this computer and needs a token.",
     items =
-      listOf(
+      listOfNotNull(
         OnboardingSetupItem(
           id = "mcp_server",
           title = "MCP server",
@@ -192,26 +189,27 @@ private fun agentStep(
           icon = Icons.Outlined.Hub,
           onAction = onEnableMcp,
         ),
+        // Nothing to connect to until the server runs.
         OnboardingSetupItem(
-          id = "mcp_snippet",
-          title = "Your agent",
-          subtitle =
-            when {
-              env.mcpConnectedClient != null ->
-                "${env.mcpConnectedClient.displayName} is connected as \"androidworld\"."
-              mcp.running -> "Choose your agent in the panel, or copy the settings for another one."
-              else -> "Turn on the server first."
-            },
-          actionLabel = if (env.mcpSnippetCopied) "Copied" else "Copy settings",
-          status =
-            if (env.mcpConnectedClient != null) {
-              OnboardingSetupStatus.Completed
-            } else {
-              OnboardingSetupStatus.Pending
-            },
-          icon = Icons.Outlined.ContentCopy,
-          onAction = onCopyMcpSnippet,
-        ),
+            id = "mcp_snippet",
+            title = "Your agent",
+            subtitle =
+              when {
+                env.mcpConnectedClient != null ->
+                  "${env.mcpConnectedClient.displayName} is connected as \"androidworld\"."
+                else -> "Choose your agent in the panel, or copy the settings for another one."
+              },
+            actionLabel = if (env.mcpSnippetCopied) "Copied" else "Copy settings",
+            status =
+              if (env.mcpConnectedClient != null) {
+                OnboardingSetupStatus.Completed
+              } else {
+                OnboardingSetupStatus.Pending
+              },
+            icon = Icons.Outlined.ContentCopy,
+            onAction = onCopyMcpSnippet,
+          )
+          .takeIf { mcp.running },
       ),
     media =
       if (mcp.running) {
@@ -243,7 +241,7 @@ private fun mirrorStep(
     title = "Check the screen tools",
     subtitle = "Live mirroring needs scrcpy. Screenshots and the layout tree work without it.",
     items =
-      listOf(
+      listOfNotNull(
         OnboardingSetupItem(
           id = "scrcpy_binary",
           title = "scrcpy",
@@ -261,34 +259,40 @@ private fun mirrorStep(
           onAction = onVerifyScrcpy,
         ),
         OnboardingSetupItem(
-          id = "capture_check",
-          title = "Screenshot",
-          subtitle =
-            when {
-              env.captureVerified -> "It works. The screenshot is in Capture."
-              device != null -> "Take one from ${device.displayName} to see that it works."
-              else -> "Connect a device to try this."
-            },
-          actionLabel = "Take a screenshot",
-          status =
-            if (env.captureVerified) {
-              OnboardingSetupStatus.Completed
-            } else {
-              OnboardingSetupStatus.Pending
-            },
-          icon = Icons.Outlined.PhotoCamera,
-          onAction = onTestCapture,
-        ),
+            id = "capture_check",
+            title = "Screenshot",
+            subtitle =
+              when {
+                env.captureVerified -> "It works. The screenshot is in Capture."
+                else -> "Take one from ${device?.displayName} to see that it works."
+              },
+            actionLabel = "Take a screenshot",
+            status =
+              if (env.captureVerified) {
+                OnboardingSetupStatus.Completed
+              } else {
+                OnboardingSetupStatus.Pending
+              },
+            icon = Icons.Outlined.PhotoCamera,
+            onAction = onTestCapture,
+          )
+          .takeIf { env.captureVerified || device != null },
       ),
   )
 }
 
 private fun readyStep(env: OnboardingEnvironmentState): OnboardingStep.ReadyStep {
   val device = env.onlineDevice
+  val notChosen = env.deviceBar.bar is DeviceBarPresentation.SelectDevice
   return OnboardingStep.ReadyStep(
     id = "ready",
-    eyebrow = "Setup",
-    title = if (device != null) "AndroidWorld is ready" else "Connect a device when you need it",
+    eyebrow = "Summary",
+    title =
+      when {
+        device != null -> "AndroidWorld is ready"
+        notChosen -> "Choose a device when you need it"
+        else -> "Connect a device when you need it"
+      },
     subtitle = "You can run this guide again from Settings.",
     summaryItems =
       listOf(
@@ -299,7 +303,7 @@ private fun readyStep(env: OnboardingEnvironmentState): OnboardingStep.ReadyStep
         ),
         OnboardingSummaryHighlight(
           label = "Device",
-          value = device?.displayName ?: "Not connected",
+          value = device?.displayName ?: if (notChosen) "None chosen" else "Not connected",
           icon = Icons.Outlined.PhoneAndroid,
         ),
         OnboardingSummaryHighlight(
@@ -321,7 +325,8 @@ private fun deviceSubtitle(bar: DeviceBarViewState): String =
   when (val p = bar.bar) {
     DeviceBarPresentation.Loading -> "Looking for USB, Wi-Fi and emulator devices."
     DeviceBarPresentation.NoDevice -> "Nothing connected yet."
-    is DeviceBarPresentation.SelectDevice -> "${p.deviceCount} devices found."
+    is DeviceBarPresentation.SelectDevice ->
+      "${p.deviceCount} devices found. Choose one in the panel."
     is DeviceBarPresentation.Online -> "${p.device.displayName} (${p.device.serial.value})"
     is DeviceBarPresentation.Unauthorized -> p.device.displayName
     is DeviceBarPresentation.Offline -> p.device.displayName
@@ -333,8 +338,7 @@ private fun deviceSetupStatus(bar: DeviceBarViewState): OnboardingSetupStatus =
     DeviceBarPresentation.Loading -> OnboardingSetupStatus.InProgress
     is DeviceBarPresentation.Online -> OnboardingSetupStatus.Completed
     DeviceBarPresentation.NoDevice -> OnboardingSetupStatus.Pending
-    is DeviceBarPresentation.SelectDevice ->
-      OnboardingSetupStatus.NeedsAttention("Choose one in the panel.")
+    is DeviceBarPresentation.SelectDevice -> OnboardingSetupStatus.Pending
     is DeviceBarPresentation.Unauthorized ->
       OnboardingSetupStatus.NeedsAttention(
         "Unlock the phone and tap Allow on the debugging prompt."

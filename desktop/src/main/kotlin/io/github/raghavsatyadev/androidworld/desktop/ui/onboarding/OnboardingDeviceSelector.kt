@@ -7,28 +7,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +54,6 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColor
 fun OnboardingDeviceSelectorStage(
     deviceBar: DeviceBarViewState,
     onSelectDevice: (DeviceSerial) -> Unit,
-    onRescan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -92,12 +86,12 @@ fun OnboardingDeviceSelectorStage(
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "Choose target device",
+                    text = "Choose a device",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "${items.size} ADB devices detected · Select one to target",
+                    text = "${items.size} devices are connected. You can switch later.",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -168,12 +162,12 @@ fun OnboardingDeviceSelectorStage(
                         )
                     } else {
                         Text(
-                            text = "No target selected yet",
+                            text = "No device chosen",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "Pick any device chip above to attach AndroidWorld.",
+                            text = "Choose one of the devices above.",
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                         )
@@ -181,12 +175,6 @@ fun OnboardingDeviceSelectorStage(
                 }
                 if (deviceBar.isRefreshing) {
                     LoadingIndicator(Modifier.size(28.dp))
-                } else {
-                    OutlinedButton(onClick = onRescan, shapes = ButtonDefaults.shapes()) {
-                        Icon(Icons.Filled.Refresh, null, Modifier.size(15.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Rescan")
-                    }
                 }
             }
         }
@@ -231,7 +219,6 @@ private fun OnboardingDeviceSelectorPreview(dark: Boolean) {
                 bar = DeviceBarPresentation.SelectDevice(deviceCount = 2),
             ),
             onSelectDevice = {},
-            onRescan = {},
             modifier = Modifier.padding(16.dp),
         )
     }
