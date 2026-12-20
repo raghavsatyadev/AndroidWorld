@@ -25,6 +25,11 @@ All in `~/.androidworld` (`%USERPROFILE%\.androidworld` on Windows), next to the
 | `settings-import.json` | Written by the agent: only the keys to change, or a whole exported file; deleted once applied |
 | `settings-import.result.json` | `{"ok", "applied", "ignored", "errors"}` for the last import |
 
+`settings.current.json` holds the MCP token in plain text, so AndroidWorld never writes it on its
+own: it appears only after `settings-export.request` is created (AppKit 0.2.15+ contract). A copy
+left over from an earlier run is deleted at start when no request is waiting, and a copy is deleted
+about 60 seconds after it is written. Re-create the request after an import to see the new values.
+
 A request or an import is handled when AndroidWorld starts (desktop window or `--mcp`) and within about 3
 seconds while it runs. A key that fails a check is listed in `errors` and skipped; the other keys
 still apply. Unknown keys are listed in `ignored`. `deepLinks` merges field by field; every other

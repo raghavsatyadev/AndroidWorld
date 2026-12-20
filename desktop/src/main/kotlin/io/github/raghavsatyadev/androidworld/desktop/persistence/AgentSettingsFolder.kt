@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.persistence
 
 import io.github.raghavsatyadev.appkit.settings.AgentSettingsFolder as DropFolder
+import java.io.File
 import java.nio.file.Path
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
@@ -32,8 +33,15 @@ class AgentSettingsFolder(
   private val drop =
     DropFolder(dir.toFile(), exportJson = { exportJson() }, importJson = { importJson(it) })
 
-  /** Applies a waiting import before anything reads the settings. */
+  /**
+   * Applies a waiting import before anything reads the settings. With no export request waiting, a
+   * `settings.current.json` left by an earlier run is deleted: it holds the MCP token in plain text.
+   */
   fun applyPending() {
+    if (!File(dir.toFile(), "settings-export.request").isFile) {
+      File(dir.toFile(), "settings.current.json").delete()
+      File(dir.toFile(), "settings-import.applied.json").delete()
+    }
     runBlocking { drop.applyPending() }
   }
 
