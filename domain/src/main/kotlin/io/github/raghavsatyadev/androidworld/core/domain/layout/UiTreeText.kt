@@ -60,6 +60,8 @@ object UiTreeText {
         val f = node.flags
         if (f.clickable) add("tap")
         if (f.longClickable) add("long")
+        if (f.editable && !isTextField(node)) add("editable")
+        if (f.focused) add("focused")
         if (f.checkable) add(if (f.checked) "checked" else "unchecked")
         if (f.scrollable) add("scroll")
         if (f.selected) add("selected")
@@ -89,7 +91,7 @@ object UiTreeText {
     }
 
     private fun isInteractive(node: UiNode): Boolean =
-        node.flags.clickable || node.flags.longClickable || node.flags.checkable || node.flags.scrollable || isTextField(node)
+        node.flags.clickable || node.flags.longClickable || node.flags.checkable || node.flags.scrollable || node.flags.editable || isTextField(node)
 
     private fun isUseful(node: UiNode): Boolean =
         isInteractive(node) || node.text.isNotEmpty() || node.contentDescription.isNotEmpty() || node.resourceId.isNotEmpty()

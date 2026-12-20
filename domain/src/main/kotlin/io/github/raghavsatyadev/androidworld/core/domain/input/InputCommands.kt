@@ -39,6 +39,10 @@ enum class SystemKey(val id: String, val command: List<String>) {
     Settings("settings", listOf("input", "keyevent", "176")),
     ;
 
+    /** Numeric Android `KeyEvent.KEYCODE_*` for keys dispatched via `input keyevent`, else `null`. */
+    val keyCode: Int?
+        get() = if (command.size == 3 && command[0] == "input" && command[1] == "keyevent") command[2].toIntOrNull() else null
+
     companion object {
         fun of(id: String): SystemKey? = entries.firstOrNull { it.id == id }
     }

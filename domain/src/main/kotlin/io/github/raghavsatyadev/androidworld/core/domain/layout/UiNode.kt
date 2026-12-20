@@ -20,6 +20,8 @@ data class UiNodeFlags(
     val clickable: Boolean = false,
     val longClickable: Boolean = false,
     val focusable: Boolean = false,
+    val focused: Boolean = false,
+    val editable: Boolean = false,
     val enabled: Boolean = true,
     val checkable: Boolean = false,
     val checked: Boolean = false,
@@ -28,7 +30,7 @@ data class UiNodeFlags(
     val password: Boolean = false,
     val naf: Boolean = false,
 ) {
-    val actionable: Boolean get() = clickable || focusable || checkable || longClickable
+    val actionable: Boolean get() = clickable || focusable || checkable || longClickable || editable
 }
 
 /**

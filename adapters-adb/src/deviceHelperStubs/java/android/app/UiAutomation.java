@@ -1,6 +1,7 @@
 package android.app;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
+import android.graphics.Bitmap;
 import android.view.InputEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
@@ -35,6 +36,10 @@ public final class UiAutomation {
     }
 
     public boolean injectInputEvent(InputEvent event, boolean sync) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public Bitmap takeScreenshot() {
         throw new UnsupportedOperationException("stub");
     }
 }

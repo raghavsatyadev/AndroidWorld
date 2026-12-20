@@ -23,4 +23,16 @@ public final class AccessibilityWindowInfo {
     public AccessibilityNodeInfo getRoot(int prefetchingStrategy) {
         throw new UnsupportedOperationException("stub");
     }
+
+    public boolean isActive() {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public boolean isFocused() {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public void recycle() {
+        throw new UnsupportedOperationException("stub");
+    }
 }

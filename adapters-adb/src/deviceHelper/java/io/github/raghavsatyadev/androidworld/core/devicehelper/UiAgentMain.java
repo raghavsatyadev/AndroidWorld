@@ -144,6 +144,8 @@ public final class UiAgentMain {
                 String response;
                 if ("tree".equals(trimmed)) {
                     response = reader.readTreeJson();
+                } else if ("shot".equals(trimmed)) {
+                    response = reader.takeScreenshotJson();
                 } else if ("ping".equals(trimmed)) {
                     response = "{\"ok\":true}";
                 } else if ("quit".equals(trimmed)) {
@@ -154,6 +156,14 @@ public final class UiAgentMain {
                     return;
                 } else if (trimmed.startsWith("type ")) {
                     response = handleType(trimmed.substring(5), reader);
+                } else if (trimmed.startsWith("tap ")) {
+                    response = handleTap(trimmed.substring(4), reader);
+                } else if (trimmed.startsWith("longpress ")) {
+                    response = handleLongPress(trimmed.substring(10), reader);
+                } else if (trimmed.startsWith("swipe ")) {
+                    response = handleSwipe(trimmed.substring(6), reader);
+                } else if (trimmed.startsWith("key ")) {
+                    response = handleKey(trimmed.substring(4), reader);
                 } else {
                     response = errorJson("unknown command");
                 }
@@ -176,6 +186,65 @@ public final class UiAgentMain {
             String text = new String(bytes, StandardCharsets.UTF_8);
             boolean ok = textInjector.typeText(reader, text);
             return ok ? "{\"ok\":true}" : errorJson("type failed");
+        } catch (Throwable error) {
+            return errorJson(String.valueOf(error));
+        }
+    }
+
+    private static String handleTap(String raw, UiAccessibilityReader reader) {
+        try {
+            String[] parts = raw.trim().split("\\s+");
+            if (parts.length < 2) {
+                return errorJson("tap requires x y");
+            }
+            float x = Float.parseFloat(parts[0]);
+            float y = Float.parseFloat(parts[1]);
+            boolean ok = UiInputInjector.tap(reader.automation(), x, y);
+            return ok ? "{\"ok\":true}" : errorJson("tap refused");
+        } catch (Throwable error) {
+            return errorJson(String.valueOf(error));
+        }
+    }
+
+    private static String handleLongPress(String raw, UiAccessibilityReader reader) {
+        try {
+            String[] parts = raw.trim().split("\\s+");
+            if (parts.length < 2) {
+                return errorJson("longpress requires x y [durationMs]");
+            }
+            float x = Float.parseFloat(parts[0]);
+            float y = Float.parseFloat(parts[1]);
+            int durationMs = parts.length >= 3 ? Integer.parseInt(parts[2]) : 800;
+            boolean ok = UiInputInjector.longPress(reader.automation(), x, y, durationMs);
+            return ok ? "{\"ok\":true}" : errorJson("longpress refused");
+        } catch (Throwable error) {
+            return errorJson(String.valueOf(error));
+        }
+    }
+
+    private static String handleSwipe(String raw, UiAccessibilityReader reader) {
+        try {
+            String[] parts = raw.trim().split("\\s+");
+            if (parts.length < 5) {
+                return errorJson("swipe requires x1 y1 x2 y2 durationMs");
+            }
+            float x1 = Float.parseFloat(parts[0]);
+            float y1 = Float.parseFloat(parts[1]);
+            float x2 = Float.parseFloat(parts[2]);
+            float y2 = Float.parseFloat(parts[3]);
+            int durationMs = Integer.parseInt(parts[4]);
+            boolean ok = UiInputInjector.swipe(reader.automation(), x1, y1, x2, y2, durationMs);
+            return ok ? "{\"ok\":true}" : errorJson("swipe refused");
+        } catch (Throwable error) {
+            return errorJson(String.valueOf(error));
+        }
+    }
+
+    private static String handleKey(String raw, UiAccessibilityReader reader) {
+        try {
+            int keyCode = Integer.parseInt(raw.trim());
+            boolean ok = UiInputInjector.pressKey(reader.automation(), keyCode);
+            return ok ? "{\"ok\":true}" : errorJson("key refused");
         } catch (Throwable error) {
             return errorJson(String.valueOf(error));
         }

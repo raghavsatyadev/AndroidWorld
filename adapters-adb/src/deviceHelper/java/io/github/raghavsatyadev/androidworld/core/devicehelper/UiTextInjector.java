@@ -91,10 +91,7 @@ final class UiTextInjector {
     }
 
     private static boolean injectKey(UiAccessibilityReader reader, int keyCode) {
-        long now = SystemClock.uptimeMillis();
-        KeyEvent down = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, 0, -1, 0, 0, SOURCE_KEYBOARD);
-        KeyEvent up = new KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, 0, -1, 0, 0, SOURCE_KEYBOARD);
-        return reader.injectInputEvent(down, true) && reader.injectInputEvent(up, true);
+        return UiInputInjector.pressKey(reader.automation(), keyCode);
     }
 
     private static ClipData quietClip(String text) {

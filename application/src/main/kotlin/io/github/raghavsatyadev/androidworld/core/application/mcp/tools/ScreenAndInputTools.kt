@@ -137,8 +137,16 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
         val h = target.hierarchy
         val x = h.px(target.x).roundToInt()
         val y = h.px(target.y).roundToInt()
-        val request = if (args.optionalBoolean("long") == true) InputCommands.longPress(serial, x, y) else InputCommands.tap(serial, x, y)
-        env.transport.executeText(request)
+        val isLong = args.optionalBoolean("long") == true
+        val injectedViaHelper = if (isLong) {
+            env.uiAgent?.longPress(serial, x, y) == true
+        } else {
+            env.uiAgent?.tap(serial, x, y) == true
+        }
+        if (!injectedViaHelper) {
+            val request = if (isLong) InputCommands.longPress(serial, x, y) else InputCommands.tap(serial, x, y)
+            env.transport.executeText(request)
+        }
         env.reply(serial, args, "Tapped ${target.label} at ${target.x.roundToInt()},${target.y.roundToInt()} dp.", before)
     },
     SimpleTool(
@@ -184,7 +192,14 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             }
         }
         fun px(v: Double) = h.px(v).roundToInt()
-        env.transport.executeText(InputCommands.swipe(serial, px(from.first), px(from.second), px(to.first), px(to.second), duration))
+        val x1 = px(from.first)
+        val y1 = px(from.second)
+        val x2Px = px(to.first)
+        val y2Px = px(to.second)
+        val swipedViaHelper = env.uiAgent?.swipe(serial, x1, y1, x2Px, y2Px, duration) == true
+        if (!swipedViaHelper) {
+            env.transport.executeText(InputCommands.swipe(serial, x1, y1, x2Px, y2Px, duration))
+        }
         env.reply(serial, args, "Swiped from ${from.first.roundToInt()},${from.second.roundToInt()} to ${to.first.roundToInt()},${to.second.roundToInt()} dp.", before)
     },
     SimpleTool(
@@ -206,7 +221,12 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             }
             env.transport.executeText(InputCommands.text(serial, text))
         }
-        if (args.optionalBoolean("submit") == true) env.transport.executeText(InputCommands.key(serial, SystemKey.Enter))
+        if (args.optionalBoolean("submit") == true) {
+            val enterCode = SystemKey.Enter.keyCode
+            if (enterCode == null || env.uiAgent?.pressKey(serial, enterCode) != true) {
+                env.transport.executeText(InputCommands.key(serial, SystemKey.Enter))
+            }
+        }
         env.reply(serial, args, "Typed ${text.length} characters.", before)
     },
     SimpleTool(
@@ -222,7 +242,12 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
         val before = env.lastHierarchy(serial)
         val key = SystemKey.of(args.requireString("key")) ?: throw McpArgumentException("unknown key")
         val times = (args.optionalDouble("times") ?: 1.0).toInt().coerceIn(1, 50)
-        repeat(times) { env.transport.executeText(InputCommands.key(serial, key)) }
+        val keyCode = key.keyCode
+        repeat(times) {
+            if (keyCode == null || env.uiAgent?.pressKey(serial, keyCode) != true) {
+                env.transport.executeText(InputCommands.key(serial, key))
+            }
+        }
         env.reply(serial, args, "Pressed ${key.id}${if (times > 1) " $times times" else ""}.", before)
     },
 )

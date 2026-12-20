@@ -107,6 +107,7 @@ fun deviceAppDataTools(env: McpToolEnvironment): List<McpTool> = listOf(
         args.optionalDouble("density")?.toInt()?.let {
             val op = if (it <= 0) DensityCommands.reset() else DensityCommands.apply(it.coerceIn(72, 1200))
             env.transport.executeText(AdbDeviceRequest(serial, op))
+            env.layout.invalidateDensity(serial)
         }
         args.optionalBoolean("animations")?.let { on ->
             AnimationScaleSetting.entries.forEach { env.transport.executeText(AnimationScaleCommand.writeRequest(serial, it, on)) }

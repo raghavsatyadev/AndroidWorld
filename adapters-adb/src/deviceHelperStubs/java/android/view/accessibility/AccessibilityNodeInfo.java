@@ -102,4 +102,8 @@ public class AccessibilityNodeInfo {
     public boolean performAction(int action, Bundle arguments) {
         throw new UnsupportedOperationException("stub");
     }
+
+    public void recycle() {
+        throw new UnsupportedOperationException("stub");
+    }
 }

@@ -66,8 +66,33 @@ class UiAgentHelper(
         return UiAgentTreeParser.parseTree(response)
     }
 
+    override suspend fun screenshot(serial: DeviceSerial): ByteArray? {
+        val response = sendCommand(serial, UiAgentCommand.CMD_SHOT) ?: return null
+        return UiAgentTreeParser.parseScreenshot(response)
+    }
+
     override suspend fun typeText(serial: DeviceSerial, text: String): Boolean {
         val response = sendCommand(serial, UiAgentCommand.encodeTypeCommand(text)) ?: return false
+        return UiAgentTreeParser.isOkResponse(response)
+    }
+
+    override suspend fun tap(serial: DeviceSerial, x: Int, y: Int): Boolean {
+        val response = sendCommand(serial, UiAgentCommand.encodeTapCommand(x, y)) ?: return false
+        return UiAgentTreeParser.isOkResponse(response)
+    }
+
+    override suspend fun longPress(serial: DeviceSerial, x: Int, y: Int, durationMs: Int): Boolean {
+        val response = sendCommand(serial, UiAgentCommand.encodeLongPressCommand(x, y, durationMs)) ?: return false
+        return UiAgentTreeParser.isOkResponse(response)
+    }
+
+    override suspend fun swipe(serial: DeviceSerial, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int): Boolean {
+        val response = sendCommand(serial, UiAgentCommand.encodeSwipeCommand(x1, y1, x2, y2, durationMs)) ?: return false
+        return UiAgentTreeParser.isOkResponse(response)
+    }
+
+    override suspend fun pressKey(serial: DeviceSerial, keyCode: Int): Boolean {
+        val response = sendCommand(serial, UiAgentCommand.encodeKeyCommand(keyCode)) ?: return false
         return UiAgentTreeParser.isOkResponse(response)
     }
 
@@ -106,7 +131,7 @@ class UiAgentHelper(
                 sessions.remove(serial)
                 teardown(serial, existing)
             }
-            val fresh = startSession(serial) ?: return@withLock null
+            val fresh = startSession(serial, retryOnStaleDeployment = true) ?: return@withLock null
             sessions[serial] = fresh
             val reply = exchange(fresh, command)
             if (reply == null) {
@@ -134,7 +159,7 @@ class UiAgentHelper(
         }
     }
 
-    private suspend fun startSession(serial: DeviceSerial): Session? {
+    private suspend fun startSession(serial: DeviceSerial, retryOnStaleDeployment: Boolean = false): Session? {
         val remotePath = deployment.ensureDeployed(serial) ?: return null
         val socketName = "androidworld-ui-${ProcessHandle.current().pid()}-${socketSeq.incrementAndGet()}"
         val ready = CompletableDeferred<Boolean>()
@@ -154,6 +179,9 @@ class UiAgentHelper(
         if (!started) {
             daemonJob.cancel()
             deployment.forget(serial)
+            if (retryOnStaleDeployment) {
+                return startSession(serial, retryOnStaleDeployment = false)
+            }
             return null
         }
 

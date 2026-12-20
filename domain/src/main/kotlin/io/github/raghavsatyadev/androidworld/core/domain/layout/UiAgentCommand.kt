@@ -21,6 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 object UiAgentCommand {
     const val READY_HEADER = "ANDROIDWORLD-UI-AGENT 1"
     const val CMD_TREE = "tree"
+    const val CMD_SHOT = "shot"
     const val CMD_PING = "ping"
     const val CMD_QUIT = "quit"
 
@@ -62,4 +63,13 @@ object UiAgentCommand {
     /** Encodes a `type` command carrying arbitrary UTF-8 [text] as Base64 on one line. */
     @OptIn(ExperimentalEncodingApi::class)
     fun encodeTypeCommand(text: String): String = "type ${Base64.encode(text.encodeToByteArray())}"
+
+    fun encodeTapCommand(x: Int, y: Int): String = "tap $x $y"
+
+    fun encodeLongPressCommand(x: Int, y: Int, durationMs: Int): String = "longpress $x $y $durationMs"
+
+    fun encodeSwipeCommand(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int): String =
+        "swipe $x1 $y1 $x2 $y2 $durationMs"
+
+    fun encodeKeyCommand(keyCode: Int): String = "key $keyCode"
 }

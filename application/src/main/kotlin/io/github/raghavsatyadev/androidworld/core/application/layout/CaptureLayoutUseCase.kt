@@ -12,6 +12,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.layout.DeviceUiAgent
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiAutomatorDumpCommand
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiDumpRead
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiHierarchy
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.coroutineScope
@@ -84,6 +85,7 @@ class CaptureLayoutUseCase(
 
     /** The PNG and the tool that took it. */
     private suspend fun screenshot(serial: DeviceSerial): Pair<ByteArray, String>? {
+        uiAgent?.screenshot(serial)?.let { return it to SOURCE_DEVICE_HELPER }
         androidCli?.screenshot(serial)?.let { return it to SOURCE_CLI_CAPTURE }
         val chunks = mutableListOf<ByteArray>()
         val request = AdbDeviceRequest(serial, AdbOperation.Exec(listOf("screencap", "-p")), timeout = 15.seconds)
@@ -93,11 +95,27 @@ class CaptureLayoutUseCase(
         return bytes.takeIf { succeeded && it.isNotEmpty() }?.let { it to SOURCE_SCREENCAP }
     }
 
-    private suspend fun density(serial: DeviceSerial): Int? =
-        when (val parsed = parseDensityText(adbTransport.executeText(AdbDeviceRequest(serial, DensityCommands.read())).stdout)) {
+    /** Clears the cached display density for [serial] (e.g. after `wm density` override/reset). */
+    fun invalidateDensity(serial: DeviceSerial) {
+        densityCache.remove(serial)
+    }
+
+    private suspend fun density(serial: DeviceSerial): Int? {
+        val now = System.nanoTime()
+        densityCache[serial]?.let { cached ->
+            if (now - cached.capturedAtNanos < DENSITY_CACHE_TTL_NANOS) return cached.dpi
+        }
+        val dpi = when (val parsed = parseDensityText(adbTransport.executeText(AdbDeviceRequest(serial, DensityCommands.read())).stdout)) {
             is DensityParseResult.Parsed -> parsed.reading.overrideDpi ?: parsed.reading.physicalDpi
             else -> null
-        }
+        } ?: return null
+        densityCache[serial] = CachedDensity(dpi, now)
+        return dpi
+    }
+
+    private val densityCache = ConcurrentHashMap<DeviceSerial, CachedDensity>()
+
+    private data class CachedDensity(val dpi: Int, val capturedAtNanos: Long)
 
     companion object {
         const val SOURCE_DEVICE_HELPER = "device helper"
@@ -105,6 +123,8 @@ class CaptureLayoutUseCase(
         const val SOURCE_UIAUTOMATOR = "uiautomator"
         const val SOURCE_CLI_CAPTURE = "android screen capture"
         const val SOURCE_SCREENCAP = "screencap"
+
+        private const val DENSITY_CACHE_TTL_NANOS = 30_000_000_000L
 
         /** Wait before each attempt: none, then 500 ms, then 1 s. */
         private val ATTEMPT_DELAYS = listOf(0.milliseconds, 500.milliseconds, 1000.milliseconds)

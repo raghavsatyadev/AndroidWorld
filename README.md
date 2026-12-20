@@ -132,7 +132,10 @@ The device core in turn ports parts of [Oh My Android](https://github.com/ateymo
 locale, emulator location, and MCP tools), MIT. The warm on-device `UiAutomation` and clipboard text
 helper (`UiAgentMain`) adapts the `app_process` `UiAutomation` caching/prefetch and clipboard-paste
 patterns from [phonedriver](https://github.com/hridaya423/phonedriver) and
-[scrcpy](https://github.com/Genymobile/scrcpy) (`ShellContext` `ClipboardManager` `mContext` patch).
+[scrcpy](https://github.com/Genymobile/scrcpy) (`ShellContext` `ClipboardManager` `mContext` patch),
+plus the animation-skipping 3-arg `UiAutomation.injectInputEvent` dispatch, batched parallel
+accessibility child reads, and in-process `takeScreenshot()` patterns from Callstack's
+[agent-device](https://github.com/callstackincubator/agent-device) (MIT).
 H.264 decoding for screen share uses
 [JCodec](https://github.com/jcodec/jcodec) 0.2.5, BSD 2-Clause. The embedded emulator screen uses
 `adapters-emulator/src/main/proto/emulator_controller.proto` from the Android Emulator (AOSP), Apache 2.0.

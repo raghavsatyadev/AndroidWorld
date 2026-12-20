@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.core.domain.layout
 
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -65,6 +67,8 @@ object UiAgentTreeParser {
                     clickable = 'c' in flagsText,
                     longClickable = 'l' in flagsText,
                     focusable = 'f' in flagsText,
+                    focused = 'F' in flagsText,
+                    editable = 'E' in flagsText,
                     enabled = 'e' in flagsText,
                     checkable = 'k' in flagsText,
                     checked = 'K' in flagsText,
@@ -96,10 +100,19 @@ object UiAgentTreeParser {
         }
     }
 
-    /** Returns `true` when an action response (`type`, `ping`) reported `{"ok":true}`. */
+    /** Returns `true` when an action response (`type`, `tap`, `swipe`, `key`, `ping`) reported `{"ok":true}`. */
     fun isOkResponse(line: String): Boolean {
         val obj = runCatching { json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return false
         return (obj["ok"] as? JsonPrimitive)?.booleanOrNull == true
+    }
+
+    /** Decodes a PNG screenshot returned by `shot` (`{"ok":true,"png":"<base64>"}`), or `null` on failure. */
+    @OptIn(ExperimentalEncodingApi::class)
+    fun parseScreenshot(line: String): ByteArray? {
+        val obj = runCatching { json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return null
+        if ((obj["ok"] as? JsonPrimitive)?.booleanOrNull != true) return null
+        val encoded = (obj["png"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() } ?: return null
+        return runCatching { Base64.decode(encoded) }.getOrNull()?.takeIf { it.isNotEmpty() }
     }
 
     private fun parseBounds(array: JsonArray?): PixelRect {
