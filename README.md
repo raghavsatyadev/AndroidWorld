@@ -15,7 +15,7 @@ Desktop app for managing Android phones and emulators, with a built-in local MCP
 </div>
 
 <p align="center">
-  <img src="docs/store/screenshots/01-device.png" width="94%" alt="Device overview with hardware telemetry, foreground app actions, and remote control">
+  <img src="docs/store/screenshots/01-device.png" width="94%" alt="Home page with device facts, the foreground app, and shortcuts to mirroring, logcat and apps">
 </p>
 <p align="center">
   <img src="docs/store/screenshots/02-logcat.png" width="46%" alt="Live logcat viewer with severity, text, and package filters">
