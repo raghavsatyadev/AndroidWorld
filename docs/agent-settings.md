@@ -8,7 +8,8 @@ The schema describes every setting: what it does, its allowed values and its def
 [settings.defaults.json](settings.defaults.json) has the settings at their fresh-install values, a
 starting point to fill in. The MCP access, port and token are left out, so importing it never cuts
 off the agent. Importing a file overwrites every setting it lists, so use the defaults file whole
-only on a fresh install; on an install already in use, start from `settings.current.json` or send
+only on a fresh install; on an install already in use, ask for `settings.current.json` (below) and
+start from it, or send
 only the settings to change. On a fresh install, open the app once first so its settings folder
 exists.
 
@@ -19,12 +20,12 @@ All in `~/.androidworld` (`%USERPROFILE%\.androidworld` on Windows), next to the
 
 | File | What it is |
 | --- | --- |
-| `settings.current.json` | Every setting; rewritten when AndroidWorld starts and after each import |
-| `settings-import.json` | Written by the agent: only the keys to change, or a whole exported file |
+| `settings-export.request` | An empty file made by the agent; it asks for `settings.current.json` and is then deleted |
+| `settings.current.json` | Every setting, in plain text; written only when asked for, and deleted about a minute later |
+| `settings-import.json` | Written by the agent: only the keys to change, or a whole exported file; deleted once applied |
 | `settings-import.result.json` | `{"ok", "applied", "ignored", "errors"}` for the last import |
-| `settings-import.applied.json` | The last import, renamed after it was applied |
 
-An import is applied when AndroidWorld starts (desktop window or `--mcp`) and within about 3
+A request or an import is handled when AndroidWorld starts (desktop window or `--mcp`) and within about 3
 seconds while it runs. A key that fails a check is listed in `errors` and skipped; the other keys
 still apply. Unknown keys are listed in `ignored`. `deepLinks` merges field by field; every other
 key replaces its value. **Restart AndroidWorld** after a live import: the window and the MCP

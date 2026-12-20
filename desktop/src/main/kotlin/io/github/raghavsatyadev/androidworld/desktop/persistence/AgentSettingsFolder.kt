@@ -14,9 +14,10 @@ import kotlinx.serialization.json.put
 
 /**
  * Lets an AI agent read and set every AndroidWorld setting as one JSON file in `~/.androidworld`:
- * - `settings.current.json` holds every setting, rewritten at start and after each import.
+ * - `settings-export.request`, an empty file made by the agent, makes the app write every setting to
+ *   `settings.current.json`, which is deleted about a minute later.
  * - `settings-import.json`, written by the agent, is applied at start and within a few seconds
- *   while the app runs, then renamed to `settings-import.applied.json`.
+ *   while the app runs, then deleted.
  * - `settings-import.result.json` says what was applied, ignored or rejected.
  *
  * Import is a patch over [StoredState]: only the keys present change (`deepLinks` merges field by
