@@ -64,19 +64,24 @@ object AppInfoCommand {
         return "/data/local/tmp/$REMOTE_PREFIX$helperVersion.jar"
     }
 
-    fun presenceRequest(serial: DeviceSerial, remotePath: String): AdbDeviceRequest = AdbDeviceRequest(
-        serial = serial,
-        operation = AdbOperation.Shell(
-            AdbShellCommand.of(
-                ShellToken.Literal("test"),
-                ShellToken.Literal("-f"),
-                ShellToken.Value(ShellValue.of(remotePath)),
-                ShellToken.Literal("&&"),
-                ShellToken.Literal("echo"),
-                ShellToken.Literal(PRESENT),
-            ),
-        ),
-    )
+    /** With [sizeBytes], a file of another size counts as absent: an interrupted push leaves an empty or partial jar. */
+    fun presenceRequest(serial: DeviceSerial, remotePath: String, sizeBytes: Int? = null): AdbDeviceRequest {
+        val path = ShellToken.Value(ShellValue.of(remotePath))
+        val tokens = buildList {
+            add(ShellToken.Literal("test"))
+            add(ShellToken.Literal("-f"))
+            add(path)
+            add(ShellToken.Literal("&&"))
+            if (sizeBytes != null) {
+                listOf("test", "$(stat", "-c", "%s").forEach { add(ShellToken.Literal(it)) }
+                add(path)
+                listOf(")", "=", "$sizeBytes", "&&").forEach { add(ShellToken.Literal(it)) }
+            }
+            add(ShellToken.Literal("echo"))
+            add(ShellToken.Literal(PRESENT))
+        }
+        return AdbDeviceRequest(serial, AdbOperation.Shell(AdbShellCommand.of(*tokens.toTypedArray())))
+    }
 
     fun isPresent(result: AdbTextResult): Boolean =
         result.outcome is AdbOutcome.Completed && result.stdout.trim() == PRESENT

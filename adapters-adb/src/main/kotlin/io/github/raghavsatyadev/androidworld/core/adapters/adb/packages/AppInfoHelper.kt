@@ -27,9 +27,10 @@ private const val MAX_RUNS = 4
 /**
  * The dexed helper jar built from `src/deviceHelper` (ADR 0007). [version] names the pushed file,
  * so a rebuilt helper is pushed again instead of reusing a stale copy. [localPath] returns a host
- * file `adb push` can read, or `null` when the jar cannot be materialized.
+ * file `adb push` can read, or `null` when the jar cannot be materialized. [sizeBytes] is the jar's
+ * size, used to spot a cut-off copy on the device.
  */
-class AppInfoHelperBundle(val version: String, val localPath: () -> String?) {
+class AppInfoHelperBundle(val version: String, val sizeBytes: Int? = null, val localPath: () -> String?) {
     companion object {
         fun fromClasspath(): AppInfoHelperBundle {
             val bytes = AppInfoHelperBundle::class.java.getResourceAsStream(HELPER_RESOURCE)?.use { it.readBytes() }
@@ -45,7 +46,7 @@ class AppInfoHelperBundle(val version: String, val localPath: () -> String?) {
                     }.absolutePath
                 }.getOrNull()
             }
-            return AppInfoHelperBundle(version) { file }
+            return AppInfoHelperBundle(version, bytes.size) { file }
         }
     }
 }
@@ -66,7 +67,8 @@ class DeviceHelperDeployment(
     suspend fun ensureDeployed(serial: DeviceSerial): String? = lock.withLock {
         val remotePath = AppInfoCommand.remotePath(bundle.version)
         if (serial in deployed) return@withLock remotePath
-        val present = AppInfoCommand.isPresent(transport.executeText(AppInfoCommand.presenceRequest(serial, remotePath)))
+        val presence = AppInfoCommand.presenceRequest(serial, remotePath, bundle.sizeBytes)
+        val present = AppInfoCommand.isPresent(transport.executeText(presence))
         if (!present) {
             val localPath = bundle.localPath() ?: return@withLock null
             val outcome = transport.executeText(AppInfoCommand.pushRequest(serial, localPath, remotePath)).outcome
