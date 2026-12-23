@@ -256,7 +256,15 @@ private fun CreateCard(state: EmulatorsState, installed: List<SystemImage>, onIn
     SectionCard("New virtual device") {
         Caption("Pick a device shape and, optionally, an installed system image. Without one, the android CLI picks an image and may download it.")
         if (state.profiles.isEmpty()) {
-            Caption("Reading the device shapes the android CLI offers…")
+            val profilesError = state.profilesError
+            if (profilesError != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(profilesError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.material3.TextButton(onClick = { onIntent(EmulatorsIntent.RetryProfiles) }) { Text("Retry") }
+                }
+            } else {
+                Caption("Reading the device shapes the android CLI offers…")
+            }
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.profiles.forEach { option ->
@@ -297,7 +305,10 @@ private fun CreateCard(state: EmulatorsState, installed: List<SystemImage>, onIn
             AnimatedVisibility(creating != null, enter = reveal(), exit = conceal()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LoadingIndicator(Modifier.size(24.dp))
-                    Caption("Creating a ${profileLabel(creating.orEmpty()).lowercase()}…")
+                    Caption("Creating a ${profileLabel(creating.orEmpty()).lowercase()} (may download a system image)…")
+                    androidx.compose.material3.OutlinedButton(onClick = { onIntent(EmulatorsIntent.CancelCreate) }) {
+                        Text("Cancel")
+                    }
                 }
             }
         }

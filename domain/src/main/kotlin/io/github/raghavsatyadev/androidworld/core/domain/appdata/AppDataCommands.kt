@@ -77,18 +77,32 @@ object AppDataCommands {
 
     /**
      * The shell lines that write [content] to [relativePath] without stdin: base64 chunks appended to
-     * a temp file in the data directory, then copied over the target with `cat >`, which keeps the
-     * target file's owner and SELinux label (so the app can still write it afterwards, even when
-     * the plugin wrote as root).
+     * a temp file in the data directory, then backed up to `.bak`, copied over the target with `cat >`
+     * (keeping the target file's owner and SELinux label), verified by byte size, and restored from
+     * `.bak` if the write fails.
      */
     @OptIn(ExperimentalEncodingApi::class)
     fun writeCommands(relativePath: String, content: ByteArray, chunkSize: Int = 48 * 1024): List<String> {
         val encoded = Base64.encode(content)
         val chunks = if (encoded.isEmpty()) listOf("") else encoded.chunked(chunkSize)
+        val bak = "$relativePath.bak"
+        val qTmp = quote(UPLOAD_TEMP)
+        val qTgt = quote(relativePath)
+        val qBak = quote(bak)
+        val expected = content.size
+        val replace = "if [ -e $qBak ]; then rm -f $qTmp; echo 'existing backup found at' $qBak '- restore or remove it before saving'; exit 1; fi; " +
+            "if [ -f $qTgt ]; then cp -p $qTgt $qBak || { rm -f $qTmp $qBak; echo 'backup failed'; exit 1; }; fi; " +
+            "if cat $qTmp > $qTgt && [ \"\$(wc -c < $qTgt | tr -d '[:space:]')\" = '$expected' ]; then " +
+            "rm -f $qTmp $qBak; " +
+            "else rm -f $qTmp; " +
+            "if [ -f $qBak ]; then " +
+            "if cat $qBak > $qTgt && [ \"\$(wc -c < $qTgt | tr -d '[:space:]')\" = \"\$(wc -c < $qBak | tr -d '[:space:]')\" ]; then rm -f $qBak; echo 'write failed; original restored'; " +
+            "else echo 'write failed and restore failed; backup kept at' $qBak; fi; " +
+            "else echo 'write failed'; fi; exit 1; fi"
         return chunks.mapIndexed { index, chunk ->
             val redirect = if (index == 0) ">" else ">>"
-            "printf '%s' ${quote(chunk)} | base64 -d $redirect ${quote(UPLOAD_TEMP)}"
-        } + "cat ${quote(UPLOAD_TEMP)} > ${quote(relativePath)} && rm -f ${quote(UPLOAD_TEMP)}"
+            "printf '%s' ${quote(chunk)} | base64 -d $redirect $qTmp"
+        } + replace
     }
 
     /** Single-quotes [text] for the device shell. */

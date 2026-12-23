@@ -14,6 +14,8 @@ import io.github.raghavsatyadev.androidworld.core.domain.foreground.ProcessInfoC
 import io.github.raghavsatyadev.androidworld.core.domain.packages.AppInfo
 import io.github.raghavsatyadev.androidworld.core.domain.packages.AppInfoLookup
 import kotlin.time.TimeSource
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What Current app shows for an app in front (design §3a): the cheap part (package, PID) and the details. */
 data class CurrentAppSnapshot(
@@ -40,7 +42,8 @@ class CurrentAppUseCase(
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val appInfo: AppInfoLookup? = null,
 ) {
-    private val launchers = mutableMapOf<DeviceSerial, String?>()
+    private val launchers = mutableMapOf<DeviceSerial, String>()
+    private val launchersLock = Mutex()
 
     /**
      * [refreshDetails] re-reads the package (version, runtime permissions) even when the same app stays in front: a
@@ -56,7 +59,10 @@ class CurrentAppUseCase(
         refreshDetails: Boolean = false,
         stoppedApp: String? = null,
     ): CurrentAppSnapshot {
-        val launcher = launchers.getOrPut(serial) { HomeActivityCommand.parse(transport.executeText(HomeActivityCommand.request(serial))) }
+        val launcher = launchersLock.withLock {
+            launchers[serial] ?: HomeActivityCommand.parse(transport.executeText(HomeActivityCommand.request(serial)))
+                ?.also { launchers[serial] = it }
+        }
         val foreground = ForegroundAppCommand.parse(transport.executeText(ForegroundAppCommand.request(serial)), launcher)
         val app = when (foreground) {
             is ForegroundState.App -> foreground

@@ -44,8 +44,11 @@ class RemoteControlViewModel(
     private val _state = MutableStateFlow(RemoteControlViewState())
     val state: StateFlow<RemoteControlViewState> = _state.asStateFlow()
 
-    private var serial: DeviceSerial? = null
-    private val requests = Channel<RemoteControlIntent>(Channel.UNLIMITED)
+    @Volatile private var serial: DeviceSerial? = null
+
+    private data class QueuedRemoteIntent(val targetSerial: DeviceSerial?, val intent: RemoteControlIntent)
+
+    private val requests = Channel<QueuedRemoteIntent>(Channel.UNLIMITED)
 
     init {
         scope.launch(dispatchers.io) {
@@ -58,30 +61,32 @@ class RemoteControlViewModel(
                 }
         }
         scope.launch(dispatchers.io) {
-            for (intent in requests) {
-                process(intent)
+            for (queued in requests) {
+                process(queued)
             }
         }
     }
 
     fun handle(intent: RemoteControlIntent) {
-        requests.trySend(intent)
+        requests.trySend(QueuedRemoteIntent(serial, intent))
     }
 
-    private suspend fun process(intent: RemoteControlIntent) {
-        when (intent) {
+    private suspend fun process(queued: QueuedRemoteIntent) {
+        when (val intent = queued.intent) {
             RemoteControlIntent.DismissError -> {
                 _state.update { it.copy(error = null) }
             }
             is RemoteControlIntent.Press -> {
-                val target = serial ?: return
+                val target = queued.targetSerial ?: return
+                if (target != serial) return
                 val result = transport.executeText(InputCommands.key(target, intent.key))
-                if (!isSuccess(result)) {
+                if (!isSuccess(result) && target == serial) {
                     _state.update { it.copy(error = formatError(result)) }
                 }
             }
             is RemoteControlIntent.Type -> {
-                val target = serial ?: return
+                val target = queued.targetSerial ?: return
+                if (target != serial) return
                 if (intent.text.isEmpty()) return
                 val textRequests =
                     try {
@@ -93,9 +98,10 @@ class RemoteControlViewModel(
                 _state.update { it.copy(busy = true) }
                 try {
                     for (request in textRequests) {
+                        if (target != serial) break
                         val result = transport.executeText(request)
                         if (!isSuccess(result)) {
-                            _state.update { it.copy(error = formatError(result)) }
+                            if (target == serial) _state.update { it.copy(error = formatError(result)) }
                             break
                         }
                     }

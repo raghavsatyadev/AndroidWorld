@@ -3,8 +3,11 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.files
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,13 +27,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.domain.files.RemoteEntry
 import io.github.raghavsatyadev.androidworld.core.domain.files.RemoteEntryType
 
-/** The folder's entries. Click selects one, the box adds to the selection, double-click opens. */
+/** The folder's entries. Click selects one, the box adds to the selection, double-click or Enter opens, Space toggles selection. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FileList(
@@ -40,29 +53,62 @@ internal fun FileList(
     onOpen: (RemoteEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier) {
-        items(entries, key = { it.name }) { entry ->
-            val isSelected = entry.name in selected
-            Row(
-                Modifier.fillMaxWidth()
-                    .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-                    .combinedClickable(onClick = { onSelect(entry.name, false) }, onDoubleClick = { onOpen(entry) })
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Checkbox(isSelected, onCheckedChange = { onSelect(entry.name, true) })
-                Icon(iconFor(entry), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    entry.name + (entry.linkTarget?.let { "  →  $it" } ?: ""),
-                    Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Meta(entry.size?.let(::humanSize).orEmpty(), 80)
-                Meta(entry.modified, 140)
-                Meta(entry.permissions, 100, mono = true)
-                Meta("${entry.owner}:${entry.group}", 150)
+    BoxWithConstraints(modifier) {
+        val showExtraColumns = maxWidth >= 800.dp
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(entries, key = { it.name }) { entry ->
+                val isSelected = entry.name in selected
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                        .focusable()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.Enter, Key.NumPadEnter -> {
+                                    onOpen(entry)
+                                    true
+                                }
+                                Key.Spacebar -> {
+                                    onSelect(entry.name, true)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                        .combinedClickable(
+                            role = Role.Button,
+                            onClickLabel = "Select ${entry.name}",
+                            onDoubleClick = { onOpen(entry) },
+                            onClick = { onSelect(entry.name, false) },
+                        )
+                        .semantics {
+                            this.selected = isSelected
+                            this.role = Role.Button
+                        }
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = { onSelect(entry.name, true) },
+                        modifier = Modifier.semantics { contentDescription = "Select ${entry.name}" },
+                    )
+                    Icon(iconFor(entry), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        entry.name + (entry.linkTarget?.let { "  →  $it" } ?: ""),
+                        Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Meta(entry.size?.let(::humanSize).orEmpty(), 80)
+                    Meta(entry.modified, 140)
+                    if (showExtraColumns) {
+                        Meta(entry.permissions, 100, mono = true)
+                        Meta("${entry.owner}:${entry.group}", 150)
+                    }
+                }
+                HorizontalDivider()
             }
-            HorizontalDivider()
         }
     }
 }

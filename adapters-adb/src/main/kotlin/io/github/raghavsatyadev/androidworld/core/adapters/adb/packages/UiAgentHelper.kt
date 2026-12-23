@@ -5,6 +5,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbTransport
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.layout.DeviceUiAgent
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiAgentCommand
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiAgentOutcomeUnknownException
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiAgentTreeParser
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNode
 import java.io.BufferedReader
@@ -62,37 +63,37 @@ class UiAgentHelper(
     private val socketSeq = AtomicInteger(0)
 
     override suspend fun readTree(serial: DeviceSerial): UiNode? {
-        val response = sendCommand(serial, UiAgentCommand.CMD_TREE) ?: return null
+        val response = sendCommand(serial, UiAgentCommand.CMD_TREE, idempotent = true) ?: return null
         return UiAgentTreeParser.parseTree(response)
     }
 
     override suspend fun screenshot(serial: DeviceSerial): ByteArray? {
-        val response = sendCommand(serial, UiAgentCommand.CMD_SHOT) ?: return null
+        val response = sendCommand(serial, UiAgentCommand.CMD_SHOT, idempotent = true) ?: return null
         return UiAgentTreeParser.parseScreenshot(response)
     }
 
     override suspend fun typeText(serial: DeviceSerial, text: String): Boolean {
-        val response = sendCommand(serial, UiAgentCommand.encodeTypeCommand(text)) ?: return false
+        val response = sendCommand(serial, UiAgentCommand.encodeTypeCommand(text), idempotent = false) ?: return false
         return UiAgentTreeParser.isOkResponse(response)
     }
 
     override suspend fun tap(serial: DeviceSerial, x: Int, y: Int): Boolean {
-        val response = sendCommand(serial, UiAgentCommand.encodeTapCommand(x, y)) ?: return false
+        val response = sendCommand(serial, UiAgentCommand.encodeTapCommand(x, y), idempotent = false) ?: return false
         return UiAgentTreeParser.isOkResponse(response)
     }
 
     override suspend fun longPress(serial: DeviceSerial, x: Int, y: Int, durationMs: Int): Boolean {
-        val response = sendCommand(serial, UiAgentCommand.encodeLongPressCommand(x, y, durationMs)) ?: return false
+        val response = sendCommand(serial, UiAgentCommand.encodeLongPressCommand(x, y, durationMs), idempotent = false) ?: return false
         return UiAgentTreeParser.isOkResponse(response)
     }
 
     override suspend fun swipe(serial: DeviceSerial, x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int): Boolean {
-        val response = sendCommand(serial, UiAgentCommand.encodeSwipeCommand(x1, y1, x2, y2, durationMs)) ?: return false
+        val response = sendCommand(serial, UiAgentCommand.encodeSwipeCommand(x1, y1, x2, y2, durationMs), idempotent = false) ?: return false
         return UiAgentTreeParser.isOkResponse(response)
     }
 
     override suspend fun pressKey(serial: DeviceSerial, keyCode: Int): Boolean {
-        val response = sendCommand(serial, UiAgentCommand.encodeKeyCommand(keyCode)) ?: return false
+        val response = sendCommand(serial, UiAgentCommand.encodeKeyCommand(keyCode), idempotent = false) ?: return false
         return UiAgentTreeParser.isOkResponse(response)
     }
 
@@ -117,30 +118,61 @@ class UiAgentHelper(
         scope.cancel()
     }
 
-    private suspend fun sendCommand(serial: DeviceSerial, command: String): String? {
+    private sealed interface ExchangeResult {
+        data class Replied(val line: String) : ExchangeResult
+        data object NotSent : ExchangeResult
+        data object SentNoReply : ExchangeResult
+    }
+
+    private suspend fun sendCommand(serial: DeviceSerial, command: String, idempotent: Boolean): String? {
         val lock = locks.computeIfAbsent(serial) { Mutex() }
         return lock.withLock {
-            // Try existing warm session first; if it died (device reboot/disconnect), start fresh once.
+            // Try existing warm session first; if it died before writing, start fresh once.
             sessions[serial]?.let { existing ->
                 existing.idleJob?.cancel()
-                val reply = exchange(existing, command)
-                if (reply != null) {
-                    scheduleIdleDisconnect(serial, existing)
-                    return@withLock reply
+                when (val res = exchange(existing, command)) {
+                    is ExchangeResult.Replied -> {
+                        scheduleIdleDisconnect(serial, existing)
+                        return@withLock res.line
+                    }
+                    ExchangeResult.SentNoReply -> {
+                        sessions.remove(serial)
+                        teardown(serial, existing)
+                        if (!idempotent) {
+                            throw UiAgentOutcomeUnknownException(
+                                "Command was sent to the device but no reply arrived in time; outcome unknown (not retried).",
+                            )
+                        }
+                    }
+                    ExchangeResult.NotSent -> {
+                        sessions.remove(serial)
+                        teardown(serial, existing)
+                    }
                 }
-                sessions.remove(serial)
-                teardown(serial, existing)
             }
             val fresh = startSession(serial, retryOnStaleDeployment = true) ?: return@withLock null
             sessions[serial] = fresh
-            val reply = exchange(fresh, command)
-            if (reply == null) {
-                sessions.remove(serial)
-                teardown(serial, fresh)
-            } else {
-                scheduleIdleDisconnect(serial, fresh)
+            when (val res = exchange(fresh, command)) {
+                is ExchangeResult.Replied -> {
+                    scheduleIdleDisconnect(serial, fresh)
+                    res.line
+                }
+                ExchangeResult.SentNoReply -> {
+                    sessions.remove(serial)
+                    teardown(serial, fresh)
+                    if (!idempotent) {
+                        throw UiAgentOutcomeUnknownException(
+                            "Command was sent to the device but no reply arrived in time; outcome unknown (not retried).",
+                        )
+                    }
+                    null
+                }
+                ExchangeResult.NotSent -> {
+                    sessions.remove(serial)
+                    teardown(serial, fresh)
+                    null
+                }
             }
-            reply
         }
     }
 
@@ -205,15 +237,22 @@ class UiAgentHelper(
         return Session(daemonJob, port, socket, reader, writer)
     }
 
-    private suspend fun exchange(session: Session, command: String): String? {
-        if (!session.daemonJob.isActive || session.socket.isClosed) return null
+    private suspend fun exchange(session: Session, command: String): ExchangeResult {
+        if (!session.daemonJob.isActive || session.socket.isClosed) return ExchangeResult.NotSent
         return withContext(ioDispatcher) {
-            runCatching {
+            try {
                 session.writer.write(command)
                 session.writer.write('\n'.code)
                 session.writer.flush()
-                session.reader.readLine()
-            }.getOrNull()
+            } catch (_: Exception) {
+                return@withContext ExchangeResult.NotSent
+            }
+            try {
+                val line = session.reader.readLine()
+                if (line != null) ExchangeResult.Replied(line) else ExchangeResult.SentNoReply
+            } catch (_: Exception) {
+                ExchangeResult.SentNoReply
+            }
         }
     }
 

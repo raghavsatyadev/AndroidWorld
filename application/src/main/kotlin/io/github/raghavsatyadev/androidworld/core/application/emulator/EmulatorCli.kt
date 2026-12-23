@@ -78,8 +78,22 @@ class EmulatorCli(
     suspend fun remove(avdId: String): CliResult = simple(listOf("emulator", "remove", avdId), 1.minutes)
 
     private suspend fun simple(args: List<String>, timeout: Duration): CliResult {
-        val (exit, out) = text(args, timeout) ?: return missing
-        return if (exit == 0) CliResult.Ok else CliResult.Failed(lastLine(out) ?: "The android CLI failed (exit $exit).")
+        val exe = executable() ?: return missing
+        val result = processes.executeBuffered(ProcessRequest(ProcessCommand(exe, args), timeout = timeout))
+        return when (val outcome = result.outcome) {
+            is ProcessOutcome.Completed -> if (outcome.exitCode == 0) {
+                CliResult.Ok
+            } else {
+                val out = listOf(result.stdout, result.stderr).joinToString("\n")
+                CliResult.Failed(lastLine(out) ?: "The android CLI failed (exit ${outcome.exitCode}).")
+            }
+            ProcessOutcome.TimedOut -> {
+                val mins = timeout.inWholeMinutes
+                val span = if (mins > 0) "$mins min" else "${timeout.inWholeSeconds} s"
+                CliResult.Failed("Timed out after $span.")
+            }
+            is ProcessOutcome.StartFailure -> CliResult.Failed(outcome.reason)
+        }
     }
 
     /** Exit code and combined output, or null when the CLI is missing. Timeouts and start failures read as exit -1. */

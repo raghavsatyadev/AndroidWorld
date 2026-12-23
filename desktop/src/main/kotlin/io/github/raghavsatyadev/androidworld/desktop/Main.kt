@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.res.painterResource
@@ -14,6 +15,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
+import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingPresentationState
+import io.github.raghavsatyadev.androidworld.desktop.confirm.ConfirmRequest
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.persistence.AppStore
 import io.github.raghavsatyadev.androidworld.desktop.ui.AndroidWorldTrayHost
@@ -33,7 +36,10 @@ import java.io.File
 import java.awt.SystemTray
 import java.lang.management.ManagementFactory
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One running copy per user; the lock and port files stay in `~/.androidworld` as before. */
 private val singleInstance = SingleInstance(File(System.getProperty("user.home"), ".androidworld"))
@@ -66,16 +72,23 @@ fun main(args: Array<String>) {
 
     application {
         val graph = remember { AppGraph() }
+        val appScope = rememberCoroutineScope()
         val mcpStatus by graph.mcp.status.collectAsState()
+        val recordingState by graph.recording.state.collectAsState()
+        val recordingActive = recordingState.presentationState is RecordingPresentationState.Starting ||
+            recordingState.presentationState is RecordingPresentationState.Recording ||
+            recordingState.presentationState is RecordingPresentationState.Stopping ||
+            recordingState.presentationState is RecordingPresentationState.Pulling ||
+            graph.recordingSessionManager.hasActiveRecording()
         val traySupported = remember { runCatching { SystemTray.isSupported() }.getOrDefault(false) }
+        var trayAdded by remember { mutableStateOf(false) }
         val appIcon = painterResource("app_icon.png")
         var themeMode by remember { mutableStateOf(graph.store.savedThemeMode()) }
         var windowVisible by remember { mutableStateOf(true) }
+        var quitting by remember { mutableStateOf(false) }
 
-        fun quitApp() {
-            graph.dispose()
-            singleInstance.release()
-            exitApplication()
+        LaunchedEffect(windowVisible) {
+            graph.windowVisible.value = windowVisible
         }
 
         fun showWindow() {
@@ -83,16 +96,45 @@ fun main(args: Array<String>) {
             showRequests.tryEmit(Unit)
         }
 
+        fun quitApp() {
+            if (quitting) return
+            quitting = true
+            appScope.launch {
+                if (graph.recordingSessionManager.hasActiveRecording()) {
+                    showWindow()
+                    val proceed = graph.confirmations.ask(
+                        ConfirmRequest(
+                            title = "Recording in progress",
+                            message = "A screen recording is still running. Stop it and save the video before quitting?",
+                            confirmLabel = "Stop & Quit",
+                        ),
+                    )
+                    if (!proceed) {
+                        quitting = false
+                        return@launch
+                    }
+                    withContext(Dispatchers.IO) { graph.recordingSessionManager.stopAllAndWait() }
+                }
+                withContext(Dispatchers.IO) {
+                    graph.dispose()
+                    singleInstance.release()
+                }
+                exitApplication()
+            }
+        }
+
         AndroidWorldTrayHost(
             mcpStatus = mcpStatus,
             darkTheme = themeMode.isDark,
+            recordingActive = recordingActive,
+            onTrayAvailable = { trayAdded = it },
             onShowWindow = ::showWindow,
             onQuit = ::quitApp,
         )
 
         Window(
             onCloseRequest = {
-                if (traySupported) {
+                if (traySupported && trayAdded) {
                     windowVisible = false
                 } else {
                     quitApp()
@@ -157,17 +199,13 @@ private fun runHeadlessMcp(args: Array<String>) {
         return
     }
 
-    val requestedAccess = when {
-        args.any { it.equals("--mcp=read-only", ignoreCase = true) || it.equals("--mcp=readonly", ignoreCase = true) } ->
-            McpAccess.ReadOnly
-        else -> McpAccess.FullControl
-    }
+    val explicitReadOnly = args.any { it.equals("--mcp=read-only", ignoreCase = true) || it.equals("--mcp=readonly", ignoreCase = true) }
 
     val graph = AppGraph()
-    if (graph.mcp.access() == McpAccess.Off) {
-        graph.mcp.setAccess(requestedAccess)
-    } else {
-        graph.mcp.apply()
+    when {
+        explicitReadOnly -> graph.mcp.setSessionAccess(McpAccess.ReadOnly)
+        graph.mcp.access() == McpAccess.Off -> graph.mcp.setSessionAccess(McpAccess.FullControl)
+        else -> graph.mcp.apply()
     }
 
     Runtime.getRuntime().addShutdownHook(

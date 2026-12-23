@@ -3,6 +3,12 @@ package io.github.raghavsatyadev.androidworld.core.domain.layout
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 
 /**
+ * Thrown when a non-idempotent UI action (tap, swipe, type, key) was sent to the on-device helper
+ * but no reply arrived (e.g. socket read timeout). Callers must NOT retry or fall back to adb input.
+ */
+class UiAgentOutcomeUnknownException(message: String) : Exception(message)
+
+/**
  * Fast on-device UI automation port backed by the pushed `app_process` helper (`UiAgentMain`).
  *
  * Returning `null` from [readTree] or `false` from [typeText] means the helper was unavailable or

@@ -79,13 +79,17 @@ internal fun ToolPathFieldContent(
     value: String,
     onValueChange: (String) -> Unit,
     outcome: DiscoveryOutcome?,
+    validationError: String? = null,
     onHelp: () -> Unit,
 ) {
     val found = (outcome as? DiscoveryOutcome.Found)?.tool
-    val (status, isError) = outcome?.describe() ?: ("Detecting…" to false)
+    val (detectedStatus, detectedError) = outcome?.describe() ?: ("Detecting…" to false)
+    val status = validationError ?: detectedStatus
+    val isError = validationError != null || detectedError
     OutlinedTextField(
         value, onValueChange,
         label = { Text(label) },
+        isError = validationError != null,
         placeholder = found?.takeIf { it.source != ToolSource.ConfiguredPath }?.let { { Text(java.io.File(it.path.value).path) } },
         supportingText = {
             Text(

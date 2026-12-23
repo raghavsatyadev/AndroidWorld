@@ -41,7 +41,7 @@ private class TestDispatcherProviderFixture(dispatcher: CoroutineDispatcher) : D
     override val main = dispatcher
 }
 
-private val FIXED_CLOCK = object : kotlinx.datetime.Clock {
+private val FIXED_CLOCK = object : kotlin.time.Clock {
     override fun now(): Instant = Instant.parse("2026-09-02T10:15:30Z")
 }
 

@@ -7,8 +7,10 @@ object CsvFormat {
         table.rows.forEach { appendRow(it) }
     }
 
-    fun field(value: String): String =
-        if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
+    fun field(value: String): String {
+        val safe = if (value.startsWith("=") || value.startsWith("@")) "'$value" else value
+        return if (safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
+    }
 
     private fun StringBuilder.appendRow(cells: List<String>) {
         cells.joinTo(this, ",") { field(it) }

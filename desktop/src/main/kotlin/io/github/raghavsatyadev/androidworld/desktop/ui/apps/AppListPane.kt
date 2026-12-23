@@ -2,7 +2,7 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
@@ -68,7 +69,7 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
                 label = { Text("System apps") },
             )
             Text(
-                "${state.rows.size} apps",
+                "${state.rows.size} ${if (state.rows.size == 1) "app" else "apps"}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f).padding(start = 12.dp),
@@ -105,7 +106,7 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
 private fun AppRow(row: AppsRow, onIntent: (AppsIntent) -> Unit) {
     ListItem(
         modifier = Modifier.sharedContainer(appContainerKey(row.packageName)).fillMaxWidth().clip(MaterialTheme.shapes.large)
-            .clickable { onIntent(AppsIntent.SelectPackage(row.packageName)) },
+            .selectable(selected = row.isSelected, role = Role.Tab) { onIntent(AppsIntent.SelectPackage(row.packageName)) },
         colors = ListItemDefaults.colors(
             containerColor = if (row.isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
         ),

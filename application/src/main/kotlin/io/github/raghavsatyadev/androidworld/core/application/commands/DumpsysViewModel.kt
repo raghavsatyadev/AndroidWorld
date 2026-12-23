@@ -6,6 +6,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceCommandCon
 import io.github.raghavsatyadev.androidworld.core.domain.dispatch.DispatcherProvider
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +59,7 @@ class DumpsysViewModel(
     val state: StateFlow<DumpsysState> = _state.asStateFlow()
 
     private var listJob: Job? = null
+    @Volatile
     private var dumpJob: Job? = null
     private var searchJob: Job? = null
 
@@ -103,19 +105,22 @@ class DumpsysViewModel(
         val serial = serial() ?: return
         dumpJob?.cancel()
         _state.update { it.copy(service = service, dumping = true, dumpError = null, lines = emptyList(), visible = emptyList()) }
-        dumpJob = scope.launch(dispatchers.io) {
+        lateinit var myJob: Job
+        myJob = scope.launch(dispatchers.io, start = CoroutineStart.LAZY) {
             try {
                 when (val result = runner.run(serial, DumpsysServices.dump(service), 90.seconds)) {
                     is ShellResult.Ran -> {
                         val lines = (result.stdout.ifBlank { result.stderr }).trimEnd().lines()
-                        _state.update { it.copy(lines = lines, visible = matching(lines, it.search)) }
+                        _state.update { if (dumpJob === myJob) it.copy(lines = lines, visible = matching(lines, it.search)) else it }
                     }
-                    is ShellResult.Failed -> _state.update { it.copy(dumpError = result.reason) }
+                    is ShellResult.Failed -> _state.update { if (dumpJob === myJob) it.copy(dumpError = result.reason) else it }
                 }
             } finally {
-                _state.update { it.copy(dumping = false) }
+                if (dumpJob === myJob) _state.update { it.copy(dumping = false) }
             }
         }
+        dumpJob = myJob
+        myJob.start()
     }
 
     private fun search(query: String) {

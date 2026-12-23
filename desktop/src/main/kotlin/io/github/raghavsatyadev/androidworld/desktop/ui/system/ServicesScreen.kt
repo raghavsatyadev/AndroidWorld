@@ -41,6 +41,7 @@ import io.github.raghavsatyadev.androidworld.core.application.sysconfig.ServiceR
 import io.github.raghavsatyadev.androidworld.core.application.sysconfig.ServicesIntent
 import io.github.raghavsatyadev.androidworld.core.application.sysconfig.ServicesState
 import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.SystemService
+import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
@@ -116,7 +117,7 @@ private fun ServiceColumn(state: ServicesState, onIntent: (ServicesIntent) -> Un
             RefreshButton { onIntent(ServicesIntent.Load) }
         }
         Text(
-            "${state.shown.size} services on ${state.serial} · ${state.rows.count { it.dumpable }} dumpable",
+            "${countLabel(state.shown.size, "service")} on ${state.serial} · ${state.rows.count { it.dumpable }} dumpable",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -169,7 +170,7 @@ private fun ServiceDump(state: ServicesState, onIntent: (ServicesIntent) -> Unit
                 LoadingIndicator(Modifier.size(32.dp))
                 OutlinedButton(onClick = { onIntent(ServicesIntent.Cancel) }) { Text("Cancel") }
             } else if (state.lines.isNotEmpty()) {
-                Text("${state.visible.size} of ${state.lines.size} lines", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${state.visible.size} of ${countLabel(state.lines.size, "line")}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SysSearchField(state.search, "Search this dump", Modifier.fillMaxWidth()) { onIntent(ServicesIntent.SearchDump(it)) }

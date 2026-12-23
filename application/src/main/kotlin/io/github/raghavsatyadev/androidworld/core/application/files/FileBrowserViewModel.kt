@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The device file browser: one folder at a time, with breadcrumbs, multi-select, pull to a local
@@ -37,6 +39,7 @@ class FileBrowserViewModel(
 
     private var listJob: Job? = null
     private var opJob: Job? = null
+    private val opId = AtomicLong(0L)
 
     init {
         scope.launch(dispatchers.io) {
@@ -47,6 +50,7 @@ class FileBrowserViewModel(
             .distinctUntilChanged()
             .onEach { serial ->
                 listJob?.cancel()
+                opId.incrementAndGet()
                 opJob?.cancel()
                 _state.update {
                     FileBrowserState(serial = serial?.value, pullFolder = it.pullFolder)
@@ -71,6 +75,9 @@ class FileBrowserViewModel(
             FileBrowserIntent.DeleteSelected -> deleteSelected()
             is FileBrowserIntent.SetPullFolder -> _state.update { it.copy(pullFolder = intent.path.trim()) }
             is FileBrowserIntent.SetScope -> setScope(intent.packageName?.trim()?.ifEmpty { null })
+            FileBrowserIntent.CancelOperation -> {
+                opJob?.cancel()
+            }
             FileBrowserIntent.DismissMessage -> _state.update { it.copy(message = null) }
         }
     }
@@ -136,7 +143,7 @@ class FileBrowserViewModel(
             _state.update { it.copy(message = FileBrowserMessage(e.message ?: "Not a package name.", isError = true)) }
             return
         }
-        _state.update { it.copy(scope = next, entries = emptyList(), selected = emptySet(), message = null) }
+        _state.update { it.copy(scope = next, path = next.home, loading = true, entries = emptyList(), selected = emptySet(), message = null) }
         load(next.home)
     }
 
@@ -147,6 +154,14 @@ class FileBrowserViewModel(
             return
         }
         operation("Pulling ${count(entries.size)}", refresh = false) { serial, scope, path ->
+            val duplicates = entries.map { it.name }.filter { File(folder, it).exists() }
+            if (duplicates.isNotEmpty()) {
+                _state.update { it.copy(busy = "Waiting for confirmation") }
+                val title = "Replace ${count(duplicates.size)} in $folder?"
+                val detail = duplicates.joinToString("\n") + "\n\nExisting files with these names will be overwritten."
+                if (!confirm(title, detail)) return@operation null
+                _state.update { it.copy(busy = "Pulling ${count(entries.size)}") }
+            }
             val errors = entries.mapNotNull { entry ->
                 files.pull(serial, scope, RemotePath.child(path, entry.name), entry.canOpen, folder)
             }
@@ -156,7 +171,17 @@ class FileBrowserViewModel(
 
     private fun push(items: List<LocalItem>) {
         if (items.isEmpty()) return
+        val existingNames = _state.value.entries.map { it.name }.toSet()
         operation("Pushing ${count(items.size)}") { serial, scope, path ->
+            val duplicates = items.map { it.name }.filter { it in existingNames }.distinct()
+            if (duplicates.isNotEmpty()) {
+                _state.update { it.copy(busy = "Waiting for confirmation") }
+                val title = "Replace ${count(duplicates.size)} on ${serial.value}?"
+                val detail = duplicates.map { RemotePath.child(path, it) }.joinToString("\n") +
+                    "\n\nExisting files with these names will be overwritten."
+                if (!confirm(title, detail)) return@operation null
+                _state.update { it.copy(busy = "Pushing ${count(items.size)}") }
+            }
             val errors = items.mapNotNull { files.push(serial, scope, it, path) }
             report(errors, "Pushed ${count(items.size - errors.size)} to $path")
         }
@@ -201,16 +226,25 @@ class FileBrowserViewModel(
         block: suspend (DeviceSerial, FileScope, String) -> FileBrowserMessage?,
     ) {
         val serial = serial() ?: return
-        if (_state.value.busy != null) return
         val snapshot = _state.value
+        if (snapshot.busy != null || snapshot.loading) return
+        val myOpId = opId.incrementAndGet()
         _state.update { it.copy(busy = label, message = null) }
         opJob = scope.launch(dispatchers.io) {
             try {
                 val message = block(serial, snapshot.scope, snapshot.path)
-                _state.update { it.copy(message = message ?: it.message) }
+                val now = _state.value
+                if (opId.get() == myOpId && now.serial == serial.value) {
+                    _state.update { it.copy(message = message ?: it.message) }
+                }
             } finally {
-                _state.update { it.copy(busy = null) }
-                if (refresh) load(snapshot.path, keepSelection = true)
+                val now = _state.value
+                if (opId.get() == myOpId) {
+                    _state.update { it.copy(busy = null) }
+                    if (refresh && now.serial == serial.value && now.scope == snapshot.scope && now.path == snapshot.path) {
+                        load(snapshot.path, keepSelection = true)
+                    }
+                }
             }
         }
     }

@@ -26,8 +26,11 @@ import io.github.raghavsatyadev.androidworld.core.domain.recording.RecordingSess
 import io.github.raghavsatyadev.androidworld.core.domain.recording.RecordingStartOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.recording.ScrcpyRecording
 import io.github.raghavsatyadev.androidworld.core.domain.time.MonotonicClock
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +50,7 @@ import kotlin.time.Clock
  * recording; the recording itself is deliberately unbounded ([AdbTransport.executeStream] with no
  * timeout) since only a graceful [RecordingSessionManager.stop] or ADB's own maximum-duration
  * auto-completion should end it. */
-val DEFAULT_RECORDING_PULL_TIMEOUT: Duration = 30.seconds
+val DEFAULT_RECORDING_PULL_TIMEOUT: Duration = 5.minutes
 val DEFAULT_RECORDING_CLEANUP_TIMEOUT: Duration = 10.seconds
 
 /** How long scrcpy gets to write the MP4's index after its server is stopped, before it is killed. */
@@ -111,12 +114,39 @@ class RecordingSessionManager(
 
     private class SessionEntry(initial: RecordingSessionState) {
         val state = MutableStateFlow(initial)
-        var job: Job? = null
+        @Volatile var job: Job? = null
         /** The `scid` of the scrcpy server this session records from, once it has been seen. */
-        var scrcpyServerId: String? = null
+        @Volatile var scrcpyServerId: String? = null
+        @Volatile var isScrcpy: Boolean = false
+        @Volatile var serverFinderJob: Job? = null
+        @Volatile var killedWithoutGracefulStop: Boolean = false
     }
 
-    private val sessions = mutableMapOf<DeviceSerial, SessionEntry>()
+    private val sessions = ConcurrentHashMap<DeviceSerial, SessionEntry>()
+
+    /** True when any device has an active recording (starting, recording, stopping, or pulling). */
+    fun hasActiveRecording(): Boolean = sessions.values.any { entry ->
+        when (entry.state.value) {
+            is RecordingSessionState.Starting,
+            is RecordingSessionState.Recording,
+            is RecordingSessionState.Stopping,
+            is RecordingSessionState.Pulling,
+            -> true
+            else -> false
+        }
+    }
+
+    /** Stops every active recording gracefully and waits for its file to finish saving. */
+    suspend fun stopAllAndWait() {
+        val activeSerials = sessions.entries.mapNotNull { (serial, entry) ->
+            when (entry.state.value) {
+                is RecordingSessionState.Starting, is RecordingSessionState.Recording -> serial
+                else -> null
+            }
+        }
+        activeSerials.forEach { stop(it) }
+        sessions.values.mapNotNull { it.job }.forEach { runCatching { it.join() } }
+    }
 
     /** The current session state for [serial], created (as [RecordingSessionState.Idle]) on first
      * access — always the same [StateFlow] instance for a given serial across calls. */
@@ -158,15 +188,26 @@ class RecordingSessionManager(
         }
 
         entry.state.value = RecordingSessionState.Stopping(serial)
-        val job = entry.job
-        val serverId = entry.scrcpyServerId
-        if (job == null || serverId == null) {
-            job?.cancel()
+        val job = entry.job ?: return
+        if (!entry.isScrcpy) {
+            job.cancel()
             return
         }
         scope.launch(dispatchers.default) {
+            if (entry.scrcpyServerId == null) {
+                withTimeoutOrNull(5.seconds) { entry.serverFinderJob?.join() }
+            }
+            val serverId = entry.scrcpyServerId
+            if (serverId == null) {
+                entry.killedWithoutGracefulStop = true
+                job.cancel()
+                return@launch
+            }
             shell(serial, ScrcpyRecording.stopServer(serverId))
-            if (withTimeoutOrNull(SCRCPY_RECORDING_STOP_GRACE_PERIOD) { job.join() } == null) job.cancel()
+            if (withTimeoutOrNull(SCRCPY_RECORDING_STOP_GRACE_PERIOD) { job.join() } == null) {
+                entry.killedWithoutGracefulStop = true
+                job.cancel()
+            }
         }
     }
 
@@ -267,7 +308,10 @@ class RecordingSessionManager(
         )
         var outcome: ProcessOutcome? = null
         var firstError: String? = null
+        entry.isScrcpy = true
         entry.scrcpyServerId = null
+        entry.serverFinderJob = null
+        entry.killedWithoutGracefulStop = false
         val serversBefore = scrcpyServerIds(serial)
         try {
             entry.state.value = RecordingSessionState.Recording(serial, monotonicClock.markNow())
@@ -275,6 +319,7 @@ class RecordingSessionManager(
                 val finder = serversBefore?.let { before ->
                     launch { entry.scrcpyServerId = findNewServer(serial, before) }
                 }
+                entry.serverFinderJob = finder
                 executor.execute(request).collect { event ->
                     if (firstError == null) firstError = scrcpyErrorMessage(event)
                     if (event is ProcessEvent.Completed) outcome = event.outcome
@@ -287,6 +332,9 @@ class RecordingSessionManager(
             // The executor has already stopped scrcpy (with its grace period) by the time this runs.
             withContext(NonCancellable) { finishScrcpyRecording(serial, entry, target, outcome, firstError) }
             throw cancellation
+        } finally {
+            entry.isScrcpy = false
+            entry.serverFinderJob = null
         }
     }
 
@@ -297,17 +345,47 @@ class RecordingSessionManager(
         outcome: ProcessOutcome?,
         firstError: String?,
     ) {
-        if (target.size() >= MIN_RECORDING_BYTES) {
+        val playable = target.size() >= MIN_RECORDING_BYTES &&
+            (!entry.killedWithoutGracefulStop || hasMp4MoovAtom(target.writablePath))
+        if (playable) {
             entry.state.value = RecordingSessionState.Saved(serial, target.commit())
             return
         }
         target.discard()
-        val reason = firstError?.let { "scrcpy: $it" } ?: when (outcome) {
-            is ProcessOutcome.StartFailure -> "scrcpy could not start: ${outcome.reason}"
-            is ProcessOutcome.Completed -> "scrcpy exited with code ${outcome.exitCode} before recording anything"
+        val reason = when {
+            entry.killedWithoutGracefulStop -> "scrcpy was stopped before it could finalize the video file"
+            firstError != null -> "scrcpy: $firstError"
+            outcome is ProcessOutcome.StartFailure -> "scrcpy could not start: ${outcome.reason}"
+            outcome is ProcessOutcome.Completed -> "scrcpy exited with code ${outcome.exitCode} before recording anything"
             else -> "scrcpy stopped before recording anything"
         }
         entry.state.value = RecordingSessionState.Error(serial, RecordingSessionError.StartFailure(reason))
+    }
+
+    private fun hasMp4MoovAtom(path: String?): Boolean {
+        val file = path?.let(::File)?.takeIf { it.isFile } ?: return false
+        val needle = byteArrayOf('m'.code.toByte(), 'o'.code.toByte(), 'o'.code.toByte(), 'v'.code.toByte())
+        return runCatching {
+            file.inputStream().use { input ->
+                val buf = ByteArray(65_536)
+                var prev = ByteArray(0)
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    val window = ByteArray(prev.size + read)
+                    System.arraycopy(prev, 0, window, 0, prev.size)
+                    System.arraycopy(buf, 0, window, prev.size, read)
+                    for (i in 0..(window.size - needle.size)) {
+                        if (window[i] == needle[0] && window[i + 1] == needle[1] && window[i + 2] == needle[2] && window[i + 3] == needle[3]) {
+                            return@use true
+                        }
+                    }
+                    val keep = minOf(3, window.size)
+                    prev = window.copyOfRange(window.size - keep, window.size)
+                }
+                false
+            }
+        }.getOrDefault(false)
     }
 
     /** scrcpy reports failures as `ERROR: <message>` lines (on stderr, or stdout on some builds). */
@@ -352,7 +430,10 @@ class RecordingSessionManager(
                 serial,
                 RecordingSessionError.PullFailure(
                     reason = describePullFailure(pullOutcome, bytesWritten),
-                    remoteFileRemaining = pullOutcome is AdbOutcome.Completed,
+                    remoteFileRemaining = pullOutcome is AdbOutcome.Completed ||
+                        pullOutcome is AdbOutcome.TimedOut ||
+                        pullOutcome is AdbOutcome.Cancelled ||
+                        pullOutcome is AdbOutcome.TransportFailure,
                 ),
             )
             // Deliberately no remote cleanup here: the local copy was never confirmed, so the remote

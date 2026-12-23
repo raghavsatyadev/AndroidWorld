@@ -50,23 +50,39 @@ private data class PrefDraft(val originalKey: String?, val key: String, val type
 
 /** One SharedPreferences file: entries edited locally, written back (app stopped first) on Save. */
 @Composable
-fun PrefsEditor(prefs: PrefsEditorState, onIntent: (AppDetailsIntent) -> Unit) {
+fun PrefsEditor(prefs: PrefsEditorState, deviceDisconnected: Boolean = false, onIntent: (AppDetailsIntent) -> Unit) {
     var draft by remember(prefs.fileName) { mutableStateOf<PrefDraft?>(null) }
     Column(Modifier.fillMaxSize()) {
         EditorBar(
-            title = prefs.fileName, dirty = prefs.dirty, saving = prefs.saving,
-            onSave = { onIntent(AppDetailsIntent.SavePrefs) }, onRevert = { onIntent(AppDetailsIntent.RevertPrefs) },
+            title = prefs.fileName,
+            dirty = prefs.dirty,
+            saving = prefs.saving,
+            canSave = !prefs.readFailed && !deviceDisconnected,
+            subtitleOverride = if (deviceDisconnected) "Device disconnected — reconnect to save" else null,
+            onSave = { onIntent(AppDetailsIntent.SavePrefs) },
+            onRevert = { onIntent(AppDetailsIntent.RevertPrefs) },
             extra = {
                 Hint("Add entry") {
-                    IconButton(onClick = { draft = PrefDraft(null, "", PrefType.Text, "") }, enabled = !prefs.loading) { Icon(Icons.Filled.Add, "Add entry") }
+                    IconButton(
+                        onClick = { draft = PrefDraft(null, "", PrefType.Text, "") },
+                        enabled = !prefs.loading && !prefs.readFailed,
+                    ) { Icon(Icons.Filled.Add, "Add entry") }
                 }
             },
         )
-        AnimatedVisibility(prefs.error != null, enter = reveal(), exit = conceal()) {
+        AnimatedVisibility(prefs.error != null && !prefs.readFailed, enter = reveal(), exit = conceal()) {
             Text(prefs.error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
         }
         when {
             prefs.loading -> EmptyState("Reading ${prefs.fileName}…", loading = true)
+            prefs.readFailed -> Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(prefs.error ?: "Could not read ${prefs.fileName}", color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { onIntent(AppDetailsIntent.OpenPrefs(prefs.fileName)) }) { Text("Retry") }
+            }
             prefs.entries.isEmpty() -> EmptyState("This file has no entries")
             else -> LazyColumn(contentPadding = PaddingValues(8.dp)) {
                 items(prefs.entries, key = { it.key }) { entry ->

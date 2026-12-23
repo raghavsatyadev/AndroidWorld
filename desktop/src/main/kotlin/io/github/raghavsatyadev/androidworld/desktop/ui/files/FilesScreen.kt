@@ -101,8 +101,9 @@ fun FilesScreenContent(state: FileBrowserState, onIntent: (FileBrowserIntent) ->
             }
         }
         if (state.unreadable.isNotEmpty()) {
+            val n = state.unreadable.size
             Text(
-                "${state.unreadable.size} entries could not be read.",
+                "$n ${if (n == 1) "entry" else "entries"} could not be read.",
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

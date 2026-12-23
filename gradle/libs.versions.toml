@@ -2,9 +2,9 @@
 # com.github.raghavsatyadev.AppKit:catalog). Only AndroidWorld-specific entries live here.
 
 [versions]
-kotest = "6.2.7"
-ddmlib = "32.6.0-alpha08"
-r8 = "9.7.0-alpha01"
+kotest = "6.3.0"
+ddmlib = "32.7.0-alpha01"
+r8 = "9.7.0-alpha04"
 sqlite-jdbc = "3.55.0.0"
 grpc = "1.86.0"
 protobuf = "5.38.0-RC1"
@@ -12,7 +12,7 @@ protobuf-plugin = "0.10.1"
 
 [libraries]
 jcodec = { module = "org.jcodec:jcodec", version = "0.2.5" }
-zxing-core = { module = "com.google.zxing:core", version = "3.5.4" }
+zxing-core = { module = "com.google.zxing:core", version = "3.6.0" }
 ddmlib = { module = "com.android.tools.ddms:ddmlib", version.ref = "ddmlib" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 r8 = { module = "com.android.tools:r8", version.ref = "r8" }

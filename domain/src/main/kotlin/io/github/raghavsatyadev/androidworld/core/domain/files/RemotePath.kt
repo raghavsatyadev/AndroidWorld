@@ -37,7 +37,27 @@ object RemotePath {
     fun isValidName(name: String): Boolean = name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\u0000' !in name
 
     /** Folders that must never be deleted or renamed from the browser. */
-    fun isProtected(path: String): Boolean = normalize(path) in PROTECTED
+    fun isProtected(path: String): Boolean {
+        val normalized = normalize(path)
+        if (normalized in PROTECTED) return true
+        // Protect /data/data/<pkg> itself (the app's data root), while allowing edits inside it.
+        if (normalized.startsWith("/data/data/") && '/' !in normalized.removePrefix("/data/data/")) return true
+        return false
+    }
 
-    private val PROTECTED = setOf("/", "/data", "/system", "/vendor", "/product", "/sdcard", "/storage", "/storage/emulated", "/storage/emulated/0")
+    private val PROTECTED = setOf(
+        "/",
+        "/data",
+        "/data/data",
+        "/data/local/tmp",
+        "/system",
+        "/vendor",
+        "/product",
+        "/sdcard",
+        "/sdcard/Android",
+        "/storage",
+        "/storage/emulated",
+        "/storage/emulated/0",
+        "/storage/self/primary",
+    )
 }

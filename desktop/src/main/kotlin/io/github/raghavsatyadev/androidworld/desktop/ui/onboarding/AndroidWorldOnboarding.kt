@@ -25,6 +25,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolSource
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolVersion
 import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackSeverity
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
@@ -143,9 +144,10 @@ fun AndroidWorldOnboarding(
     onCopyMcpSnippet = {
       val snippet = graph.mcp.configSnippet()
       if (snippet != null) {
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(snippet), null)
-        mcpSnippetCopied = true
-        graph.toast("MCP settings copied", FeedbackSeverity.Success)
+        if (copyTextSafely(snippet) { graph.toast(it, FeedbackSeverity.Error) }) {
+          mcpSnippetCopied = true
+          graph.toast("MCP settings copied", FeedbackSeverity.Success)
+        }
       } else {
         graph.toast("Turn on the MCP server first", FeedbackSeverity.Warning)
       }

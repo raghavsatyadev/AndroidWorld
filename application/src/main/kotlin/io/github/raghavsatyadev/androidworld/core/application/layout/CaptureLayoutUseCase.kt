@@ -73,15 +73,13 @@ class CaptureLayoutUseCase(
         return LayoutCapture.Captured(ScreenImage(png, density), source)
     }
 
-    suspend fun snapshot(serial: DeviceSerial): LayoutCapture<LayoutSnapshot> = coroutineScope {
-        val screenshot = async { screenshot(serial) }
+    suspend fun snapshot(serial: DeviceSerial): LayoutCapture<LayoutSnapshot> =
         when (val hierarchy = hierarchy(serial)) {
-            is LayoutCapture.Failed -> hierarchy.also { screenshot.cancel() }
-            is LayoutCapture.Captured -> screenshot.await()
+            is LayoutCapture.Failed -> hierarchy
+            is LayoutCapture.Captured -> screenshot(serial)
                 ?.let { (png, image) -> LayoutCapture.Captured(LayoutSnapshot(png, hierarchy.value), "tree: ${hierarchy.source}, image: $image") }
                 ?: LayoutCapture.Failed("Could not take the screenshot.")
         }
-    }
 
     /** The PNG and the tool that took it. */
     private suspend fun screenshot(serial: DeviceSerial): Pair<ByteArray, String>? {

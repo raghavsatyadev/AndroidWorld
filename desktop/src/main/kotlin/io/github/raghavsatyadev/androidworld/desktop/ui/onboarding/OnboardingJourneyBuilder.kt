@@ -14,6 +14,8 @@ import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBa
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
+import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
+import io.github.raghavsatyadev.androidworld.desktop.mirror.findScrcpyServer
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingFeature
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingMedia
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingSetupItem
@@ -175,7 +177,7 @@ private fun agentStep(
           title = "MCP server",
           subtitle =
             if (mcp.running) {
-              "Running at ${mcp.url} with ${mcp.toolCount} tools."
+              "Running at ${mcp.url} with ${countLabel(mcp.toolCount, "tool")}."
             } else {
               "Gives agents full control of the device. You can limit it to read-only or turn it off later."
             },
@@ -234,6 +236,7 @@ private fun mirrorStep(
   onTestCapture: () -> Unit,
 ): OnboardingStep.SetupStep {
   val scrcpy = env.scrcpyFound
+  val scrcpyServerFound = scrcpy?.let { findScrcpyServer(it.tool.path.value) != null } == true
   val device = env.onlineDevice
   return OnboardingStep.SetupStep(
     id = "mirror_setup",
@@ -246,13 +249,19 @@ private fun mirrorStep(
           id = "scrcpy_binary",
           title = "scrcpy",
           subtitle =
-            scrcpy?.let { "Version ${it.tool.version}, ${it.tool.path.value}" }
-              ?: "Not found. Install it to mirror the screen, then check again.",
+            when {
+              scrcpy != null && scrcpyServerFound ->
+                "Version ${scrcpy.tool.version}, ${scrcpy.tool.path.value}"
+              scrcpy != null ->
+                "Found ${scrcpy.tool.path.value}, but scrcpy-server is missing. Set SCRCPY_SERVER_PATH or reinstall scrcpy 3+."
+              else -> "Not found. Install it to mirror the screen, then check again."
+            },
           actionLabel = "Check again",
           status =
             when {
               env.scrcpyScanning -> OnboardingSetupStatus.InProgress
-              scrcpy != null -> OnboardingSetupStatus.Completed
+              scrcpy != null && scrcpyServerFound -> OnboardingSetupStatus.Completed
+              scrcpy != null -> OnboardingSetupStatus.NeedsAttention("scrcpy-server missing")
               else -> OnboardingSetupStatus.Pending
             },
           icon = Icons.Outlined.ScreenShare,
@@ -308,7 +317,7 @@ private fun readyStep(env: OnboardingEnvironmentState): OnboardingStep.ReadyStep
         ),
         OnboardingSummaryHighlight(
           label = "MCP server",
-          value = if (env.mcpStatus.running) "On, ${env.mcpStatus.toolCount} tools" else "Off",
+          value = if (env.mcpStatus.running) "On, ${countLabel(env.mcpStatus.toolCount, "tool")}" else "Off",
           icon = Icons.Outlined.Hub,
         ),
         OnboardingSummaryHighlight(
@@ -326,7 +335,7 @@ private fun deviceSubtitle(bar: DeviceBarViewState): String =
     DeviceBarPresentation.Loading -> "Looking for USB, Wi-Fi and emulator devices."
     DeviceBarPresentation.NoDevice -> "Nothing connected yet."
     is DeviceBarPresentation.SelectDevice ->
-      "${p.deviceCount} devices found. Choose one in the panel."
+      "${countLabel(p.deviceCount, "device")} found. Choose one in the panel."
     is DeviceBarPresentation.Online -> "${p.device.displayName} (${p.device.serial.value})"
     is DeviceBarPresentation.Unauthorized -> p.device.displayName
     is DeviceBarPresentation.Offline -> p.device.displayName

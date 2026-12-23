@@ -59,6 +59,8 @@ class McpServerCore(
     private val serverVersion: String,
     private val now: () -> Long = System::currentTimeMillis,
     private val newSessionId: () -> String = { java.util.UUID.randomUUID().toString() },
+    private val onSessionEnded: (String) -> Unit = {},
+    private val onAllSessionsEnded: () -> Unit = {},
 ) {
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, McpSession>()
     private val disconnected = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -68,13 +70,20 @@ class McpServerCore(
 
     fun endSession(id: String) {
         sessions.remove(id)
+        onSessionEnded(id)
     }
 
-    fun endAllSessions() = sessions.clear()
+    fun endAllSessions() {
+        sessions.clear()
+        onAllSessionsEnded()
+    }
 
     /** Ends [id] from the app side: its next request gets HTTP 404, so the agent starts a new session. */
     fun disconnect(id: String) {
-        if (sessions.remove(id) != null) disconnected += id
+        if (sessions.remove(id) != null) {
+            disconnected += id
+            onSessionEnded(id)
+        }
     }
 
     /** Tools an agent sees at [level]: everything in Full control, read tools in Read only, none when Off. */
@@ -91,6 +100,9 @@ class McpServerCore(
         } catch (error: Exception) {
             return McpReply(error(JsonNull, PARSE_ERROR, "Parse error: ${error.message}").toString())
         }
+        if (sessionId != null && !sessions.containsKey(sessionId) && !isInitializeRequest(parsed)) {
+            return McpReply(null, sessionGone = true)
+        }
         return when (parsed) {
             is JsonArray -> {
                 var created: String? = null
@@ -101,6 +113,12 @@ class McpServerCore(
             }
             else -> handleOne(parsed, sessionId).let { (reply, created) -> McpReply(reply?.toString(), created) }
         }
+    }
+
+    private fun isInitializeRequest(element: JsonElement): Boolean = when (element) {
+        is JsonObject -> (element["method"] as? JsonPrimitive)?.contentOrNull == "initialize"
+        is JsonArray -> element.any { (it as? JsonObject)?.get("method")?.let { m -> (m as? JsonPrimitive)?.contentOrNull == "initialize" } == true }
+        else -> false
     }
 
     /** The reply (null for a notification) and the session created by `initialize`. */

@@ -31,6 +31,7 @@ import io.github.raghavsatyadev.androidworld.core.application.sysconfig.Properti
 import io.github.raghavsatyadev.androidworld.core.application.sysconfig.PropertiesState
 import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.PropertyKind
 import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.SystemProperty
+import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
@@ -70,7 +71,7 @@ fun PropertiesScreenContent(state: PropertiesState, onIntent: (PropertiesIntent)
             null -> "checking shell"
         }
         Text(
-            "${state.shown.size} of ${state.properties.size} properties on ${state.serial} · $shell",
+            "${state.shown.size} of ${countLabel(state.properties.size, "property", "properties")} on ${state.serial} · $shell",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

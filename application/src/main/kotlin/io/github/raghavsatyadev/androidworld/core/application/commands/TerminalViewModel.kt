@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Lines kept in the scrollback; older ones are dropped. */
 const val TERMINAL_SCROLLBACK = 5_000
@@ -43,9 +45,11 @@ class TerminalViewModel(
     private val _state = MutableStateFlow(TerminalState())
     val state: StateFlow<TerminalState> = _state.asStateFlow()
 
+    private val sessionMutex = Mutex()
     private var session: Job? = null
     @Volatile private var process: InteractiveProcess? = null
-    private var writes: Channel<String>? = null
+    @Volatile private var writes: Channel<String>? = null
+    @Volatile private var restarting = false
     private var protocol: ShellSessionProtocol? = null
     private var historyIndex = -1
 
@@ -53,13 +57,24 @@ class TerminalViewModel(
         commandContext.map { (it as? DeviceCommandContext.Eligible)?.serial?.value }
             .distinctUntilChanged()
             .onEach { serial ->
-                stopSession()
+                // Immediately drop the old write channel so commands typed during close never hit the old device.
+                writes = null
                 _state.update {
                     TerminalState(
                         serial = serial,
-                        status = if (serial == null) TerminalStatus.NoDevice else TerminalStatus.Idle,
+                        status = if (serial == null) TerminalStatus.NoDevice else TerminalStatus.Starting,
                         history = it.history,
                     )
+                }
+                sessionMutex.withLock {
+                    stopSessionLocked()
+                    _state.update {
+                        TerminalState(
+                            serial = serial,
+                            status = if (serial == null) TerminalStatus.NoDevice else TerminalStatus.Idle,
+                            history = it.history,
+                        )
+                    }
                 }
             }
             .launchIn(scope)
@@ -67,7 +82,9 @@ class TerminalViewModel(
 
     fun handle(intent: TerminalIntent) {
         when (intent) {
-            TerminalIntent.Start -> if (_state.value.status == TerminalStatus.Idle) start()
+            TerminalIntent.Start -> if (_state.value.status == TerminalStatus.Idle) {
+                scope.launch { sessionMutex.withLock { if (_state.value.status == TerminalStatus.Idle) startLocked() } }
+            }
             is TerminalIntent.EditInput -> {
                 historyIndex = -1
                 _state.update { it.copy(input = intent.text) }
@@ -112,25 +129,33 @@ class TerminalViewModel(
 
     private fun restart() {
         val serial = _state.value.serial ?: return
+        if (restarting) return
+        restarting = true
         scope.launch {
-            stopSession()
-            append(TerminalLine.Notice("Restarted the shell on $serial."))
-            start()
+            try {
+                sessionMutex.withLock {
+                    stopSessionLocked()
+                    append(TerminalLine.Notice("Restarted the shell on $serial."))
+                    startLocked()
+                }
+            } finally {
+                restarting = false
+            }
         }
     }
 
-    private suspend fun stopSession() {
+    private suspend fun stopSessionLocked() {
         // Close first: the output reader blocks in a read that cancellation alone can't interrupt.
         // Clearing [process] first tells the session the end was asked for, so it reports nothing.
+        writes = null
         val running = process
         process = null
         running?.close()
         session?.cancelAndJoin()
         session = null
-        writes = null
     }
 
-    private fun start() {
+    private fun startLocked() {
         val serial = _state.value.serial ?: return
         val proto = ShellSessionProtocol(newToken()).also { protocol = it }
         val channel = Channel<String>(Channel.UNLIMITED).also { writes = it }

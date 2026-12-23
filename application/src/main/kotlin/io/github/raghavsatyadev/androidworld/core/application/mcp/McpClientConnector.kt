@@ -88,7 +88,8 @@ class McpClientConnector(
         val first = writeJsonServer(McpClient.Antigravity, primary, "mcpServers", entry)
         if (first is McpClientConnection.Failed) return first
         if (files.exists(legacy)) {
-            writeJsonServer(McpClient.Antigravity, legacy, "mcpServers", entry)
+            val second = writeJsonServer(McpClient.Antigravity, legacy, "mcpServers", entry)
+            if (second is McpClientConnection.Failed) return second
         }
         return first
     }

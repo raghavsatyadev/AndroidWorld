@@ -34,6 +34,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -99,7 +100,7 @@ class ProxyController(
     init {
         scope.launch(dispatchers.io) {
             val recents = runCatching { recentsPersistence.readRecents() }.getOrDefault(emptyList())
-            _state.value = _state.value.copy(recents = recents)
+            _state.update { it.copy(recents = recents) }
         }
         scope.launch {
             selectedDeviceState.collect { onDeviceStateChanged(it) }
@@ -134,18 +135,20 @@ class ProxyController(
             generation++
             // Only per-serial truth resets here — hostInput/portInput/recents are project-scoped
             // form/MRU state, not device state, and must survive a device switch untouched.
-            _state.value = _state.value.copy(
-                serial = serial,
-                readState = null,
-                isBusy = false,
-                isResolvingIp = false,
-                error = null,
-            )
+            _state.update {
+                it.copy(
+                    serial = serial,
+                    readState = null,
+                    isBusy = false,
+                    isResolvingIp = false,
+                    error = null,
+                )
+            }
         }
         currentContext = deviceState.toCommandContext()
         when (val context = currentContext) {
             is DeviceCommandContext.Eligible -> {
-                _state.value = _state.value.copy(isDeviceEligible = true)
+                _state.update { it.copy(isDeviceEligible = true) }
                 if (!eligibleSinceLastRead) {
                     eligibleSinceLastRead = true
                     enqueue(ProxyWorkItem.Read(context.serial, generation))
@@ -153,38 +156,40 @@ class ProxyController(
             }
             is DeviceCommandContext.Disabled -> {
                 eligibleSinceLastRead = false
-                _state.value = _state.value.copy(isDeviceEligible = false)
+                _state.update { it.copy(isDeviceEligible = false) }
             }
         }
     }
 
     private fun editHost(text: String) {
         val hostError = if (text.isBlank()) null else (ProxyHost.parse(text) as? ProxyHostResult.Invalid)?.reason
-        _state.value = _state.value.copy(hostInput = text, hostError = hostError, ipChoices = emptyList())
+        _state.update { it.copy(hostInput = text, hostError = hostError, ipChoices = emptyList()) }
     }
 
     private fun editPort(text: String) {
         val portError = if (text.isBlank()) null else (ProxyPort.parse(text) as? ProxyPortResult.Invalid)?.reason
-        _state.value = _state.value.copy(portInput = text, portError = portError)
+        _state.update { it.copy(portInput = text, portError = portError) }
     }
 
     private fun selectRecent(endpoint: ProxyEndpoint) {
-        _state.value = _state.value.copy(
-            hostInput = endpoint.host.value,
-            portInput = endpoint.port.value.toString(),
-            hostError = null,
-            portError = null,
-        )
+        _state.update {
+            it.copy(
+                hostInput = endpoint.host.value,
+                portInput = endpoint.port.value.toString(),
+                hostError = null,
+                portError = null,
+            )
+        }
     }
 
     private fun useComputerIp() {
-        _state.value = _state.value.copy(isResolvingIp = true, error = null, ipChoices = emptyList())
+        _state.update { it.copy(isResolvingIp = true, error = null, ipChoices = emptyList()) }
         enqueue(ProxyWorkItem.ResolveIp(generation))
     }
 
     private fun enable(hostInput: String, portInput: String) {
         val eligible = currentContext as? DeviceCommandContext.Eligible ?: run {
-            _state.value = _state.value.copy(error = "No device selected")
+            _state.update { it.copy(error = "No device selected") }
             return
         }
         val hostResult = ProxyHost.parse(hostInput)
@@ -192,7 +197,7 @@ class ProxyController(
         val invalidReason = ((hostResult as? ProxyHostResult.Invalid)?.reason)
             ?: (portResult as? ProxyPortResult.Invalid)?.reason
         if (invalidReason != null) {
-            _state.value = _state.value.copy(error = invalidReason)
+            _state.update { it.copy(error = invalidReason) }
             return
         }
         val endpoint = ProxyEndpoint(
@@ -204,7 +209,7 @@ class ProxyController(
 
     private fun reset() {
         val eligible = currentContext as? DeviceCommandContext.Eligible ?: run {
-            _state.value = _state.value.copy(error = "No device selected")
+            _state.update { it.copy(error = "No device selected") }
             return
         }
         enqueue(ProxyWorkItem.Reset(eligible.serial, generation))
@@ -279,8 +284,15 @@ class ProxyController(
             AdbDeviceRequest(serial, AdbOperation.Shell(command), timeout = COMMAND_TIMEOUT),
         )
         if (generationAtDispatch != generation) return
-        if (writeResult.outcome !is AdbOutcome.Completed) {
-            applyFailure(generationAtDispatch, writeResult.outcome)
+        val outcome = writeResult.outcome
+        if (outcome !is AdbOutcome.Completed) {
+            applyFailure(generationAtDispatch, outcome)
+            return
+        }
+        if (outcome.exitCode != null && outcome.exitCode != 0) {
+            val detail = (writeResult.stderr.trim() + "\n" + writeResult.stdout.trim()).trim()
+                .ifEmpty { "Device rejected proxy change (exit ${outcome.exitCode})" }
+            _state.update { it.copy(isBusy = false, error = detail) }
             return
         }
         val readResult = readProxy(serial)
@@ -295,7 +307,7 @@ class ProxyController(
         when (result.outcome) {
             is AdbOutcome.Completed -> {
                 val output = result.stdout.ifBlank { result.stderr }
-                _state.value = _state.value.copy(readState = parseProxyReadback(output), isBusy = false, error = null)
+                _state.update { it.copy(readState = parseProxyReadback(output), isBusy = false, error = null) }
             }
             else -> applyFailure(generationAtDispatch, result.outcome)
         }
@@ -304,8 +316,11 @@ class ProxyController(
     private suspend fun recordRecentIfActive(generationAtDispatch: Long) {
         if (generationAtDispatch != generation) return
         val active = _state.value.readState as? ProxyReadState.Active ?: return
-        val updated = RecentProxyEndpoints(_state.value.recents).withMostRecent(active.endpoint).endpoints
-        _state.value = _state.value.copy(recents = updated)
+        var updated: List<ProxyEndpoint> = emptyList()
+        _state.update { current ->
+            updated = RecentProxyEndpoints(current.recents).withMostRecent(active.endpoint).endpoints
+            current.copy(recents = updated)
+        }
         try {
             recentsPersistence.writeRecents(updated)
         } catch (cancelled: CancellationException) {
@@ -313,25 +328,27 @@ class ProxyController(
         } catch (failure: Throwable) {
             if (generationAtDispatch == generation) {
                 val detail = failure.message?.takeIf { it.isNotBlank() } ?: "unknown error"
-                _state.value = _state.value.copy(error = "Failed to save recent proxy endpoints: $detail")
+                _state.update { it.copy(error = "Failed to save recent proxy endpoints: $detail") }
             }
         }
     }
 
     private fun applyIpResolution(generationAtDispatch: Long, result: HostIpv4Result) {
         if (generationAtDispatch != generation) return
-        _state.value = when (result) {
-            is HostIpv4Result.Resolved -> _state.value.copy(
-                hostInput = result.candidate.ipv4Address,
-                hostError = null,
-                isResolvingIp = false,
-            )
-            is HostIpv4Result.Ambiguous -> _state.value.copy(isResolvingIp = false, ipChoices = result.candidates)
-            HostIpv4Result.NotFound -> _state.value.copy(
-                isResolvingIp = false,
-                error = "No usable network interface found",
-            )
-            is HostIpv4Result.DiscoveryFailed -> _state.value.copy(isResolvingIp = false, error = result.reason)
+        _state.update { current ->
+            when (result) {
+                is HostIpv4Result.Resolved -> current.copy(
+                    hostInput = result.candidate.ipv4Address,
+                    hostError = null,
+                    isResolvingIp = false,
+                )
+                is HostIpv4Result.Ambiguous -> current.copy(isResolvingIp = false, ipChoices = result.candidates)
+                HostIpv4Result.NotFound -> current.copy(
+                    isResolvingIp = false,
+                    error = "No usable network interface found",
+                )
+                is HostIpv4Result.DiscoveryFailed -> current.copy(isResolvingIp = false, error = result.reason)
+            }
         }
     }
 
@@ -344,12 +361,12 @@ class ProxyController(
             is AdbOutcome.Unsupported -> outcome.reason
             is AdbOutcome.Completed -> "Unexpected failure"
         }
-        _state.value = _state.value.copy(isBusy = false, error = message)
+        _state.update { it.copy(isBusy = false, error = message) }
     }
 
     private fun setBusy(generationAtDispatch: Long, busy: Boolean) {
         if (generationAtDispatch != generation) return
-        _state.value = _state.value.copy(isBusy = busy)
+        _state.update { it.copy(isBusy = busy) }
     }
 
     private companion object {

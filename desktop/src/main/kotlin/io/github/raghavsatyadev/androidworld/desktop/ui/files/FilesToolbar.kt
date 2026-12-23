@@ -3,13 +3,17 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.files
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -41,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.files.FileBrowserIntent
 import io.github.raghavsatyadev.androidworld.core.application.files.FileBrowserState
@@ -88,7 +93,10 @@ internal fun FilesToolbar(state: FileBrowserState, onIntent: (FileBrowserIntent)
         Action("Pull", Icons.Filled.Download, idle && selection.isNotEmpty(), primary = true) { onIntent(FileBrowserIntent.PullSelected) }
         Action("Rename", Icons.Filled.DriveFileRenameOutline, idle && selection.size == 1) { dialog = NameDialog.Rename(selection.single().name) }
         Action("Delete", Icons.Filled.Delete, idle && selection.isNotEmpty()) { onIntent(FileBrowserIntent.DeleteSelected) }
-        state.busy?.let { Text("$it…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+        state.busy?.let {
+            Text("$it…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            TextButton(onClick = { onIntent(FileBrowserIntent.CancelOperation) }) { Text("Cancel") }
+        }
     }
     when (val open = dialog) {
         null -> Unit
@@ -124,9 +132,16 @@ private fun Action(label: String, icon: ImageVector, enabled: Boolean, primary: 
 /** Where pulls go, with a picker and a shortcut to open it. */
 @Composable
 internal fun PullFolderRow(state: FileBrowserState, onIntent: (FileBrowserIntent) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Pull to:", style = MaterialTheme.typography.bodyMedium)
-        Text(state.pullFolder.ifEmpty { "(none)" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            state.pullFolder.ifEmpty { "(none)" },
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         TextButton(onClick = {
             LocalFiles.chooseFolder("Pull files into", state.pullFolder)?.let { onIntent(FileBrowserIntent.SetPullFolder(it)) }
         }) { Text("Change…") }
@@ -137,12 +152,14 @@ internal fun PullFolderRow(state: FileBrowserState, onIntent: (FileBrowserIntent
 @Composable
 internal fun MessageRow(state: FileBrowserState, onIntent: (FileBrowserIntent) -> Unit) {
     val message = state.message ?: return
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            message.text, Modifier.weight(1f, fill = false),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (message.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        )
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f).heightIn(max = 120.dp).verticalScroll(rememberScrollState())) {
+            Text(
+                message.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (message.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        }
         message.revealPath?.takeIf { !message.isError }?.let { folder -> TextButton(onClick = { LocalFiles.open(folder) }) { Text("Open folder") } }
         IconTooltip("Dismiss") {
             IconButton(onClick = { onIntent(FileBrowserIntent.DismissMessage) }) { Icon(Icons.Filled.Close, contentDescription = "Dismiss") }

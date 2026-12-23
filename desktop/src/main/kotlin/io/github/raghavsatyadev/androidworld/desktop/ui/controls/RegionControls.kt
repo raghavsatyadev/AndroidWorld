@@ -16,7 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -133,14 +134,17 @@ private fun LocaleCard(state: LocaleViewState, onIntent: (LocaleIntent) -> Unit)
             Column {
                 if (rows.isEmpty()) Caption("No language matches “${state.query}”.")
                 rows.forEach { row ->
+                    val isCurrent = current?.current.equals(row.tag, ignoreCase = true)
                     ListItem(
                         headlineContent = { Text(row.tag, fontFamily = FontFamily.Monospace) },
                         supportingContent = { Text(row.explanation) },
                         trailingContent = {
-                            if (current?.current.equals(row.tag, ignoreCase = true)) Text("Current", color = MaterialTheme.colorScheme.primary)
+                            if (isCurrent) Text("Current", color = MaterialTheme.colorScheme.primary)
                         },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.clickable(enabled = !busy) { onIntent(LocaleIntent.Apply(row.tag)) },
+                        modifier = Modifier.selectable(selected = isCurrent, enabled = !busy, role = Role.RadioButton) {
+                            onIntent(LocaleIntent.Apply(row.tag))
+                        },
                     )
                 }
             }

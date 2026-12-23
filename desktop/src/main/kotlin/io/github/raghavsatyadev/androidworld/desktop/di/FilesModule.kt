@@ -30,7 +30,8 @@ class FilesModule(core: AppGraph) {
                 ?: Path.of(System.getProperty("user.home"), "Desktop").toString()
         },
         confirm = { title, detail ->
-            core.confirmations.ask(ConfirmRequest(title = title, message = detail, confirmLabel = "Delete"))
+            val label = if (title.startsWith("Replace")) "Replace" else "Delete"
+            core.confirmations.ask(ConfirmRequest(title = title, message = detail, confirmLabel = label))
         },
     )
 }

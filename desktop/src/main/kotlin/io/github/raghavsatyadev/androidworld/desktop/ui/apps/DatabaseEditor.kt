@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,19 +64,36 @@ private data class CellEdit(val rowIndex: Int, val column: String, val value: St
 
 /** One app database, copied locally: browse tables a page at a time, edit cells, run SQL, push back on Save. */
 @Composable
-fun DatabaseEditor(db: DatabaseEditorState, onIntent: (AppDetailsIntent) -> Unit) {
+fun DatabaseEditor(db: DatabaseEditorState, deviceDisconnected: Boolean = false, onIntent: (AppDetailsIntent) -> Unit) {
     var edit by remember(db.fileName) { mutableStateOf<CellEdit?>(null) }
     Column(Modifier.fillMaxSize()) {
         EditorBar(
-            title = db.fileName, dirty = db.dirty, saving = db.saving,
-            onSave = { onIntent(AppDetailsIntent.SaveDatabase) }, onRevert = { onIntent(AppDetailsIntent.RevertDatabase) },
+            title = db.fileName,
+            dirty = db.dirty,
+            saving = db.saving,
+            canSave = !deviceDisconnected,
+            subtitleOverride = if (deviceDisconnected) "Device disconnected — reconnect to save" else null,
+            onSave = { onIntent(AppDetailsIntent.SaveDatabase) },
+            onRevert = { onIntent(AppDetailsIntent.RevertDatabase) },
         )
-        AnimatedVisibility(db.error != null, enter = reveal(), exit = conceal()) {
-            Text(db.error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
-        }
         if (db.loading && db.tables.isEmpty()) {
             EmptyState("Copying ${db.fileName} from the device…", loading = true)
             return@Column
+        }
+        val dbError = db.error
+        if (!db.loading && db.tables.isEmpty() && dbError != null) {
+            Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(dbError, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { onIntent(AppDetailsIntent.OpenDatabase(db.fileName)) }) { Text("Retry") }
+            }
+            return@Column
+        }
+        AnimatedVisibility(db.error != null, enter = reveal(), exit = conceal()) {
+            Text(db.error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
         }
         LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(db.tables, key = { it }) { table ->
@@ -118,7 +136,7 @@ private fun SqlBox(result: SqlResult?, onIntent: (AppDetailsIntent) -> Unit) {
         AnimatedVisibility(result != null, enter = reveal(), exit = conceal()) {
             when (result) {
                 is SqlResult.Failed -> Text(result.message, color = MaterialTheme.colorScheme.error)
-                is SqlResult.Updated -> Text("${result.count} rows changed", color = MaterialTheme.colorScheme.primary)
+                is SqlResult.Updated -> Text("${result.count} ${if (result.count == 1) "row" else "rows"} changed", color = MaterialTheme.colorScheme.primary)
                 is SqlResult.Rows -> Box(Modifier.heightIn(max = 240.dp)) { Grid(result.rows, editable = false) { _, _, _ -> } }
                 null -> Unit
             }
@@ -142,7 +160,9 @@ private fun Grid(rows: SqlRows, editable: Boolean, onCell: (Int, String, SqlValu
                         Cell(
                             value.display,
                             muted = value is SqlValue.Null || value is SqlValue.Blob,
-                            modifier = if (editable && value !is SqlValue.Blob) Modifier.clickable { onCell(index, column, value) } else Modifier,
+                            modifier = if (editable && value !is SqlValue.Blob) {
+                                Modifier.clickable(role = Role.Button, onClickLabel = "Edit $column") { onCell(index, column, value) }
+                            } else Modifier,
                         )
                     }
                 }

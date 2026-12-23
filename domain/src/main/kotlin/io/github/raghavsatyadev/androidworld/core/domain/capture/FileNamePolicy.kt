@@ -2,6 +2,7 @@ package io.github.raghavsatyadev.androidworld.core.domain.capture
 
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 
 /**
@@ -25,7 +26,7 @@ class TimestampFileNamePolicy(
 
     override fun baseFileName(timestamp: Instant): String {
         val local = timestamp.toLocalDateTime(zone)
-        return "screen-${local.year}${local.monthNumber.pad2()}${local.dayOfMonth.pad2()}-" +
+        return "screen-${local.year}${local.month.number.pad2()}${local.day.pad2()}-" +
             "${local.hour.pad2()}${local.minute.pad2()}${local.second.pad2()}.$extension"
     }
 

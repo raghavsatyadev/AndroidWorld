@@ -3,10 +3,13 @@ package io.github.raghavsatyadev.androidworld.desktop.di
 import io.github.raghavsatyadev.androidworld.core.application.sdk.ImageUsers
 import io.github.raghavsatyadev.androidworld.core.application.sdk.PartialDownloads
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
+import io.github.raghavsatyadev.androidworld.desktop.persistence.AppStore
 import java.io.File
 
-/** Cleans up what the android CLI leaves in `<sdk>/.sdk/arch` and `<sdk>/.sdk/unzips` when an install is cancelled. */
+/** Cleans up what the android CLI leaves in `<sdk>/.sdk/arch` and `<sdk>/.sdk/unzips` when an install is cancelled or fails. */
 internal class SdkDownloads(private val sdkRoot: () -> String?) : PartialDownloads {
+    private val snapshotFile: File get() = AppStore.appDirectory().resolve("sdk-download-snapshot.txt").toFile()
+
     override fun snapshot(): Set<String> = runCatching {
         val root = sdkRoot()?.let(::File) ?: return@runCatching emptySet()
         cacheFolders(root)
@@ -17,18 +20,40 @@ internal class SdkDownloads(private val sdkRoot: () -> String?) : PartialDownloa
     }.getOrDefault(emptySet())
 
     override fun sweep(before: Set<String>) {
-        runCatching {
-            val root = sdkRoot()?.let(::File) ?: return@runCatching
-            for ((prefix, folder) in cacheFolders(root)) {
-                val entries = folder.listFiles() ?: continue
-                for (entry in entries) {
-                    if ("$prefix/${entry.name}" !in before) {
-                        deleteWithRetry(entry)
-                    }
+        sweepAndReport(before)
+    }
+
+    override fun sweepAndReport(before: Set<String>): List<String> = runCatching {
+        val root = sdkRoot()?.let(::File) ?: return@runCatching emptyList()
+        val leftover = mutableListOf<String>()
+        for ((prefix, folder) in cacheFolders(root)) {
+            val entries = folder.listFiles() ?: continue
+            for (entry in entries) {
+                val key = "$prefix/${entry.name}"
+                if (key !in before) {
+                    deleteWithRetry(entry)
+                    if (entry.exists()) leftover += entry.name
                 }
             }
         }
+        leftover
+    }.getOrDefault(emptyList())
+
+    override fun savePendingSnapshot(before: Set<String>) {
+        runCatching {
+            snapshotFile.parentFile?.mkdirs()
+            snapshotFile.writeText(before.joinToString("\n"))
+        }
     }
+
+    override fun clearPendingSnapshot() {
+        runCatching { if (snapshotFile.exists()) snapshotFile.delete() }
+    }
+
+    override fun loadPendingSnapshot(): Set<String>? = runCatching {
+        if (!snapshotFile.isFile) return@runCatching null
+        snapshotFile.readLines().filter { it.isNotBlank() }.toSet()
+    }.getOrNull()
 
     private fun cacheFolders(root: File): List<Pair<String, File>> = listOf(
         "arch" to File(root, ".sdk/arch"),

@@ -1,7 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
@@ -52,6 +53,14 @@ fun StorageTab(state: AppDetailsState, onIntent: (AppDetailsIntent) -> Unit) {
     when (val access = state.access) {
         FileAccessState.Checking -> EmptyState("Checking access to the app's files…", loading = true)
         is FileAccessState.Unavailable -> EmptyState(access.reason, Icons.Outlined.FolderOff)
+        is FileAccessState.Error -> Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(access.reason, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { onIntent(AppDetailsIntent.Refresh) }) { Text("Retry") }
+        }
         is FileAccessState.Available -> Row(Modifier.fillMaxSize()) {
             FileList(state, access, onIntent, Modifier.width(260.dp).fillMaxHeight())
             VerticalDivider()
@@ -64,8 +73,8 @@ fun StorageTab(state: AppDetailsState, onIntent: (AppDetailsIntent) -> Unit) {
                 AnimatedContent(open, transitionSpec = fadeThrough(), contentKey = { it }) { file ->
                     when (file) {
                         OpenFile.None -> EmptyState("Pick a preferences file or a database", Icons.Outlined.Description)
-                        is OpenFile.Prefs -> state.prefs?.let { PrefsEditor(it, onIntent) }
-                        is OpenFile.Database -> state.database?.let { DatabaseEditor(it, onIntent) }
+                        is OpenFile.Prefs -> state.prefs?.let { PrefsEditor(it, state.deviceDisconnected, onIntent) }
+                        is OpenFile.Database -> state.database?.let { DatabaseEditor(it, state.deviceDisconnected, onIntent) }
                     }
                 }
             }
@@ -106,7 +115,8 @@ private fun LazyListScope.group(
     }
     items(files, key = { "$title/$it" }) { name ->
         ListItem(
-            modifier = Modifier.animateItem().clip(MaterialTheme.shapes.large).clickable { onOpen(name) },
+            modifier = Modifier.animateItem().clip(MaterialTheme.shapes.large)
+                .selectable(selected = name == selected, role = Role.Tab) { onOpen(name) },
             colors = ListItemDefaults.colors(
                 containerColor = if (name == selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             ),
@@ -118,18 +128,27 @@ private fun LazyListScope.group(
 
 /** Save / Revert for an editor that holds unsaved local edits. */
 @Composable
-internal fun EditorBar(title: String, dirty: Boolean, saving: Boolean, onSave: () -> Unit, onRevert: () -> Unit, extra: @Composable () -> Unit = {}) {
+internal fun EditorBar(
+    title: String,
+    dirty: Boolean,
+    saving: Boolean,
+    canSave: Boolean = true,
+    subtitleOverride: String? = null,
+    onSave: () -> Unit,
+    onRevert: () -> Unit,
+    extra: @Composable () -> Unit = {},
+) {
     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(
-                when { saving -> "Saving…"; dirty -> "Unsaved changes"; else -> "Saved" },
+                subtitleOverride ?: when { saving -> "Saving…"; dirty -> "Unsaved changes"; else -> "Saved" },
                 style = MaterialTheme.typography.labelMedium,
                 color = if (dirty) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         extra()
         TextButton(onClick = onRevert, enabled = dirty && !saving) { Text("Revert") }
-        Button(onClick = onSave, enabled = dirty && !saving, shapes = ButtonDefaults.shapes()) { Text("Save to device") }
+        Button(onClick = onSave, enabled = dirty && !saving && canSave, shapes = ButtonDefaults.shapes()) { Text("Save to device") }
     }
 }

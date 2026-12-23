@@ -113,7 +113,7 @@ data class HandlersRow(val tone: BannerTone, val text: String, val handler: Stri
                 is LinkHandlers.BrowserFallback -> HandlersRow(
                     BannerTone.Warning,
                     "Opens in ${label(packageOf(handlers.browser))} · the App Link for ${handlers.host} isn’t verified",
-                    null, "Show $count matches ▾",
+                    null, "Show $count ${if (count == 1) "match" else "matches"} ▾",
                 )
                 is LinkHandlers.HandledBy -> HandlersRow(BannerTone.Success, "Handled by", handlers.handler, all)
                 is LinkHandlers.NotHandledBy -> HandlersRow(

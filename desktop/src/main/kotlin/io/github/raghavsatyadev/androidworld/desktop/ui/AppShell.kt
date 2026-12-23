@@ -75,6 +75,13 @@ fun AppShell(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMod
   val deviceBarState by graph.deviceBar.state.collectAsState()
   val snackbar = remember { SnackbarHostState() }
   var showOnboarding by remember { mutableStateOf(!graph.store.state.onboardingCompleted) }
+  LaunchedEffect(location.area) {
+    if (location.area == Area.Logcat) {
+      graph.logcatSession.setScreenVisible(true)
+    } else if (graph.isLogcatInitialized) {
+      graph.logcatSession.setScreenVisible(false)
+    }
+  }
   Toasts(graph, snackbar)
 
   if (showOnboarding) {

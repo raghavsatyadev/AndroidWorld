@@ -19,6 +19,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.desktop.confirm.ConfirmRequest
 import io.github.raghavsatyadev.androidworld.desktop.confirm.ConfirmationQueue
 import kotlin.time.Duration.Companion.seconds
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +48,9 @@ class McpController(
 ) : McpConfirmation {
     private var core: McpServerCore? = null
     private var tools: List<McpTool> = emptyList()
+    @Volatile
+    private var sessionAccessOverride: McpAccess? = null
+    private val pendingConfirmations = AtomicInteger(0)
 
     private val _status = MutableStateFlow(McpStatus(access = access()))
     val status: StateFlow<McpStatus> = _status.asStateFlow()
@@ -69,12 +73,27 @@ class McpController(
         token = { store.mcpToken() },
     )
 
-    fun access(): McpAccess = runCatching { McpAccess.valueOf(store.state.mcpAccess) }.getOrDefault(McpAccess.Off)
+    fun access(): McpAccess =
+        sessionAccessOverride ?: runCatching { McpAccess.valueOf(store.state.mcpAccess) }.getOrDefault(McpAccess.Off)
+
+    /**
+     * Applies an in-memory access level for this run only (used by `--mcp` / `--mcp=read-only`),
+     * never overwriting the persisted setting in `state.json`.
+     */
+    @Synchronized
+    fun setSessionAccess(access: McpAccess) {
+        sessionAccessOverride = access
+        apply()
+    }
 
     @Synchronized
-    fun install(tools: List<McpTool>) {
+    fun install(
+        tools: List<McpTool>,
+        onSessionEnded: (String) -> Unit = {},
+        onAllSessionsEnded: () -> Unit = {},
+    ) {
         this.tools = tools
-        core = McpServerCore(tools, ::access, version)
+        core = McpServerCore(tools, ::access, version, onSessionEnded = onSessionEnded, onAllSessionsEnded = onAllSessionsEnded)
         apply()
     }
 
@@ -130,16 +149,24 @@ class McpController(
     fun configSnippet(): String? = status.value.url?.let { mcpConfigSnippet(it, token()) }
 
     override suspend fun confirm(action: DestructiveAppAction, serial: DeviceSerial, packageName: String, agent: String): Boolean {
-        val verb = if (action == DestructiveAppAction.Uninstall) "uninstall" else "clear the data of"
-        return confirmations.ask(
-            ConfirmRequest(
-                title = "Allow $agent?",
-                message = "$agent wants to $verb $packageName on ${deviceLabel(serial)}.",
-                confirmLabel = "Allow",
-                note = "This can't be undone. Unanswered requests are refused after 60 s.",
-            ),
-            timeout = CONFIRM_TIMEOUT,
-        )
+        if (pendingConfirmations.incrementAndGet() > MAX_CONCURRENT_CONFIRMATIONS) {
+            pendingConfirmations.decrementAndGet()
+            return false
+        }
+        return try {
+            val verb = if (action == DestructiveAppAction.Uninstall) "uninstall" else "clear the data of"
+            confirmations.ask(
+                ConfirmRequest(
+                    title = "Allow $agent?",
+                    message = "$agent wants to $verb $packageName on ${deviceLabel(serial)}.",
+                    confirmLabel = "Allow",
+                    note = "This can't be undone. Unanswered requests are refused after 60 s.",
+                ),
+                timeout = CONFIRM_TIMEOUT,
+            )
+        } finally {
+            pendingConfirmations.decrementAndGet()
+        }
     }
 
     fun stop() = http.stop()
@@ -159,6 +186,7 @@ class McpController(
 
     private companion object {
         const val ACTIVE_WINDOW_MS = 5 * 60 * 1000L
+        const val MAX_CONCURRENT_CONFIRMATIONS = 4
         val CONFIRM_TIMEOUT = 60.seconds
     }
 }

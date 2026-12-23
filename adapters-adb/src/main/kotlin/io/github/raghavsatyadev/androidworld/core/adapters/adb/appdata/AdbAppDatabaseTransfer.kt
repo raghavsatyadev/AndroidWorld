@@ -29,19 +29,31 @@ class AdbAppDatabaseTransfer(
 ) : AppDatabaseTransfer {
 
     override suspend fun pull(serial: DeviceSerial, access: AppDataAccess, packageName: String, fileName: String): DatabaseCopy {
+        validateFileName(fileName)?.let { return DatabaseCopy.Failed(it) }
         val directory = tempRoot()
-        val main = File(directory, fileName).apply { deleteOnExit() }
-        val mainError = pullFile(serial, access, packageName, "databases/$fileName", main)
-        if (mainError != null) return DatabaseCopy.Failed(mainError)
-        val walListing = transport.executeText(
-            AppDataCommands.inApp(serial, access, packageName, "ls ${AppDataCommands.quote("databases/$fileName-wal")} 2>/dev/null"),
-        )
-        if (walListing.stdout.isNotBlank()) {
-            // Without its WAL the copy could miss recent commits; with it SQLite replays them on open.
-            pullFile(serial, access, packageName, "databases/$fileName-wal", File(directory, "$fileName-wal").apply { deleteOnExit() })
-                ?.let { return DatabaseCopy.Failed(it) }
+        try {
+            val main = File(directory, fileName).apply { deleteOnExit() }
+            val mainError = pullFile(serial, access, packageName, "databases/$fileName", main)
+            if (mainError != null) {
+                cleanupTemp(directory)
+                return DatabaseCopy.Failed(mainError)
+            }
+            val walListing = transport.executeText(
+                AppDataCommands.inApp(serial, access, packageName, "ls ${AppDataCommands.quote("databases/$fileName-wal")} 2>/dev/null"),
+            )
+            if (walListing.stdout.isNotBlank()) {
+                // Without its WAL the copy could miss recent commits; with it SQLite replays them on open.
+                pullFile(serial, access, packageName, "databases/$fileName-wal", File(directory, "$fileName-wal").apply { deleteOnExit() })
+                    ?.let {
+                        cleanupTemp(directory)
+                        return DatabaseCopy.Failed(it)
+                    }
+            }
+            return DatabaseCopy.Pulled(main.absolutePath)
+        } catch (t: Throwable) {
+            cleanupTemp(directory)
+            throw t
         }
-        return DatabaseCopy.Pulled(main.absolutePath)
     }
 
     override suspend fun push(
@@ -51,7 +63,9 @@ class AdbAppDatabaseTransfer(
         fileName: String,
         localPath: String,
     ): String? {
+        validateFileName(fileName)?.let { return it }
         val local = File(localPath)
+        val expectedSize = local.length()
         // adb push keeps the file mode; the app's uid must be able to read the staged copy.
         local.setReadable(true, false)
         // Device-side name kept from the pre-rename "ADB Toolbox" name for compatibility with helpers and files already on devices.
@@ -60,8 +74,24 @@ class AdbAppDatabaseTransfer(
         if (!pushed.succeeded()) return "adb push failed: ${pushed.stderr.trim().ifEmpty { pushed.outcome.toString() }}"
         try {
             val target = "databases/$fileName"
+            val bak = "$target.bak"
+            val wal = "$target-wal"
+            val walBak = "$wal.bak"
             val q = AppDataCommands::quote
-            val copy = "cat ${q(staged)} > ${q(target)} && rm -f ${q("$target-wal")} ${q("$target-shm")} ${q("$target-journal")} && echo done"
+            val copy =
+                "if [ -e ${q(bak)} ] || [ -e ${q(walBak)} ]; then " +
+                    "echo 'existing backup found at' ${q(bak)} '(or' ${q(walBak)}') - restore or remove it before saving'; exit 1; fi; " +
+                    "if [ -f ${q(target)} ]; then cp -p ${q(target)} ${q(bak)} || { rm -f ${q(bak)}; echo 'backup failed'; exit 1; }; fi; " +
+                    "if [ -f ${q(wal)} ]; then cp -p ${q(wal)} ${q(walBak)} || { rm -f ${q(bak)} ${q(walBak)}; echo 'wal backup failed'; exit 1; }; fi; " +
+                    "if cat ${q(staged)} > ${q(target)} && [ \"\$(wc -c < ${q(target)} | tr -d '[:space:]')\" = '$expectedSize' ]; then " +
+                    "rm -f ${q(wal)} ${q("$target-shm")} ${q("$target-journal")} ${q(bak)} ${q(walBak)} && echo done; " +
+                    "else " +
+                    "if [ -f ${q(bak)} ]; then " +
+                    "if cat ${q(bak)} > ${q(target)} && [ \"\$(wc -c < ${q(target)} | tr -d '[:space:]')\" = \"\$(wc -c < ${q(bak)} | tr -d '[:space:]')\" ] && " +
+                    "{ [ ! -f ${q(walBak)} ] || { cat ${q(walBak)} > ${q(wal)} && [ \"\$(wc -c < ${q(wal)} | tr -d '[:space:]')\" = \"\$(wc -c < ${q(walBak)} | tr -d '[:space:]')\" ]; }; }; then " +
+                    "rm -f ${q(bak)} ${q(walBak)}; echo 'write failed; original restored'; " +
+                    "else echo 'write failed and restore failed; backup kept at' ${q(bak)}; fi; " +
+                    "else echo 'write failed'; fi; exit 1; fi"
             val result = transport.executeText(AppDataCommands.inApp(serial, access, packageName, copy))
             if (!result.succeeded() || !result.stdout.contains("done")) {
                 return "Could not replace $target: ${(result.stdout + result.stderr).trim().ifEmpty { result.outcome.toString() }}"
@@ -71,6 +101,19 @@ class AdbAppDatabaseTransfer(
             transport.executeText(
                 AdbDeviceRequest(serial, AdbOperation.Shell(AdbShellCommand.of(ShellToken.Literal("rm"), ShellToken.Literal("-f"), ShellToken.Literal(q(staged))))),
             )
+        }
+    }
+
+    private fun validateFileName(fileName: String): String? =
+        if (fileName.isBlank() || fileName.contains('/') || fileName.contains('\\') || fileName.contains("..") || fileName.contains(':')) {
+            "Invalid database file name: '$fileName'"
+        } else {
+            null
+        }
+
+    private fun cleanupTemp(directory: File) {
+        if (directory.name.startsWith("androidworld-db-")) {
+            runCatching { directory.deleteRecursively() }
         }
     }
 

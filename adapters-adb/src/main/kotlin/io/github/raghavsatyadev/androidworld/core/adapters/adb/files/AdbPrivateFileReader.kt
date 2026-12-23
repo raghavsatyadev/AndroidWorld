@@ -8,6 +8,9 @@ import io.github.raghavsatyadev.androidworld.core.domain.files.FileCommands
 import io.github.raghavsatyadev.androidworld.core.domain.files.FileScope
 import io.github.raghavsatyadev.androidworld.core.domain.files.RemotePath
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Copies one app-private file to this computer with `adb exec-out run-as <pkg> cat <path>`. It
@@ -18,23 +21,30 @@ import java.io.File
 class AdbPrivateFileReader(private val transport: AdbTransport) : PrivateFileReader {
     override suspend fun copyToLocal(serial: DeviceSerial, scope: FileScope.App, remote: String, localFolder: String): String? {
         val name = RemotePath.name(remote)
-        val folder = File(localFolder).apply { mkdirs() }
+        val folder = File(localFolder)
+        if (folder.exists() && !folder.isDirectory) return "$name: $localFolder is not a folder"
+        if (!folder.exists() && !folder.mkdirs() && !folder.isDirectory) return "$name: could not create $localFolder"
         val target = File(folder, name)
         val part = File(folder, "$name.part")
-        val outcome = part.outputStream().buffered().use { out ->
-            transport.executeBinary(FileCommands.readPrivate(serial, scope, remote)) { bytes -> out.write(bytes) }
+        var moved = false
+        return try {
+            val outcome = part.outputStream().buffered().use { out ->
+                transport.executeBinary(FileCommands.readPrivate(serial, scope, remote)) { bytes -> out.write(bytes) }
+            }
+            val failure = when {
+                outcome !is AdbOutcome.Completed -> outcome.toString()
+                outcome.exitCode != null && outcome.exitCode != 0 -> "exit code ${outcome.exitCode}"
+                else -> errorText(part)
+            }
+            if (failure != null) return "$name: $failure"
+            Files.move(part.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            moved = true
+            null
+        } catch (e: IOException) {
+            "$name: could not write ${target.absolutePath}: ${e.message ?: e.javaClass.simpleName}"
+        } finally {
+            if (!moved) runCatching { part.delete() }
         }
-        val failure = when {
-            outcome !is AdbOutcome.Completed -> outcome.toString()
-            outcome.exitCode != null && outcome.exitCode != 0 -> "exit code ${outcome.exitCode}"
-            else -> errorText(part)
-        }
-        if (failure != null) {
-            part.delete()
-            return "$name: $failure"
-        }
-        if (target.exists()) target.delete()
-        return if (part.renameTo(target)) null else "$name: could not write ${target.absolutePath}"
     }
 
     private fun errorText(file: File): String? {

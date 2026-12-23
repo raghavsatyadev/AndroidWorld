@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.di.CommandsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
@@ -122,7 +123,7 @@ private fun ServiceList(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit, 
             RefreshButton { onIntent(DumpsysIntent.LoadServices) }
         }
         Text(
-            "${state.shownServices.size} services on ${state.serial}",
+            "${countLabel(state.shownServices.size, "service")} on ${state.serial}",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -167,7 +168,7 @@ private fun DumpPane(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit, mod
                 LoadingIndicator(Modifier.size(32.dp))
                 OutlinedButton(onClick = { onIntent(DumpsysIntent.Cancel) }) { Text("Cancel") }
             } else if (state.lines.isNotEmpty()) {
-                Text("${state.visible.size} of ${state.lines.size} lines", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${state.visible.size} of ${countLabel(state.lines.size, "line")}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SearchField(state.search, "Search this dump", Modifier.fillMaxWidth()) { onIntent(DumpsysIntent.SearchDump(it)) }

@@ -63,6 +63,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.foreground.PackageDetai
 import io.github.raghavsatyadev.androidworld.core.domain.foreground.ProcessInfo
 import io.github.raghavsatyadev.androidworld.core.domain.packages.AppInfo
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
@@ -117,8 +118,7 @@ fun DeviceScreen(
         }
       } else {
         val snippet = graph.mcp.configSnippet()
-        if (snippet != null) {
-          Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(snippet), null)
+        if (snippet != null && copyTextSafely(snippet) { graph.toast(it, FeedbackSeverity.Error) }) {
           graph.toast("MCP JSON snippet copied", FeedbackSeverity.Success)
         }
       }

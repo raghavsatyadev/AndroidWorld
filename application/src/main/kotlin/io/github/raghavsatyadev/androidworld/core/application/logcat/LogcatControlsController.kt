@@ -25,17 +25,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private sealed interface LogcatWork {
     data object PublicationTick : LogcatWork
-    data class CriteriaChanged(val criteria: LogcatFilterCriteria) : LogcatWork
+    data object CriteriaChanged : LogcatWork
 }
 
 /**
@@ -78,7 +80,7 @@ class LogcatControlsController(
 
     private val filterUpdatesFlow = MutableSharedFlow<LogcatFilterUpdate>(
         extraBufferCapacity = 64,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        onBufferOverflow = BufferOverflow.SUSPEND,
     )
 
     /** Publishes [LogcatFilterUpdate]s as they happen; a late subscriber should seed itself with
@@ -87,7 +89,8 @@ class LogcatControlsController(
 
     private val workItems = Channel<LogcatWork>(Channel.UNLIMITED)
 
-    private var criteria = LogcatFilterCriteria()
+    private val criteriaState = MutableStateFlow(LogcatFilterCriteria())
+    private var droppedUpdate = false
     private var currentSerial: DeviceSerial? = null
     private var latestSequence = 0L
     private var oldestRetainedSequence: Long? = null
@@ -114,6 +117,14 @@ class LogcatControlsController(
         }
         scope.launch(dispatchers.default) {
             for (item in workItems) processWork(item)
+        }
+        scope.launch(dispatchers.default) {
+            while (true) {
+                delay(PID_REFRESH_INTERVAL_MS)
+                if (packageFilterOn && selectedPackageState.value is SelectedPackageState.Selected) {
+                    pidTracker.refresh()
+                }
+            }
         }
     }
 
@@ -145,22 +156,22 @@ class LogcatControlsController(
         minSeverity = persisted.minSeverity
         packageFilterOn = persisted.packageFilterOn
         wrap = persisted.wrap
-        criteria = criteria.copy(minSeverity = minSeverity, pids = resolvePids())
+        criteriaState.update { it.copy(minSeverity = minSeverity, pids = resolvePids()) }
         publishControlState()
-        workItems.trySend(LogcatWork.CriteriaChanged(criteria))
+        workItems.trySend(LogcatWork.CriteriaChanged)
     }
 
     private fun setQuery(text: String) {
-        criteria = criteria.copy(query = text)
+        criteriaState.update { it.copy(query = text) }
         publishControlState { it.copy(query = text) }
-        workItems.trySend(LogcatWork.CriteriaChanged(criteria))
+        workItems.trySend(LogcatWork.CriteriaChanged)
     }
 
     private fun setMinSeverity(level: LogSeverity?) {
         minSeverity = level
-        criteria = criteria.copy(minSeverity = level)
+        criteriaState.update { it.copy(minSeverity = level) }
         publishControlState { it.copy(minSeverity = level) }
-        workItems.trySend(LogcatWork.CriteriaChanged(criteria))
+        workItems.trySend(LogcatWork.CriteriaChanged)
         persist()
     }
 
@@ -218,26 +229,35 @@ class LogcatControlsController(
     private fun resetFilters() {
         minSeverity = null
         packageFilterOn = false
-        criteria = criteria.copy(minSeverity = null, query = "", pids = null)
+        criteriaState.update { it.copy(minSeverity = null, query = "", pids = null) }
         publishControlState { it.copy(minSeverity = null, packageFilterOn = false, query = "") }
-        workItems.trySend(LogcatWork.CriteriaChanged(criteria))
+        workItems.trySend(LogcatWork.CriteriaChanged)
         persist()
     }
 
     private fun recomputePids() {
         val pids = resolvePids()
         publishControlState()
-        if (pids == criteria.pids) return
-        criteria = criteria.copy(pids = pids)
-        workItems.trySend(LogcatWork.CriteriaChanged(criteria))
+        var changed = false
+        criteriaState.update { current ->
+            if (current.pids == pids) current else {
+                changed = true
+                current.copy(pids = pids)
+            }
+        }
+        if (changed) workItems.trySend(LogcatWork.CriteriaChanged)
     }
 
     private fun resolvePids(): Set<ProcessId>? {
         if (!packageFilterOn) return null
+        if (selectedPackageState.value !is SelectedPackageState.Selected) return null
         return when (val resolution = pidTracker.state.value) {
             is LogcatPidResolution.Resolved -> resolution.pids
-            LogcatPidResolution.NoProcess -> emptySet()
-            LogcatPidResolution.NotResolved, is LogcatPidResolution.Malformed, is LogcatPidResolution.Failed -> null
+            LogcatPidResolution.NoProcess,
+            LogcatPidResolution.NotResolved,
+            is LogcatPidResolution.Malformed,
+            is LogcatPidResolution.Failed,
+            -> emptySet()
         }
     }
 
@@ -267,20 +287,33 @@ class LogcatControlsController(
     private suspend fun processWork(item: LogcatWork) {
         when (item) {
             LogcatWork.PublicationTick -> processPublicationTick()
-            is LogcatWork.CriteriaChanged -> processCriteriaChanged(item.criteria)
+            LogcatWork.CriteriaChanged -> processCriteriaChanged()
         }
     }
 
     private suspend fun processPublicationTick() {
         val delta = sessionManager.buffer.deltaAfter(currentCursorOrNull())
-        latestSequence = delta.cursor.sequence
-        oldestRetainedSequence = delta.oldestRetainedSequence
-        cursorGeneration = delta.cursor.generation
-        cursorSequence = delta.cursor.sequence
+        val activeCriteria = criteriaState.value
         if (delta.resetRequired) {
-            val filtered = filterEngine.setCriteria(criteria, delta.entries)
+            latestSequence = delta.cursor.sequence
+            oldestRetainedSequence = delta.oldestRetainedSequence
+            cursorGeneration = delta.cursor.generation
+            cursorSequence = delta.cursor.sequence
+            val filtered = filterEngine.setCriteria(activeCriteria, delta.entries)
+            emitUpdate(LogcatFilterUpdate.Reset(filtered))
+        } else if (droppedUpdate) {
+            val snapshot = sessionManager.buffer.snapshot()
+            latestSequence = snapshot.cursor.sequence
+            oldestRetainedSequence = snapshot.entries.firstOrNull()?.sequence
+            cursorGeneration = snapshot.cursor.generation
+            cursorSequence = snapshot.cursor.sequence
+            val filtered = filterEngine.setCriteria(activeCriteria, snapshot.entries)
             emitUpdate(LogcatFilterUpdate.Reset(filtered))
         } else {
+            latestSequence = delta.cursor.sequence
+            oldestRetainedSequence = delta.oldestRetainedSequence
+            cursorGeneration = delta.cursor.generation
+            cursorSequence = delta.cursor.sequence
             val appended = filterEngine.applyDelta(delta.entries)
             delta.oldestRetainedSequence?.let(filterEngine::evictBefore)
             emitUpdate(LogcatFilterUpdate.Delta(appended, delta.oldestRetainedSequence))
@@ -290,14 +323,14 @@ class LogcatControlsController(
         publishCounts(publication.totalBytes, publication.entryCount)
     }
 
-    private suspend fun processCriteriaChanged(newCriteria: LogcatFilterCriteria) {
-        criteria = newCriteria
+    private suspend fun processCriteriaChanged() {
+        val activeCriteria = criteriaState.value
         val snapshot = sessionManager.buffer.snapshot()
         cursorGeneration = snapshot.cursor.generation
         cursorSequence = snapshot.cursor.sequence
         latestSequence = snapshot.cursor.sequence
         oldestRetainedSequence = snapshot.entries.firstOrNull()?.sequence
-        val filtered = filterEngine.setCriteria(criteria, snapshot.entries)
+        val filtered = filterEngine.setCriteria(activeCriteria, snapshot.entries)
         emitUpdate(LogcatFilterUpdate.Reset(filtered))
         publishCounts(snapshot.totalBytes, snapshot.entries.size)
     }
@@ -308,7 +341,11 @@ class LogcatControlsController(
     private fun currentCursorOrNull() = cursorGeneration?.let { LogcatBufferCursor(it, cursorSequence) }
 
     private fun emitUpdate(update: LogcatFilterUpdate) {
-        filterUpdatesFlow.tryEmit(update)
+        if (filterUpdatesFlow.tryEmit(update)) {
+            droppedUpdate = false
+        } else {
+            droppedUpdate = true
+        }
     }
 
     private fun publishCounts(totalBytes: Int, totalRetainedCount: Int) {
@@ -357,15 +394,21 @@ class LogcatControlsController(
         }
     }
 
-    private inline fun publishControlState(mutate: (LogcatControlsState) -> LogcatControlsState = { it }) {
-        _state.value = mutate(
-            _state.value.copy(
-                minSeverity = minSeverity,
-                packageFilterOn = packageFilterOn,
-                wrap = wrap,
-                pauseState = pauseState,
-                follow = follow,
-            ),
-        )
+    private inline fun publishControlState(crossinline mutate: (LogcatControlsState) -> LogcatControlsState = { it }) {
+        _state.update { current ->
+            mutate(
+                current.copy(
+                    minSeverity = minSeverity,
+                    packageFilterOn = packageFilterOn,
+                    wrap = wrap,
+                    pauseState = pauseState,
+                    follow = follow,
+                ),
+            )
+        }
+    }
+
+    private companion object {
+        const val PID_REFRESH_INTERVAL_MS = 5_000L
     }
 }

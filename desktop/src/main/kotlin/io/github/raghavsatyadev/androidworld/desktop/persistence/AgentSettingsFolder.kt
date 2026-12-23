@@ -128,7 +128,7 @@ class AgentSettingsFolder(
       s.logMinLevel != null && s.logMinLevel !in LOG_LEVELS ->
         "logMinLevel must be null or one of $LOG_LEVELS"
       s.mcpPort !in 0..65535 -> "mcpPort must be 0 (any free port) to 65535"
-      s.logcatBufferSizeKb <= 0 -> "logcatBufferSizeKb must be above 0"
+      s.logcatBufferSizeKb !in 64..65_536 -> "logcatBufferSizeKb must be 64 to 65536"
       s.shareMaxSize < 0 || s.shareMaxFps <= 0 || s.shareBitRate <= 0 ->
         "share values must be above 0"
       else -> null

@@ -50,6 +50,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactS
 import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactValue
 import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFactsSnapshot
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
+import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
@@ -251,7 +252,7 @@ internal fun ActiveDeviceHeroCard(
       if (mcpStatus.running) {
         Text(
           text =
-            "MCP active at ${mcpStatus.url} · ${mcpStatus.toolCount} tools · ${mcpStatus.sessions.size} connected",
+            "MCP active at ${mcpStatus.url} · ${countLabel(mcpStatus.toolCount, "tool")} · ${mcpStatus.sessions.size} connected",
           style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
           color = emerald.accent,
         )

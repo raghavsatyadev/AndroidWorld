@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.DiscoveryOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
@@ -82,7 +83,7 @@ private fun guideFor(tool: ToolId) = when (tool) {
     )
 }
 
-private fun copyText(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+private fun copyText(text: String) = copyTextSafely(text)
 
 internal fun openInBrowser(url: String) {
     Thread { runCatching { Desktop.getDesktop().browse(URI(url)) } }.start()

@@ -85,13 +85,19 @@ import io.github.raghavsatyadev.androidworld.core.domain.process.ProcessExecutor
 import io.github.raghavsatyadev.androidworld.core.domain.settings.SettingsState
 import io.github.raghavsatyadev.androidworld.core.domain.time.SystemMonotonicClock
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The app's composition root: the core backend wired for a standalone desktop app (binary adb only,
@@ -108,6 +114,9 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
         // A settings file an agent left (see docs/agent-settings.md) applies before anything reads the store.
         AgentSettingsFolder(store).also { it.applyPending(); it.start(childScope()) }
     }
+
+    /** Whether the main desktop window is currently visible (used to stop screen sharing when hidden). */
+    val windowVisible = MutableStateFlow(true)
 
     val adapters = StoreAdapters(store)
 
@@ -205,21 +214,23 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
         feedback = feedback,
     )
 
+    internal val recordingSessionManager = RecordingSessionManager(
+        scope = childScope(),
+        dispatchers = dispatchers,
+        adbTransport = adbTransport,
+        captureDestination = SettingsBackedCaptureDestination(adapters.settings),
+        fileNamePolicy = TimestampFileNamePolicy(extension = "mp4"),
+        monotonicClock = SystemMonotonicClock,
+        toolLocator = toolLocator,
+        processExecutor = processExecutor,
+    )
+
     /** Screen recording: scrcpy on the host when available, else `screenrecord` on the device. */
     val recording = RecordingViewModel(
         scope = childScope(),
         dispatchers = dispatchers,
         selectedDeviceState = selectedDevice.state,
-        sessionManager = RecordingSessionManager(
-            scope = childScope(),
-            dispatchers = dispatchers,
-            adbTransport = adbTransport,
-            captureDestination = SettingsBackedCaptureDestination(adapters.settings),
-            fileNamePolicy = TimestampFileNamePolicy(extension = "mp4"),
-            monotonicClock = SystemMonotonicClock,
-            toolLocator = toolLocator,
-            processExecutor = processExecutor,
-        ),
+        sessionManager = recordingSessionManager,
         revealInFileManager = DesktopRevealInFileManager(),
         feedback = feedback,
     )
@@ -247,16 +258,18 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
     }
 
     private val logcatSessionLazy = lazy {
+        val sizeKb = adapters.readSettingsNow().logcatBufferSizeKb.coerceIn(64, 65_536)
         LogcatSessionManager(
             scope = childScope(),
             dispatchers = dispatchers,
             selectedDeviceState = selectedDevice.state,
             transport = adbTransport,
-            buffer = LogcatBuffer(capacityBytes = adapters.readSettingsNow().logcatBufferSizeKb * 1024),
+            buffer = LogcatBuffer(capacityBytes = sizeKb * 1024),
         )
     }
 
     val logcatSession: LogcatSessionManager by logcatSessionLazy
+    val isLogcatInitialized: Boolean get() = logcatSessionLazy.isInitialized()
 
     private val logcatPackageSelection by lazy {
         LogcatPackageSelection(scope = childScope(), selectedDeviceState = selectedDevice.state)
@@ -299,9 +312,21 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
                 override fun exists(path: String): Boolean = File(path).isFile
                 override fun readText(path: String): String = File(path).readText()
                 override fun writeText(path: String, content: String) {
-                    val f = File(path)
-                    f.parentFile?.mkdirs()
-                    f.writeText(content)
+                    val raw = File(path).toPath()
+                    val target = if (Files.isSymbolicLink(raw)) runCatching { raw.toRealPath() }.getOrDefault(raw) else raw
+                    target.parent?.let { Files.createDirectories(it) }
+                    val tmp = Files.createTempFile(target.parent, target.fileName.toString(), ".tmp")
+                    try {
+                        Files.writeString(tmp, content)
+                        try {
+                            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                        } catch (_: AtomicMoveNotSupportedException) {
+                            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+                        }
+                    } catch (e: Throwable) {
+                        runCatching { Files.deleteIfExists(tmp) }
+                        throw e
+                    }
                 }
             },
             home = System.getProperty("user.home").orEmpty(),
@@ -311,26 +336,28 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
         deviceLabel = ::deviceLabel,
         confirmations = confirmations,
     ).also { controller ->
+        val mcpEnv = McpToolEnvironment(
+            transport = adbTransport,
+            devices = deviceRepositoryImpl,
+            selected = selectedDevice.state,
+            layout = CaptureLayoutUseCase(adbTransport, androidCli, uiAgentHelper),
+            imageScaler = AwtImageScaler(),
+            marker = AwtScreenMarker(),
+            lifecycle = lifecycle,
+            clearData = clearData,
+            uninstall = uninstall,
+            currentApp = currentAppUseCase,
+            locale = locale,
+            location = location,
+            appData = AppDataReader(adbTransport, AdbAppDatabaseTransfer(adbTransport), JdbcSqliteEngine()),
+            confirmation = controller,
+            uiAgent = uiAgentHelper,
+            deviceAutoSwitched = { selectedDevice.autoSwitched.value },
+        )
         controller.install(
-            mcpTools(
-                McpToolEnvironment(
-                    transport = adbTransport,
-                    devices = deviceRepositoryImpl,
-                    selected = selectedDevice.state,
-                    layout = CaptureLayoutUseCase(adbTransport, androidCli, uiAgentHelper),
-                    imageScaler = AwtImageScaler(),
-                    marker = AwtScreenMarker(),
-                    lifecycle = lifecycle,
-                    clearData = clearData,
-                    uninstall = uninstall,
-                    currentApp = currentAppUseCase,
-                    locale = locale,
-                    location = location,
-                    appData = AppDataReader(adbTransport, AdbAppDatabaseTransfer(adbTransport), JdbcSqliteEngine()),
-                    confirmation = controller,
-                    uiAgent = uiAgentHelper,
-                ),
-            ),
+            mcpTools(mcpEnv),
+            onSessionEnded = mcpEnv::clearSession,
+            onAllSessionsEnded = mcpEnv::clearAllSessions,
         )
     }
 
@@ -347,19 +374,24 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
     val remote by lazy { RemoteModule(this) }
 
     /** Saves tool paths / capture dir and drops cached tool lookups that depend on them. */
-    fun saveSettings(change: (SettingsState) -> SettingsState): Job? {
+    fun saveSettings(change: (SettingsState) -> SettingsState): Result<Unit> {
         val before = adapters.readSettingsNow()
         val after = change(before)
-        if (after == before) return null
-        return rootScope.launch {
-            adapters.settings.writeSettings(after)
-            if (after.adbPathOverride != before.adbPathOverride) toolLocator.invalidate(ToolId.Adb)
-            if (after.scrcpyPathOverride != before.scrcpyPathOverride) toolLocator.invalidate(ToolId.Scrcpy)
-            if (after.logcatBufferSizeKb != before.logcatBufferSizeKb && logcatSessionLazy.isInitialized()) {
-                logcatSession.buffer.resize(after.logcatBufferSizeKb * 1024)
-            }
-            deviceRepositoryImpl.refresh()
+        if (after == before) return Result.success(Unit)
+        val result = runCatching {
+            store.writeSettingsBlocking(after)
         }
+        if (result.isSuccess) {
+            rootScope.launch {
+                if (after.adbPathOverride != before.adbPathOverride) toolLocator.invalidate(ToolId.Adb)
+                if (after.scrcpyPathOverride != before.scrcpyPathOverride) toolLocator.invalidate(ToolId.Scrcpy)
+                if (after.logcatBufferSizeKb != before.logcatBufferSizeKb && logcatSessionLazy.isInitialized()) {
+                    logcatSession.buffer.resize(after.logcatBufferSizeKb.coerceIn(64, 65_536) * 1024)
+                }
+                deviceRepositoryImpl.refresh()
+            }
+        }
+        return result
     }
 
     /** Writes the JVM-start-to-first-frame time to the diagnostics log (and stdout for dev runs). */
@@ -372,6 +404,10 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
         runCatching { mcp.stop() }
         runCatching { uiAgentHelper.close() }
         feedback.dispose()
+        val rootJob = rootScope.coroutineContext[Job]
         rootScope.cancel()
+        if (rootJob != null) {
+            runCatching { runBlocking { withTimeoutOrNull(3.seconds) { rootJob.join() } } }
+        }
     }
 }

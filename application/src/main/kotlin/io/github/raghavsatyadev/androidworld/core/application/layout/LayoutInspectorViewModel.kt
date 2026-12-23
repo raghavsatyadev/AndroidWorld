@@ -16,6 +16,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.layout.TreeRow
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNode
 import io.github.raghavsatyadev.androidworld.core.domain.layout.findings
 import io.github.raghavsatyadev.androidworld.core.domain.layout.forNode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -168,23 +169,32 @@ class LayoutInspectorViewModel(
         if (_state.value.capturing) return
         _state.update { it.copy(capturing = true, error = null) }
         scope.launch(dispatchers.io) {
-            val result = capture.snapshot(serial)
-            val activity = runCatching { foregroundLabel(currentApp.read(serial).foreground) }.getOrNull()
-            _state.update { state ->
-                when (result) {
-                    is LayoutCapture.Captured -> {
-                        val newCapture = InspectorCapture(result.value, serial, deviceName(serial), activity, now())
-                        state.copy(
-                            capture = newCapture,
-                            capturing = false,
-                            error = null,
-                            deviceGone = false,
-                            expanded = InspectorTree.allParents(newCapture.snapshot.hierarchy.root),
-                            selectedNodeId = null,
-                        )
+            try {
+                val result = capture.snapshot(serial)
+                val activity = runCatching { foregroundLabel(currentApp.read(serial).foreground) }.getOrNull()
+                val stillSelected = selected.value.let { it is SelectedDeviceState.Online && it.device.serial == serial }
+                _state.update { state ->
+                    when (result) {
+                        is LayoutCapture.Captured -> {
+                            val newCapture = InspectorCapture(result.value, serial, deviceName(serial), activity, now())
+                            state.copy(
+                                capture = newCapture,
+                                capturing = false,
+                                error = null,
+                                deviceGone = !stillSelected,
+                                expanded = InspectorTree.allParents(newCapture.snapshot.hierarchy.root),
+                                selectedNodeId = null,
+                            )
+                        }
+                        is LayoutCapture.Failed -> state.copy(capturing = false, error = result.reason)
                     }
-                    is LayoutCapture.Failed -> state.copy(capturing = false, error = result.reason)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(capturing = false, error = e.message ?: e.toString()) }
+            } finally {
+                _state.update { it.copy(capturing = false) }
             }
         }
     }

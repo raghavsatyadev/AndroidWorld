@@ -18,6 +18,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.input.InputCommands
 import io.github.raghavsatyadev.androidworld.core.domain.input.SystemKey
 import io.github.raghavsatyadev.androidworld.core.domain.layout.AccessibilityAudit
 import io.github.raghavsatyadev.androidworld.core.domain.layout.PixelRect
+import io.github.raghavsatyadev.androidworld.core.domain.layout.UiAgentOutcomeUnknownException
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiHierarchy
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNode
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiTreeDiff
@@ -61,7 +62,7 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             "tree elements with their get_ui ref, and m1, m2… for shapes the UI tree does not describe (games, canvas, Flutter) — tap mark=N.",
         readOnly = true,
         inputSchema = schema(SERIAL, bool("annotate", "Draw numbered boxes on elements.")),
-    ) { args, _ ->
+    ) { args, context ->
         val serial = env.device(args)
         // Without a UI tree (a screen that never stops animating) the picture still comes, in dp (task 066).
         var source: String? = null
@@ -77,12 +78,12 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
                 }
             }
         }
-        env.remember(serial, h)
         val width = h.dp(h.root.bounds.width).roundToInt()
         val height = h.dp(h.root.bounds.height).roundToInt()
         val png = env.imageScaler.scale(raw, width, height) ?: raw
         val result = if (args.optionalBoolean("annotate") == true) {
-            env.annotated(serial, png, h)
+            env.remember(serial, h, context.sessionId)
+            env.annotated(serial, png, h, context.sessionId)
         } else {
             McpToolResult(listOf(McpContent.Image(Base64.encode(png)), McpContent.Text(UiTreeText.screenSummary(h))))
         }
@@ -98,9 +99,9 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             bool("interactive_only", "Only elements you can tap, type into or scroll."),
             str("query", "Only elements whose text, description or id contains this."),
         ),
-    ) { args, _ ->
+    ) { args, context ->
         val serial = env.device(args)
-        val (h, source) = env.freshHierarchy(serial)
+        val (h, source) = env.freshHierarchy(serial, sessionId = context.sessionId, store = true)
         val query = args.optionalString("query")
         val body = if (query != null) {
             UiTreeText.matches(query, h).joinToString("\n") { UiTreeText.line(it, h) }.ifEmpty { "Nothing on screen contains \"$query\"." }
@@ -116,9 +117,9 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             "Approximates TalkBack from the UI tree; vendor builds (e.g. Samsung) may word announcements differently. Markdown.",
         readOnly = true,
         inputSchema = schema(SERIAL),
-    ) { args, _ ->
+    ) { args, context ->
         val serial = env.device(args)
-        val (h, source) = env.freshHierarchy(serial)
+        val (h, source) = env.freshHierarchy(serial, sessionId = context.sessionId, store = true)
         McpToolResult.text(listOfNotNull(AccessibilityAudit.audit(h).markdown(), sourceLine(source)).joinToString("\n\n"))
     },
     SimpleTool(
@@ -130,24 +131,25 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             SERIAL, int("ref", "Element ref from get_ui."), str("text", "Visible text or description."), int("mark", "Mark mN from an annotated screenshot."),
             num("x", "dp"), num("y", "dp"), bool("long", "Long-press."), RETURN_UI, EXPECT_TEXT, EXPECT_GONE, TIMEOUT_MS,
         ),
-    ) { args, _ ->
+    ) { args, context ->
         val serial = env.device(args)
-        val target = env.point(serial, args, allowText = true)
-        val before = env.lastHierarchy(serial)
+        val target = env.point(serial, args, allowText = true, sessionId = context.sessionId)
+        val before = env.lastHierarchy(serial, context.sessionId)
         val h = target.hierarchy
         val x = h.px(target.x).roundToInt()
         val y = h.px(target.y).roundToInt()
         val isLong = args.optionalBoolean("long") == true
-        val injectedViaHelper = if (isLong) {
-            env.uiAgent?.longPress(serial, x, y) == true
-        } else {
-            env.uiAgent?.tap(serial, x, y) == true
+        val injectedViaHelper = try {
+            if (isLong) env.uiAgent?.longPress(serial, x, y) == true
+            else env.uiAgent?.tap(serial, x, y) == true
+        } catch (unknown: UiAgentOutcomeUnknownException) {
+            throw McpToolFailure(unknown.message ?: "Tap sent to device, outcome unknown (not retried).")
         }
         if (!injectedViaHelper) {
             val request = if (isLong) InputCommands.longPress(serial, x, y) else InputCommands.tap(serial, x, y)
-            env.transport.executeText(request)
+            env.requireShell(request, "tap")
         }
-        env.reply(serial, args, "Tapped ${target.label} at ${target.x.roundToInt()},${target.y.roundToInt()} dp.", before)
+        env.reply(serial, args, "Tapped ${target.label} at ${target.x.roundToInt()},${target.y.roundToInt()} dp.", before, context.sessionId)
     },
     SimpleTool(
         "swipe",
@@ -163,9 +165,9 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             int("duration_ms", "Default 300."),
             RETURN_UI, EXPECT_TEXT, EXPECT_GONE, TIMEOUT_MS,
         ),
-    ) { args, _ ->
+    ) { args, context ->
         val serial = env.device(args)
-        val before = env.lastHierarchy(serial)
+        val before = env.lastHierarchy(serial, context.sessionId)
         val duration = (args.optionalDouble("duration_ms") ?: 300.0).toInt().coerceIn(50, 5_000)
         val x2 = args.optionalDouble("x2")
         val y2 = args.optionalDouble("y2")
@@ -173,13 +175,13 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
         val from: Pair<Double, Double>
         val to: Pair<Double, Double>
         if (x2 != null && y2 != null) {
-            val start = env.point(serial, args, allowText = false)
+            val start = env.point(serial, args, allowText = false, sessionId = context.sessionId)
             h = start.hierarchy
             from = start.x to start.y
             to = x2 to y2
         } else {
             val direction = args.optionalString("direction") ?: throw McpArgumentException("Give direction, or x,y and x2,y2.")
-            val area = env.point(serial, args, allowText = false)
+            val area = env.point(serial, args, allowText = false, sessionId = context.sessionId)
             h = area.hierarchy
             val reach = 0.35 * if (direction == "left" || direction == "right") area.width else area.height
             from = area.x to area.y
@@ -196,11 +198,15 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
         val y1 = px(from.second)
         val x2Px = px(to.first)
         val y2Px = px(to.second)
-        val swipedViaHelper = env.uiAgent?.swipe(serial, x1, y1, x2Px, y2Px, duration) == true
-        if (!swipedViaHelper) {
-            env.transport.executeText(InputCommands.swipe(serial, x1, y1, x2Px, y2Px, duration))
+        val swipedViaHelper = try {
+            env.uiAgent?.swipe(serial, x1, y1, x2Px, y2Px, duration) == true
+        } catch (unknown: UiAgentOutcomeUnknownException) {
+            throw McpToolFailure(unknown.message ?: "Swipe sent to device, outcome unknown (not retried).")
         }
-        env.reply(serial, args, "Swiped from ${from.first.roundToInt()},${from.second.roundToInt()} to ${to.first.roundToInt()},${to.second.roundToInt()} dp.", before)
+        if (!swipedViaHelper) {
+            env.requireShell(InputCommands.swipe(serial, x1, y1, x2Px, y2Px, duration), "swipe")
+        }
+        env.reply(serial, args, "Swiped from ${from.first.roundToInt()},${from.second.roundToInt()} to ${to.first.roundToInt()},${to.second.roundToInt()} dp.", before, context.sessionId)
     },
     SimpleTool(
         "type_text",
@@ -210,24 +216,34 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             SERIAL, str("text", "Text to type.", required = true), bool("submit", "Press Enter after typing."),
             RETURN_UI, EXPECT_TEXT, EXPECT_GONE, TIMEOUT_MS,
         ),
-    ) { args, _ ->
+    ) { args, context ->
         val serial = env.device(args)
-        val before = env.lastHierarchy(serial)
+        val before = env.lastHierarchy(serial, context.sessionId)
         val text = args.requireString("text")
-        val typedViaHelper = env.uiAgent?.typeText(serial, text) == true
+        val typedViaHelper = try {
+            env.uiAgent?.typeText(serial, text) == true
+        } catch (unknown: UiAgentOutcomeUnknownException) {
+            throw McpToolFailure(unknown.message ?: "Text sent to device, outcome unknown (not retried).")
+        }
         if (!typedViaHelper) {
-            if (!InputCommands.canType(text)) {
-                throw McpArgumentException("adb can type printable ASCII only, on one line. Use submit for Enter.")
+            val requests = try {
+                InputCommands.typeText(serial, text)
+            } catch (e: IllegalArgumentException) {
+                throw McpArgumentException("adb can type printable ASCII only. Use submit for Enter.")
             }
-            env.transport.executeText(InputCommands.text(serial, text))
+            requests.forEach { env.requireShell(it, "type_text") }
         }
         if (args.optionalBoolean("submit") == true) {
             val enterCode = SystemKey.Enter.keyCode
-            if (enterCode == null || env.uiAgent?.pressKey(serial, enterCode) != true) {
-                env.transport.executeText(InputCommands.key(serial, SystemKey.Enter))
+            val sent = try {
+                enterCode != null && env.uiAgent?.pressKey(serial, enterCode) == true
+            } catch (unknown: UiAgentOutcomeUnknownException) {
+                throw McpToolFailure(unknown.message ?: "Enter key sent to device, outcome unknown (not retried).")
             }
+            if (!sent) env.requireShell(InputCommands.key(serial, SystemKey.Enter), "press_key")
         }
-        env.reply(serial, args, "Typed ${text.length} characters.", before)
+        val chars = if (text.length == 1) "1 character" else "${text.length} characters"
+        env.reply(serial, args, "Typed $chars.", before, context.sessionId)
     },
     SimpleTool(
         "press_key",
@@ -237,18 +253,21 @@ fun screenAndInputTools(env: McpToolEnvironment): List<McpTool> = listOf(
             SERIAL, str("key", "Key.", required = true, oneOf = SystemKey.entries.map { it.id }),
             int("times", "Repeat count, 1–50. Default 1."), RETURN_UI, EXPECT_TEXT, EXPECT_GONE, TIMEOUT_MS,
         ),
-    ) { args, _ ->
+    ) { args, context ->
         val serial = env.device(args)
-        val before = env.lastHierarchy(serial)
+        val before = env.lastHierarchy(serial, context.sessionId)
         val key = SystemKey.of(args.requireString("key")) ?: throw McpArgumentException("unknown key")
         val times = (args.optionalDouble("times") ?: 1.0).toInt().coerceIn(1, 50)
         val keyCode = key.keyCode
         repeat(times) {
-            if (keyCode == null || env.uiAgent?.pressKey(serial, keyCode) != true) {
-                env.transport.executeText(InputCommands.key(serial, key))
+            val sent = try {
+                keyCode != null && env.uiAgent?.pressKey(serial, keyCode) == true
+            } catch (unknown: UiAgentOutcomeUnknownException) {
+                throw McpToolFailure(unknown.message ?: "Key press sent to device, outcome unknown (not retried).")
             }
+            if (!sent) env.requireShell(InputCommands.key(serial, key), "press_key")
         }
-        env.reply(serial, args, "Pressed ${key.id}${if (times > 1) " $times times" else ""}.", before)
+        env.reply(serial, args, "Pressed ${key.id}${if (times > 1) " $times times" else ""}.", before, context.sessionId)
     },
 )
 
@@ -263,26 +282,32 @@ internal data class GestureTarget(
 )
 
 /** Resolves `mark`, `ref`, `text` or `x`/`y` to a point in dp; with none (and no text allowed), the screen centre. */
-internal suspend fun McpToolEnvironment.point(serial: DeviceSerial, args: JsonObject, allowText: Boolean): GestureTarget {
+internal suspend fun McpToolEnvironment.point(
+    serial: DeviceSerial,
+    args: JsonObject,
+    allowText: Boolean,
+    sessionId: String? = null,
+): GestureTarget {
     args.optionalDouble("mark")?.toInt()?.let { number ->
-        val box = mark(serial, number)
+        val box = mark(serial, number, sessionId)
             ?: throw McpArgumentException("mark $number is not on the last annotated screenshot; take screenshot annotate=true again.")
-        val h = lastHierarchy(serial) ?: hierarchy(serial)
+        val h = lastHierarchy(serial, sessionId) ?: hierarchy(serial, sessionId = sessionId)
         return GestureTarget(box.centerX, box.centerY, box.width.toDouble(), box.height.toDouble(), "mark m$number", h)
     }
     args.optionalDouble("ref")?.let { ref ->
-        val h = lastHierarchy(serial) ?: hierarchy(serial)
+        val h = lastHierarchy(serial, sessionId)
+            ?: throw McpArgumentException("ref ${ref.toInt()} is stale or unavailable; call get_ui first.")
         val node = h.node(ref.toInt()) ?: throw McpArgumentException("ref ${ref.toInt()} is not on the last get_ui; call get_ui again.")
         return target(node, h, UiTreeText.line(node, h))
     }
     if (allowText) {
         args.optionalString("text")?.let { text ->
-            val h = hierarchy(serial)
+            val h = hierarchy(serial, sessionId = sessionId)
             val (node, count) = UiTreeText.target(text, h) ?: throw McpToolFailure("No element shows \"$text\". Call get_ui to see the screen.")
             return target(node, h, UiTreeText.line(node, h) + if (count > 1) " (first of $count matches)" else "")
         }
     }
-    val h = lastHierarchy(serial) ?: hierarchy(serial)
+    val h = lastHierarchy(serial, sessionId) ?: hierarchy(serial, sessionId = sessionId)
     val width = h.dp(h.root.bounds.width)
     val height = h.dp(h.root.bounds.height)
     val x = args.optionalDouble("x")
@@ -330,6 +355,7 @@ private suspend fun McpToolEnvironment.reply(
     args: JsonObject,
     done: String,
     before: UiHierarchy? = null,
+    sessionId: String? = null,
 ): McpToolResult {
     val returnUi = args.optionalBoolean("return_ui") == true
     val expectText = args.optionalString("expect_text")?.takeIf { it.isNotBlank() }
@@ -344,8 +370,13 @@ private suspend fun McpToolEnvironment.reply(
     val settled = try {
         settleHierarchy(serial, before, expectText, expectGone, timeoutMs)
     } catch (failure: McpToolFailure) {
-        return McpToolResult.text("$done\n\nUI not captured: ${failure.message}")
+        return if (expectText != null || expectGone != null) {
+            McpToolResult.error("$done\n\nUI not captured: ${failure.message}")
+        } else {
+            McpToolResult.text("$done\n\nUI not captured: ${failure.message}")
+        }
     }
+    if (returnUi) remember(serial, settled.hierarchy, sessionId)
     val elapsedMs = started.elapsedNow().inWholeMilliseconds
     val diff = UiTreeDiff.diff(before, settled.hierarchy)
 
@@ -430,7 +461,7 @@ private suspend fun McpToolEnvironment.settleHierarchy(
  * and shapes found in the pixels that no such element covers (at least half) as m1, m2….
  */
 @OptIn(ExperimentalEncodingApi::class)
-private fun McpToolEnvironment.annotated(serial: DeviceSerial, png: ByteArray, h: UiHierarchy): McpToolResult {
+private fun McpToolEnvironment.annotated(serial: DeviceSerial, png: ByteArray, h: UiHierarchy, sessionId: String? = null): McpToolResult {
     val tree = UiTreeText.interactive(h).map { node ->
         val b = node.bounds
         ScreenMark(
@@ -442,7 +473,7 @@ private fun McpToolEnvironment.annotated(serial: DeviceSerial, png: ByteArray, h
     val found = marker.detect(png)
         .filter { shape -> tree.none { it.box.overlap(shape) * 2 >= shape.area } }
         .take(MAX_MARKS)
-    rememberMarks(serial, found.withIndex().associate { (i, box) -> i + 1 to box })
+    rememberMarks(serial, found.withIndex().associate { (i, box) -> i + 1 to box }, sessionId)
     val marks = tree + found.mapIndexed { i, box -> ScreenMark("m${i + 1}", box, fromTree = false) }
     val image = marker.draw(png, marks) ?: png
     val listing = if (found.isEmpty()) {

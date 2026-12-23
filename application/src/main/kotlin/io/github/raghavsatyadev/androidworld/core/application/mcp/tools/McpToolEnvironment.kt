@@ -11,6 +11,9 @@ import io.github.raghavsatyadev.androidworld.core.application.locale.DeviceLocal
 import io.github.raghavsatyadev.androidworld.core.application.locale.EmulatorLocationUseCase
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpArgumentException
 import io.github.raghavsatyadev.androidworld.core.application.mcp.optionalString
+import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbDeviceRequest
+import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbOutcome
+import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbTextResult
 import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbTransport
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.capture.ImageScaler
@@ -23,6 +26,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.device.selectedSerialOr
 import io.github.raghavsatyadev.androidworld.core.domain.foreground.ForegroundState
 import io.github.raghavsatyadev.androidworld.core.domain.layout.DeviceUiAgent
 import io.github.raghavsatyadev.androidworld.core.domain.layout.UiHierarchy
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 
@@ -36,6 +40,8 @@ fun interface McpConfirmation {
 
 /** A failure the agent should read as the tool's answer (not a crash). */
 class McpToolFailure(message: String) : Exception(message)
+
+private data class SessionDeviceKey(val sessionId: String?, val serial: DeviceSerial)
 
 /** Everything the MCP tools use — the same use cases as the tool window (ADR 0015). */
 class McpToolEnvironment(
@@ -54,13 +60,21 @@ class McpToolEnvironment(
     val appData: AppDataReader,
     val confirmation: McpConfirmation,
     val uiAgent: DeviceUiAgent? = null,
+    val deviceAutoSwitched: () -> Boolean = { false },
 ) {
-    /** Latest hierarchy per device, so `tap` by ref uses the tree the agent saw in `get_ui`. */
-    private val lastHierarchy = mutableMapOf<DeviceSerial, UiHierarchy>()
+    /** Latest hierarchy per (session, device) whose refs were returned to the caller. */
+    private val lastHierarchy = ConcurrentHashMap<SessionDeviceKey, UiHierarchy>()
 
     /** The `serial` argument, else the device selected in the tool window; it must be online. */
     fun device(arguments: JsonObject): DeviceSerial {
         val requested = arguments.optionalString("serial")?.let(DeviceSerial::of)
+        if (requested == null && deviceAutoSwitched()) {
+            val current = selected.value.selectedSerialOrNull
+            throw McpToolFailure(
+                "The previously selected device disconnected and AndroidWorld auto-selected ${current ?: "another device"}. " +
+                    "Call list_devices and pass serial explicitly.",
+            )
+        }
         val serial = requested ?: selected.value.selectedSerialOrNull
             ?: throw McpToolFailure("No device is selected in AndroidWorld. Call list_devices, then pass serial.")
         val device = devices.devices.value.firstOrNull { it.serial == serial }
@@ -69,32 +83,66 @@ class McpToolEnvironment(
         return serial
     }
 
-    suspend fun hierarchy(serial: DeviceSerial, fresh: Boolean = true): UiHierarchy {
-        if (!fresh) lastHierarchy[serial]?.let { return it }
-        return freshHierarchy(serial).first
+    /** Executes [request] and throws [McpToolFailure] unless it completed with exit code 0 (or null). */
+    suspend fun requireShell(request: AdbDeviceRequest, context: String): AdbTextResult {
+        val result = transport.executeText(request)
+        val outcome = result.outcome
+        if (outcome !is AdbOutcome.Completed || (outcome.exitCode != null && outcome.exitCode != 0)) {
+            val detail = (result.stderr.trim() + "\n" + result.stdout.trim()).trim().ifEmpty { outcome.toString() }
+            throw McpToolFailure("$context failed: $detail")
+        }
+        return result
+    }
+
+    /** Executes [request] and throws [McpToolFailure] if adb failed to complete (non-zero exit allowed, e.g. pidof/grep). */
+    suspend fun requireCompleted(request: AdbDeviceRequest, context: String): AdbTextResult {
+        val result = transport.executeText(request)
+        if (result.outcome !is AdbOutcome.Completed) {
+            throw McpToolFailure("$context failed: ${result.outcome}")
+        }
+        return result
+    }
+
+    suspend fun hierarchy(serial: DeviceSerial, fresh: Boolean = true, sessionId: String? = null): UiHierarchy {
+        if (!fresh) lastHierarchy[SessionDeviceKey(sessionId, serial)]?.let { return it }
+        return freshHierarchy(serial, sessionId = sessionId, store = false).first
     }
 
     /** A new capture of the tree and the tool that read it ("android layout" or "uiautomator"). */
-    suspend fun freshHierarchy(serial: DeviceSerial): Pair<UiHierarchy, String?> =
+    suspend fun freshHierarchy(serial: DeviceSerial, sessionId: String? = null, store: Boolean = false): Pair<UiHierarchy, String?> =
         when (val capture = layout.hierarchy(serial)) {
-            is LayoutCapture.Captured -> (capture.value to capture.source).also { lastHierarchy[serial] = it.first }
+            is LayoutCapture.Captured -> (capture.value to capture.source).also {
+                if (store) lastHierarchy[SessionDeviceKey(sessionId, serial)] = it.first
+            }
             is LayoutCapture.Failed -> throw McpToolFailure(capture.reason)
         }
 
-    fun remember(serial: DeviceSerial, hierarchy: UiHierarchy) {
-        lastHierarchy[serial] = hierarchy
+    fun remember(serial: DeviceSerial, hierarchy: UiHierarchy, sessionId: String? = null) {
+        lastHierarchy[SessionDeviceKey(sessionId, serial)] = hierarchy
     }
 
-    fun lastHierarchy(serial: DeviceSerial): UiHierarchy? = lastHierarchy[serial]
+    fun lastHierarchy(serial: DeviceSerial, sessionId: String? = null): UiHierarchy? =
+        lastHierarchy[SessionDeviceKey(sessionId, serial)]
 
-    /** Pixel-found shapes of the last annotated screenshot per device, by mark number (dp). */
-    private val lastMarks = mutableMapOf<DeviceSerial, Map<Int, MarkBox>>()
+    /** Pixel-found shapes of the last annotated screenshot per (session, device), by mark number (dp). */
+    private val lastMarks = ConcurrentHashMap<SessionDeviceKey, Map<Int, MarkBox>>()
 
-    fun rememberMarks(serial: DeviceSerial, marks: Map<Int, MarkBox>) {
-        lastMarks[serial] = marks
+    fun rememberMarks(serial: DeviceSerial, marks: Map<Int, MarkBox>, sessionId: String? = null) {
+        lastMarks[SessionDeviceKey(sessionId, serial)] = marks
     }
 
-    fun mark(serial: DeviceSerial, number: Int): MarkBox? = lastMarks[serial]?.get(number)
+    fun mark(serial: DeviceSerial, number: Int, sessionId: String? = null): MarkBox? =
+        lastMarks[SessionDeviceKey(sessionId, serial)]?.get(number)
+
+    fun clearSession(sessionId: String) {
+        lastHierarchy.keys.removeIf { it.sessionId == sessionId }
+        lastMarks.keys.removeIf { it.sessionId == sessionId }
+    }
+
+    fun clearAllSessions() {
+        lastHierarchy.clear()
+        lastMarks.clear()
+    }
 
     /** The `package` argument, else the app in front. */
     suspend fun packageOrForeground(serial: DeviceSerial, arguments: JsonObject): String =

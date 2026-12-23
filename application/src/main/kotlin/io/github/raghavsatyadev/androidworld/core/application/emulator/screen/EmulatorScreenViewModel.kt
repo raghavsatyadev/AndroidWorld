@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +42,7 @@ class EmulatorScreenViewModel(
     private var inputJob: Job? = null
     private var inputChannel: Channel<EmulatorInput>? = null
     private var connection: EmulatorConnection? = null
+    @Volatile private var sessionGeneration = 0L
 
     private var touchDown = false
     private var lastSentPoint: Pair<Int, Int>? = null
@@ -80,6 +82,7 @@ class EmulatorScreenViewModel(
             return
         }
 
+        val myGen = ++sessionGeneration
         val channel = Channel<EmulatorInput>(Channel.UNLIMITED)
         inputChannel = channel
 
@@ -88,29 +91,39 @@ class EmulatorScreenViewModel(
             var localInputJob: Job? = null
             try {
                 val endpoint = locator.find(serial)
+                ensureActive()
+                if (sessionGeneration != myGen) return@launch
                 if (endpoint == null) {
                     _state.update {
-                        it.copy(
-                            status = EmulatorScreenStatus.Failed(
-                                "This emulator has no gRPC endpoint. Start it with -grpc <port> " +
-                                    "(for example -grpc 8554 -grpc-use-token), or from Android Studio.",
-                            ),
-                        )
+                        if (it.serial == serial) {
+                            it.copy(
+                                status = EmulatorScreenStatus.Failed(
+                                    "This emulator has no gRPC endpoint. Start it with -grpc <port> " +
+                                        "(for example -grpc 8554 -grpc-use-token), or from Android Studio.",
+                                ),
+                            )
+                        } else it
                     }
                     return@launch
                 }
 
                 conn = connector.connect(endpoint)
+                if (sessionGeneration != myGen) return@launch
                 connection = conn
 
                 val hw = try {
                     conn.hardware()
                 } catch (e: Throwable) {
                     if (e is CancellationException) throw e
-                    _state.update { it.copy(status = EmulatorScreenStatus.Failed(e.message ?: e.toString())) }
+                    ensureActive()
+                    if (sessionGeneration == myGen) {
+                        _state.update { if (it.serial == serial) it.copy(status = EmulatorScreenStatus.Failed(e.message ?: e.toString())) else it }
+                    }
                     return@launch
                 }
-                _state.update { it.copy(hardware = hw) }
+                ensureActive()
+                if (sessionGeneration != myGen) return@launch
+                _state.update { if (it.serial == serial) it.copy(hardware = hw) else it }
 
                 val job = scope.launch(dispatchers.io) {
                     for (input in channel) {
@@ -135,6 +148,7 @@ class EmulatorScreenViewModel(
                 val frameTimes = ArrayDeque<TimeSource.Monotonic.ValueTimeMark>()
 
                 conn.frames(maxWidth, maxHeight).collect { frame ->
+                    if (sessionGeneration != myGen) return@collect
                     val now = timeSource.markNow()
                     frameTimes.addLast(now)
                     while (frameTimes.isNotEmpty() && (now - frameTimes.first()) > 1.seconds) {
@@ -142,7 +156,7 @@ class EmulatorScreenViewModel(
                     }
                     val fps = frameTimes.size
                     _state.update { current ->
-                        current.copy(
+                        if (current.serial != serial) current else current.copy(
                             status = EmulatorScreenStatus.Streaming,
                             frame = frame,
                             rotation = frame.rotation,
@@ -151,10 +165,16 @@ class EmulatorScreenViewModel(
                     }
                 }
 
-                _state.update { it.copy(status = EmulatorScreenStatus.Failed("The emulator stopped streaming.")) }
+                ensureActive()
+                if (sessionGeneration == myGen) {
+                    _state.update { if (it.serial == serial) it.copy(status = EmulatorScreenStatus.Failed("The emulator stopped streaming.")) else it }
+                }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                _state.update { it.copy(status = EmulatorScreenStatus.Failed(e.message ?: e.toString())) }
+                ensureActive()
+                if (sessionGeneration == myGen) {
+                    _state.update { if (it.serial == serial) it.copy(status = EmulatorScreenStatus.Failed(e.message ?: e.toString())) else it }
+                }
             } finally {
                 channel.close()
                 localInputJob?.cancel()
@@ -171,6 +191,7 @@ class EmulatorScreenViewModel(
     }
 
     private fun stop() {
+        sessionGeneration++
         stopStreaming()
         _state.value = EmulatorScreenState()
     }

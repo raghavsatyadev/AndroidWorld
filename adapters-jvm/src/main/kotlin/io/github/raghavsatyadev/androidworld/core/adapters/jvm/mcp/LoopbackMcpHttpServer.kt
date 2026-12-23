@@ -56,10 +56,7 @@ class LoopbackMcpHttpServer(
         } catch (failure: IOException) {
             return McpServerStart.Failed(failure.message ?: failure.toString())
         }
-        val threads = AtomicInteger()
-        val pool = Executors.newFixedThreadPool(4) { runnable ->
-            Thread(runnable, "AndroidWorld MCP ${threads.incrementAndGet()}").apply { isDaemon = true }
-        }
+        val pool = Executors.newVirtualThreadPerTaskExecutor()
         created.createContext(PATH) { exchange -> exchange.use { respond(it) } }
         created.executor = pool
         created.start()

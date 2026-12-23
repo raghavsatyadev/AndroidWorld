@@ -267,7 +267,7 @@ class McpToolsTest {
     @Test
     fun `preferences and read-only queries go through run-as on a copy`() = runTest {
         call("read_preferences").text() shouldBe "prefs.xml\n  token (String) = abc\n  onboarded (Boolean) = true"
-        call("query_database", "database" to "shop.db", "sql" to "SELECT id, total FROM orders").text() shouldBe "id | total\n1 | 9.5\n(1 rows)"
+        call("query_database", "database" to "shop.db", "sql" to "SELECT id, total FROM orders").text() shouldBe "id | total\n1 | 9.5\n(1 row)"
         call("query_database", "database" to "shop.db", "sql" to "DELETE FROM orders").isError shouldBe true
     }
 

@@ -246,10 +246,12 @@ internal fun ImageRunningTaskRow(task: ImageTask?, onCancel: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 LoadingIndicator(Modifier.size(24.dp))
-                val text = when (current.kind) {
-                    ImageTaskKind.Installing ->
+                val text = when {
+                    current.cancelling ->
+                        "Cancelling ${current.image.osVersionLabel} (${current.image.apiLabel}, ${current.image.abi})…"
+                    current.kind == ImageTaskKind.Installing ->
                         "Downloading and installing ${current.image.osVersionLabel} (${current.image.apiLabel}, ${current.image.abi})… Elapsed $elapsedStr"
-                    ImageTaskKind.Removing ->
+                    else ->
                         "Deleting ${current.image.osVersionLabel} (${current.image.apiLabel}, ${current.image.abi})…"
                 }
                 Text(
@@ -259,8 +261,8 @@ internal fun ImageRunningTaskRow(task: ImageTask?, onCancel: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 if (current.kind == ImageTaskKind.Installing) {
-                    OutlinedButton(onClick = onCancel) {
-                        Text("Cancel")
+                    OutlinedButton(onClick = onCancel, enabled = !current.cancelling) {
+                        Text(if (current.cancelling) "Cancelling…" else "Cancel")
                     }
                 }
             }

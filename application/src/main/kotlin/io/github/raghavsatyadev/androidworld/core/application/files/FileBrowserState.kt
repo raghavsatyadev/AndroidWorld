@@ -20,6 +20,7 @@ sealed interface FileBrowserIntent {
     data class SetPullFolder(val path: String) : FileBrowserIntent
     /** Browse a debuggable app's private data through run-as; null goes back to the device file system. */
     data class SetScope(val packageName: String?) : FileBrowserIntent
+    data object CancelOperation : FileBrowserIntent
     data object DismissMessage : FileBrowserIntent
 }
 

@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.di
 
+import io.github.raghavsatyadev.androidworld.desktop.confirm.ConfirmRequest
 import io.github.raghavsatyadev.androidworld.desktop.deeplinks.LazyDeepLinkAnalyzer
 import io.github.raghavsatyadev.androidworld.desktop.persistence.AppStore
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.appdata.AdbAppDatabaseTransfer
@@ -101,6 +102,9 @@ class AppsModule(core: AppGraph) {
                 projectHash = "androidworld",
                 assetLinksFetcher = JvmAssetLinksFetcher(),
             )
+        },
+        confirmDiscard = { title, detail ->
+            core.confirmations.ask(ConfirmRequest(title = title, message = detail, confirmLabel = "Discard"))
         },
     )
 

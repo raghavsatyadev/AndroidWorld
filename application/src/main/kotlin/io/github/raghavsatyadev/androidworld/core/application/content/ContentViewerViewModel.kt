@@ -118,8 +118,11 @@ class ContentViewerViewModel(
                     is ContentQueryResult.Error -> PimTableData.None to ContentNotice.Failed(result.message)
                 }
             }
-            val visible = withContext(dispatchers.default) { matching(data, _state.value.search) }
-            _state.update { if (it.table == table) it.copy(loading = false, data = data, notice = notice, visible = visible) else it }
+            _state.update {
+                if (it.table == table) {
+                    it.copy(loading = false, data = data, notice = notice, visible = matching(data, it.search))
+                } else it
+            }
         }
     }
 

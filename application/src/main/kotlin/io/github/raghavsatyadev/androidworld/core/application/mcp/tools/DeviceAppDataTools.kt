@@ -98,51 +98,56 @@ fun deviceAppDataTools(env: McpToolEnvironment): List<McpTool> = listOf(
         ),
     ) { args, _ ->
         val serial = env.device(args)
-        val notes = mutableListOf<String>()
-        args.optionalBoolean("dark_mode")?.let { env.transport.executeText(DarkThemeCommand.writeRequest(serial, it)) }
-        args.optionalDouble("font_scale")?.let {
+        // Validate all arguments before applying any change.
+        val fontScale = args.optionalDouble("font_scale")?.also {
             if (it !in 0.25..5.0) throw McpArgumentException("font_scale must be 0.25–5.0")
-            env.transport.executeText(FontScaleCommands.write(serial, it))
         }
+        val rotation = args.optionalString("orientation")?.let { name ->
+            ScreenRotation.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?: throw McpArgumentException("orientation must be auto, portrait or landscape")
+        }
+        val localeArg = args.optionalString("locale")
+        val parsedLocale = localeArg?.takeIf { it != "reset" }?.let { text ->
+            LocaleTag.of(text) ?: throw McpArgumentException("locale '$text' is not a language tag")
+        }
+        val parsedLocation = args.optionalString("location")?.let { text ->
+            GeoPoint.parse(text) ?: throw McpArgumentException("location must be \"latitude,longitude\" in range")
+        }
+
+        val notes = mutableListOf<String>()
+        args.optionalBoolean("dark_mode")?.let { env.requireShell(DarkThemeCommand.writeRequest(serial, it), "dark_mode") }
+        fontScale?.let { env.requireShell(FontScaleCommands.write(serial, it), "font_scale") }
         args.optionalDouble("density")?.toInt()?.let {
             val op = if (it <= 0) DensityCommands.reset() else DensityCommands.apply(it.coerceIn(72, 1200))
-            env.transport.executeText(AdbDeviceRequest(serial, op))
+            env.requireShell(AdbDeviceRequest(serial, op), "density")
             env.layout.invalidateDensity(serial)
         }
         args.optionalBoolean("animations")?.let { on ->
-            AnimationScaleSetting.entries.forEach { env.transport.executeText(AnimationScaleCommand.writeRequest(serial, it, on)) }
+            AnimationScaleSetting.entries.forEach { env.requireShell(AnimationScaleCommand.writeRequest(serial, it, on), "animations") }
         }
-        args.optionalBoolean("show_touches")?.let { env.transport.executeText(ShowTouchesCommand.writeRequest(serial, it)) }
+        args.optionalBoolean("show_touches")?.let { env.requireShell(ShowTouchesCommand.writeRequest(serial, it), "show_touches") }
         SWITCHES.forEach { (name, command) ->
-            args.optionalBoolean(name)?.let { on -> command.writeRequests(serial, on).forEach { env.transport.executeText(it) } }
+            args.optionalBoolean(name)?.let { on -> command.writeRequests(serial, on).forEach { env.requireShell(it, name) } }
         }
-        args.optionalString("orientation")?.let { name ->
-            val rotation = ScreenRotation.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                ?: throw McpArgumentException("orientation must be auto, portrait or landscape")
-            ScreenRotationCommand.writeRequests(serial, rotation).forEach { env.transport.executeText(it) }
-        }
-        args.optionalString("locale")?.let { text ->
-            val result = if (text == "reset") {
-                env.locale.reset(serial)
-            } else {
-                env.locale.set(serial, LocaleTag.of(text) ?: throw McpArgumentException("locale '$text' is not a language tag"))
-            }
+        rotation?.let { r -> ScreenRotationCommand.writeRequests(serial, r).forEach { env.requireShell(it, "orientation") } }
+        if (localeArg != null) {
+            val result = if (localeArg == "reset") env.locale.reset(serial) else env.locale.set(serial, parsedLocale!!)
             if (result is LocaleResult.Failed) notes += "locale: ${result.reason}"
         }
-        args.optionalString("location")?.let { text ->
-            val point = GeoPoint.parse(text) ?: throw McpArgumentException("location must be \"latitude,longitude\" in range")
-            when (val result = env.location.set(serial, point)) {
+        if (parsedLocation != null) {
+            when (val result = env.location.set(serial, parsedLocation)) {
                 LocationResult.NotAnEmulator -> notes += "location: emulator only (this device has no emulator console)"
                 is LocationResult.Failed -> notes += "location: ${result.reason}"
                 is LocationResult.Set -> Unit
             }
         }
-        McpToolResult.text((notes.map { "Not applied — $it" } + env.deviceState(serial)).joinToString("\n"))
+        val body = (notes.map { "Not applied — $it" } + env.deviceState(serial)).joinToString("\n")
+        if (notes.isNotEmpty()) McpToolResult.error(body) else McpToolResult.text(body)
     },
     SimpleTool("list_apps", "Installed apps (third-party unless system=true). Marks the one in front.", readOnly = true, inputSchema = schema(SERIAL, bool("system", "Include system apps."), str("query", "Filter by package name."))) { args, _ ->
         val serial = env.device(args)
         val flag = if (args.optionalBoolean("system") == true) emptyArray() else arrayOf(lit("-3"))
-        val output = env.transport.executeText(shell(serial, lit("pm"), lit("list"), lit("packages"), *flag)).stdout
+        val output = env.requireShell(shell(serial, lit("pm"), lit("list"), lit("packages"), *flag), "list_apps").stdout
         val front = (env.currentApp.read(serial).foreground as? ForegroundState.App)?.packageName
         val query = args.optionalString("query")
         val packages = output.lines().map { it.removePrefix("package:").trim() }.filter { it.isNotEmpty() && (query == null || it.contains(query, true)) }.sorted()
@@ -156,9 +161,10 @@ fun deviceAppDataTools(env: McpToolEnvironment): List<McpTool> = listOf(
             url != null -> {
                 val tokens = mutableListOf(lit("am"), lit("start"), lit("-W"), lit("-a"), lit("android.intent.action.VIEW"), lit("-d"), value(url))
                 if (pkg != null) tokens += listOf(lit("-p"), value(pkg))
-                val result = env.transport.executeText(shell(serial, *tokens.toTypedArray()))
-                val text = (result.stdout + result.stderr).trim()
-                if ("Error" in text) McpToolResult.error(text) else McpToolResult.text("Opened $url. " + text.lines().filter { "TotalTime" in it || "Activity:" in it }.joinToString(" "))
+                val result = env.requireShell(shell(serial, *tokens.toTypedArray()), "open_app")
+                val text = (result.stdout + "\n" + result.stderr).trim()
+                val hasError = text.lines().any { it.trimStart().startsWith("Error:") || it.trimStart().startsWith("Error ") }
+                if (hasError) McpToolResult.error(text) else McpToolResult.text("Opened $url. " + text.lines().filter { "TotalTime" in it || "Activity:" in it }.joinToString(" "))
             }
             pkg != null -> when (val result = env.lifecycle.launch(serial, pkg)) {
                 AppLifecycleResult.Success -> McpToolResult.text("Launched $pkg.")
@@ -274,11 +280,12 @@ fun deviceAppDataTools(env: McpToolEnvironment): List<McpTool> = listOf(
         } catch (invalid: IllegalArgumentException) {
             throw McpArgumentException(invalid.message.orEmpty())
         }
-        val first = env.transport.executeText(requests.first())
-        if (first.outcome !is AdbOutcome.Completed || first.stderr.contains("Exception")) {
-            throw McpToolFailure(first.stderr.trim().ifEmpty { "pm $action $permission failed for $pkg." })
+        for (request in requests) {
+            val res = env.requireShell(request, "pm $action $permission")
+            if (res.stderr.contains("Exception")) {
+                throw McpToolFailure(res.stderr.trim().ifEmpty { "pm $action $permission failed for $pkg." })
+            }
         }
-        requests.drop(1).forEach { env.transport.executeText(it) }
         McpToolResult.text(
             when (action) {
                 "grant" -> "Granted $permission to $pkg."
@@ -298,17 +305,20 @@ fun deviceAppDataTools(env: McpToolEnvironment): List<McpTool> = listOf(
         val tokens = mutableListOf(lit("logcat"), lit("-d"), lit("-v"), lit("threadtime"))
         if (args.optionalBoolean("crash") == true) tokens += listOf(lit("-b"), lit("crash"))
         args.optionalString("package")?.let { pkg ->
-            val pid = env.transport.executeText(shell(serial, lit("pidof"), lit("-s"), value(pkg))).stdout.trim().toIntOrNull()
+            val pidRes = env.requireCompleted(shell(serial, lit("pidof"), lit("-s"), value(pkg)), "pidof $pkg")
+            val pid = pidRes.stdout.trim().toIntOrNull()
                 ?: return@SimpleTool McpToolResult.error("$pkg is not running.")
             tokens += lit("--pid=$pid")
         }
-        tokens += listOf(lit("-t"), lit(if (args.optionalString("contains") == null) count.toString() else "5000"))
-        args.optionalString("level")?.let { level ->
-            if (level !in listOf("V", "D", "I", "W", "E")) throw McpArgumentException("level must be V, D, I, W or E")
-            tokens += lit("*:$level")
-        }
-        val output = env.transport.executeText(shell(serial, *tokens.toTypedArray())).stdout.lines().filter { it.isNotBlank() && !it.startsWith("---------") }
+        val level = args.optionalString("level")
         val contains = args.optionalString("contains")
+        val fetchCount = if (contains != null || level != null) "5000" else count.toString()
+        tokens += listOf(lit("-t"), lit(fetchCount))
+        level?.let { lvl ->
+            if (lvl !in listOf("V", "D", "I", "W", "E")) throw McpArgumentException("level must be V, D, I, W or E")
+            tokens += lit("*:$lvl")
+        }
+        val output = env.requireShell(shell(serial, *tokens.toTypedArray()), "logcat").stdout.lines().filter { it.isNotBlank() && !it.startsWith("---------") }
         val lines = (if (contains != null) output.filter { it.contains(contains, ignoreCase = true) } else output).takeLast(count)
         McpToolResult.text(lines.joinToString("\n").ifEmpty { "No matching log lines." })
     },
@@ -319,7 +329,11 @@ fun deviceAppDataTools(env: McpToolEnvironment): List<McpTool> = listOf(
             is AppDataRead.Failed -> return@SimpleTool McpToolResult.error(l.reason)
             is AppDataRead.Read -> l.value
         }
-        val files = args.optionalString("file")?.let { listOf(it) } ?: listing.sharedPrefs
+        val requestedFile = args.optionalString("file")
+        if (requestedFile != null && requestedFile !in listing.sharedPrefs) {
+            throw McpArgumentException("'$requestedFile' is not in $pkg's shared preferences.")
+        }
+        val files = requestedFile?.let { listOf(it) } ?: listing.sharedPrefs
         if (files.isEmpty()) return@SimpleTool McpToolResult.text("$pkg has no shared preferences.")
         val text = files.map { file ->
             when (val prefs = env.appData.preferences(serial, pkg, access, file)) {
@@ -354,17 +368,23 @@ fun deviceAppDataTools(env: McpToolEnvironment): List<McpTool> = listOf(
             }.joinToString("\n")
             return@SimpleTool McpToolResult.text(text)
         }
+        if (database !in listing.databases) {
+            throw McpArgumentException("'$database' is not in $pkg's databases.")
+        }
         val keyword = sql.trimStart().takeWhile { it.isLetter() }.uppercase()
         if (keyword !in setOf("SELECT", "WITH", "PRAGMA", "EXPLAIN")) throw McpArgumentException("only queries (SELECT, WITH, PRAGMA, EXPLAIN) are allowed")
         val maxRows = (args.optionalDouble("max_rows") ?: 100.0).toInt().coerceIn(1, 500)
         when (val result = env.appData.query(serial, pkg, access, database, sql, maxRows)) {
             is AppDataRead.Failed -> McpToolResult.error(result.reason)
             is AppDataRead.Read -> when (val r = result.value) {
-                is SqlResult.Rows -> McpToolResult.text(
-                    (listOf(r.rows.columns.joinToString(" | ")) + r.rows.rows.map { row -> row.joinToString(" | ") { it.display.take(200) } }).joinToString("\n") +
-                        "\n(${r.rows.rows.size} rows)",
-                )
-                is SqlResult.Updated -> McpToolResult.text("${r.count} rows affected on the copy (the device was not changed).")
+                is SqlResult.Rows -> {
+                    val n = r.rows.rows.size
+                    McpToolResult.text(
+                        (listOf(r.rows.columns.joinToString(" | ")) + r.rows.rows.map { row -> row.joinToString(" | ") { it.display.take(200) } }).joinToString("\n") +
+                            "\n($n ${if (n == 1) "row" else "rows"})",
+                    )
+                }
+                is SqlResult.Updated -> McpToolResult.text("${r.count} ${if (r.count == 1) "row" else "rows"} affected on the copy (the device was not changed).")
                 is SqlResult.Failed -> McpToolResult.error(r.message)
             }
         }

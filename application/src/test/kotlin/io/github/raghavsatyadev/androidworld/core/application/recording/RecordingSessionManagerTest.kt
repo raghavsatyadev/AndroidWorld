@@ -324,7 +324,7 @@ class RecordingSessionManagerTest {
         val state = h.manager.stateFor(serialA).value
         state.shouldBeInstanceOf<RecordingSessionState.Error>()
         val error = (state as RecordingSessionState.Error).error as RecordingSessionError.PullFailure
-        error.remoteFileRemaining shouldBe false
+        error.remoteFileRemaining shouldBe true
     }
 
     @Test

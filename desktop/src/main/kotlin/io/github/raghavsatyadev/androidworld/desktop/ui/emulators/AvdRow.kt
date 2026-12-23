@@ -100,6 +100,11 @@ internal fun AvdRow(avd: Avd, busy: AvdBusy?, inUse: Boolean, onIntent: (Emulato
                         is RowActions.Busy -> {
                             LoadingIndicator(Modifier.size(32.dp))
                             Text(shown.busy.label, style = MaterialTheme.typography.labelLarge)
+                            if (shown.busy == AvdBusy.Starting) {
+                                OutlinedButton(onClick = { onIntent(EmulatorsIntent.CancelAvd(avd.id)) }) {
+                                    Text("Cancel")
+                                }
+                            }
                         }
                         is RowActions.Running -> {
                             if (!shown.inUse) FilledTonalButton(onClick = onUse) { Text("Use") }

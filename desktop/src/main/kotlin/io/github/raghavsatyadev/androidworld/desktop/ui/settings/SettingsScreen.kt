@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.androidworld.core.adapters.jvm.discovery.JvmExecutableFileProbe
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClientConnection
@@ -38,16 +39,21 @@ import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolSource
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolVersion
 import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackSeverity
+import io.github.raghavsatyadev.androidworld.core.domain.settings.DirectoryProbe
+import io.github.raghavsatyadev.androidworld.core.domain.settings.SettingsFieldError
+import io.github.raghavsatyadev.androidworld.core.domain.settings.SettingsState
+import io.github.raghavsatyadev.androidworld.core.domain.settings.SettingsValidationResult
+import io.github.raghavsatyadev.androidworld.core.domain.settings.validateSettings
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
+import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeSwitchRow
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -67,8 +73,13 @@ data class ToolsSettingsUiState(
   val scrcpyPath: String = "",
   val captureDir: String = "",
   val bufferKb: String = "",
+  val activeBufferKb: Int = 1024,
   val adbOutcome: DiscoveryOutcome? = null,
   val scrcpyOutcome: DiscoveryOutcome? = null,
+  val adbError: String? = null,
+  val scrcpyError: String? = null,
+  val captureDirError: String? = null,
+  val bufferKbError: String? = null,
 )
 
 @Composable
@@ -98,6 +109,11 @@ fun SettingsScreen(
   var scrcpy by remember { mutableStateOf(initial.scrcpyPathOverride.orEmpty()) }
   var captureDir by remember { mutableStateOf(initial.captureDirectory.orEmpty()) }
   var bufferKb by remember { mutableStateOf(initial.logcatBufferSizeKb.toString()) }
+  var activeBufferKb by remember { mutableStateOf(initial.logcatBufferSizeKb) }
+  var adbError by remember { mutableStateOf<String?>(null) }
+  var scrcpyError by remember { mutableStateOf<String?>(null) }
+  var captureDirError by remember { mutableStateOf<String?>(null) }
+  var bufferKbError by remember { mutableStateOf<String?>(null) }
   var refresh by remember { mutableStateOf(0) }
   var adbOutcome by remember { mutableStateOf<DiscoveryOutcome?>(null) }
   var scrcpyOutcome by remember { mutableStateOf<DiscoveryOutcome?>(null) }
@@ -117,20 +133,33 @@ fun SettingsScreen(
 
   SettingsScreenContent(
     mcpState = McpSettingsUiState(mcpStatus, mcpToken, showMcpToken, mcpConnectingClient),
-    toolsState = ToolsSettingsUiState(adb, scrcpy, captureDir, bufferKb, adbOutcome, scrcpyOutcome),
+    toolsState =
+      ToolsSettingsUiState(
+        adbPath = adb,
+        scrcpyPath = scrcpy,
+        captureDir = captureDir,
+        bufferKb = bufferKb,
+        activeBufferKb = activeBufferKb,
+        adbOutcome = adbOutcome,
+        scrcpyOutcome = scrcpyOutcome,
+        adbError = adbError,
+        scrcpyError = scrcpyError,
+        captureDirError = captureDirError,
+        bufferKbError = bufferKbError,
+      ),
     copyScreenshots = copyScreenshots,
     themeMode = themeMode,
     onMcpAccessChange = mcp::setAccess,
     onToggleShowMcpToken = { showMcpToken = !showMcpToken },
     onCopyMcpUrl = {
-      Toolkit.getDefaultToolkit()
-        .systemClipboard
-        .setContents(StringSelection(mcpStatus.url.orEmpty()), null)
-      graph.toast("URL copied")
+      if (copyTextSafely(mcpStatus.url.orEmpty()) { graph.toast(it, FeedbackSeverity.Error) }) {
+        graph.toast("URL copied")
+      }
     },
     onCopyMcpToken = {
-      Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(mcpToken), null)
-      graph.toast("Token copied")
+      if (copyTextSafely(mcpToken) { graph.toast(it, FeedbackSeverity.Error) }) {
+        graph.toast("Token copied")
+      }
     },
     onRegenerateMcpToken = {
       mcpToken = mcp.regenerateToken()
@@ -155,8 +184,7 @@ fun SettingsScreen(
     },
     onCopyMcpJson = {
       val snippet = mcp.configSnippet()
-      if (snippet != null) {
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(snippet), null)
+      if (snippet != null && copyTextSafely(snippet) { graph.toast(it, FeedbackSeverity.Error) }) {
         graph.toast("MCP JSON snippet copied")
       }
     },
@@ -165,25 +193,87 @@ fun SettingsScreen(
       mcp.disconnect(id)
       graph.toast("Agent disconnected; it starts a new session on its next call")
     },
-    onAdbChange = { adb = it },
-    onScrcpyChange = { scrcpy = it },
-    onCaptureDirChange = { captureDir = it },
-    onBufferKbChange = { bufferKb = it.filter(Char::isDigit) },
+    onAdbChange = {
+      adb = it
+      adbError = null
+    },
+    onScrcpyChange = {
+      scrcpy = it
+      scrcpyError = null
+    },
+    onCaptureDirChange = {
+      captureDir = it
+      captureDirError = null
+    },
+    onBufferKbChange = {
+      bufferKb = it.filter(Char::isDigit)
+      bufferKbError = null
+    },
     onHelpTool = { guide.open = it },
     onSaveTools = {
-      val saving = graph.saveSettings {
-        it.copy(
-          adbPathOverride = adb.trim().ifEmpty { null },
-          scrcpyPathOverride = scrcpy.trim().ifEmpty { null },
-          captureDirectory = captureDir.trim().ifEmpty { null },
-          logcatBufferSizeKb =
-            (bufferKb.toIntOrNull() ?: it.logcatBufferSizeKb).coerceIn(64, 64 * 1024),
-        )
-      }
-      graph.toast("Settings saved")
       scope.launch {
-        saving?.join()
-        refresh++
+        val current = graph.adapters.readSettingsNow()
+        val parsedKb = bufferKb.trim().toIntOrNull()
+        val candidate =
+          current.copy(
+            adbPathOverride = adb.trim().ifEmpty { null },
+            scrcpyPathOverride = scrcpy.trim().ifEmpty { null },
+            captureDirectory = captureDir.trim().ifEmpty { null },
+            logcatBufferSizeKb = parsedKb ?: -1,
+          )
+        val validation =
+          withContext(Dispatchers.IO) {
+            validateSettings(
+              candidate = candidate,
+              executableProbe = JvmExecutableFileProbe(),
+              directoryProbe =
+                object : DirectoryProbe {
+                  override suspend fun isValidDirectory(path: String): Boolean = File(path).isDirectory
+                },
+            )
+          }
+        when (validation) {
+          is SettingsValidationResult.Invalid -> {
+            val errs = validation.errors
+            adbError =
+              if (SettingsFieldError.AdbPathNotExecutable in errs)
+                "Not an existing executable file"
+              else null
+            scrcpyError =
+              if (SettingsFieldError.ScrcpyPathNotExecutable in errs)
+                "Not an existing executable file"
+              else null
+            captureDirError =
+              if (SettingsFieldError.CaptureDirectoryInvalid in errs)
+                "Folder does not exist"
+              else null
+            bufferKbError =
+              if (SettingsFieldError.LogcatBufferSizeOutOfRange in errs)
+                "Enter a value between ${SettingsState.MIN_LOGCAT_BUFFER_SIZE_KB} and ${SettingsState.MAX_LOGCAT_BUFFER_SIZE_KB} KB"
+              else null
+          }
+          is SettingsValidationResult.Valid -> {
+            adbError = null
+            scrcpyError = null
+            captureDirError = null
+            bufferKbError = null
+            val saveResult = withContext(Dispatchers.IO) { graph.saveSettings { validation.state } }
+            saveResult.fold(
+              onSuccess = {
+                activeBufferKb = validation.state.logcatBufferSizeKb
+                bufferKb = validation.state.logcatBufferSizeKb.toString()
+                graph.toast("Settings saved")
+                refresh++
+              },
+              onFailure = { failure ->
+                graph.toast(
+                  "Could not save settings: ${failure.message ?: "disk write failed"}",
+                  FeedbackSeverity.Error,
+                )
+              },
+            )
+          }
+        }
       }
     },
     onCopyScreenshotsChange = { value ->
@@ -330,110 +420,5 @@ private fun SettingsScreenPreview(dark: Boolean) {
       onCopyScreenshotsChange = {},
       onThemeMode = {},
     )
-  }
-}
-
-@Composable
-private fun ToolsCardContent(
-  state: ToolsSettingsUiState,
-  onAdbChange: (String) -> Unit,
-  onScrcpyChange: (String) -> Unit,
-  onCaptureDirChange: (String) -> Unit,
-  onBufferKbChange: (String) -> Unit,
-  onHelpTool: (ToolId) -> Unit,
-  onSave: () -> Unit,
-) {
-  SectionCard(title = "Tools and capture") {
-    Text(
-      "Leave a path empty to find it from ANDROID_HOME, the default SDK folder or PATH.",
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    ToolPathFieldContent(ToolId.Adb, "adb path", state.adbPath, onAdbChange, state.adbOutcome) {
-      onHelpTool(ToolId.Adb)
-    }
-    ToolPathFieldContent(
-      ToolId.Scrcpy,
-      "scrcpy path",
-      state.scrcpyPath,
-      onScrcpyChange,
-      state.scrcpyOutcome,
-    ) {
-      onHelpTool(ToolId.Scrcpy)
-    }
-    OutlinedTextField(
-      state.captureDir,
-      onCaptureDirChange,
-      label = { Text("Screenshot folder") },
-      singleLine = true,
-      modifier = Modifier.fillMaxWidth(),
-    )
-    OutlinedTextField(
-      state.bufferKb,
-      onBufferKbChange,
-      label = { Text("Logcat buffer (KB)") },
-      singleLine = true,
-      modifier = Modifier.widthIn(max = 240.dp),
-    )
-    Button(onClick = onSave) { Text("Save") }
-  }
-}
-
-@Composable
-private fun AppearanceCardContent(
-  copyScreenshots: Boolean,
-  themeMode: AppThemeMode,
-  onCopyScreenshotsChange: (Boolean) -> Unit,
-  onThemeMode: (AppThemeMode) -> Unit,
-) {
-  SectionCard(title = "Appearance") {
-    ExpressiveThemeSwitchRow(mode = themeMode, onModeChange = onThemeMode)
-    SwitchRow("Copy screenshots to the clipboard", copyScreenshots, onCopyScreenshotsChange)
-  }
-}
-
-@Composable
-private fun SetupGuideCardContent(onReplayOnboarding: () -> Unit) {
-  SectionCard(title = "Setup & Onboarding") {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-          text = "Setup guide",
-          style = MaterialTheme.typography.titleSmall,
-        )
-        Text(
-          text = "Check ADB and scrcpy again, pair a phone, or connect an AI agent.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-      FilledTonalButton(onClick = onReplayOnboarding) {
-        Text("Re-run Setup Guide")
-      }
-    }
-  }
-}
-
-@Composable
-private fun SupportDiagnosticsCardContent() {
-  SectionCard(title = "Support & Diagnostics") {
-    Text(
-      text = "Diagnostics & Logs",
-      style = MaterialTheme.typography.titleSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    DiagnosticsSettingsSection()
-  }
-}
-
-@Composable
-internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(label, Modifier.weight(1f))
-    Switch(checked = checked, onCheckedChange = onChange)
   }
 }

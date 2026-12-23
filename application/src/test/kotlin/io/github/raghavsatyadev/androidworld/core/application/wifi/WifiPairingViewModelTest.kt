@@ -29,7 +29,7 @@ private class WifiPairingTestDispatchers(dispatcher: CoroutineDispatcher) : Disp
     override val main = dispatcher
 }
 
-private val FIXED_CLOCK = object : kotlinx.datetime.Clock {
+private val FIXED_CLOCK = object : kotlin.time.Clock {
     override fun now(): Instant = Instant.parse("2026-09-13T12:00:00Z")
 }
 

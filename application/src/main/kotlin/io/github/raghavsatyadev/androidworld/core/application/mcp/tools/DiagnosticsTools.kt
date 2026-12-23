@@ -45,7 +45,7 @@ fun diagnosticsTools(env: McpToolEnvironment): List<McpTool> = listOf(
                 ),
             ),
         )
-        val output = env.transport.executeText(request).stdout
+        val output = env.requireShell(request, "get_work_jobs").stdout
         McpToolResult.text(summarizeJobScheduler(pkg, output))
     },
     SimpleTool(
@@ -71,7 +71,7 @@ fun diagnosticsTools(env: McpToolEnvironment): List<McpTool> = listOf(
                 ),
             ),
         )
-        val output = env.transport.executeText(request).stdout
+        val output = env.requireShell(request, "get_last_crash").stdout
         McpToolResult.text(summarizeLastCrash(output, pkg))
     },
 )
@@ -94,7 +94,7 @@ internal fun summarizeJobScheduler(pkg: String, dumpsys: String): String {
 
     for (raw in lines) {
         val trimmed = raw.trim()
-        if (trimmed.startsWith("JOB #") && (trimmed.contains(pkg) || raw.contains("u0a"))) {
+        if (trimmed.startsWith("JOB #")) {
             flush()
             inJob = true
             current += trimmed
@@ -122,7 +122,8 @@ internal fun summarizeJobScheduler(pkg: String, dumpsys: String): String {
     }
     flush()
 
-    val matching = jobs.filter { it.contains(pkg, ignoreCase = true) }.ifEmpty { jobs }
+    val pkgPattern = Regex("(^|[^A-Za-z0-9_.])${Regex.escape(pkg)}([^A-Za-z0-9_.]|$)")
+    val matching = jobs.filter { pkgPattern.containsMatchIn(it) }
     if (matching.isEmpty()) return "No scheduled jobs found for $pkg."
     val shown = matching.take(MAX_JOBS)
     val suffix = if (matching.size > MAX_JOBS) "\n... (${matching.size - MAX_JOBS} more jobs omitted)" else ""

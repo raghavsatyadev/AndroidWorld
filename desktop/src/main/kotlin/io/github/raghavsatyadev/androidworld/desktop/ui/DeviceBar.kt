@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -33,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarIntent
@@ -75,7 +77,12 @@ fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> U
             FilledTonalButton(onClick = { onIntent(DeviceBarIntent.OpenPicker) }) {
                 Icon(icon, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(label, maxLines = 1)
+                Text(
+                    label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 260.dp),
+                )
                 Icon(Icons.Filled.ArrowDropDown, null)
             }
             DropdownMenu(

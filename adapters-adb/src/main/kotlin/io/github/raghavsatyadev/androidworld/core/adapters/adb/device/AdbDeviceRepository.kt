@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -30,6 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private val DEFAULT_POLL_INTERVAL = 3.seconds
 private val DEFAULT_COALESCE_WINDOW = 250.milliseconds
+private val DEFAULT_LIST_TIMEOUT = 10.seconds
 private val DEVICES_LIST_ARGUMENTS = listOf("devices", "-l")
 
 /**
@@ -82,7 +83,8 @@ class AdbDeviceRepository(
             merge(tickerFlow(pollInterval), changeSignals, manualRefreshRequests)
                 .onStart { emit(Unit) }
                 .debounce(coalesceWindow)
-                .collectLatest { performRefresh() }
+                .conflate()
+                .collect { performRefresh() }
         }
     }
 
@@ -97,7 +99,9 @@ class AdbDeviceRepository(
     }
 
     private suspend fun performRefresh() {
-        val result = binaryTransport.executeText(AdbServerRequest(arguments = DEVICES_LIST_ARGUMENTS))
+        val result = binaryTransport.executeText(
+            AdbServerRequest(arguments = DEVICES_LIST_ARGUMENTS, timeout = DEFAULT_LIST_TIMEOUT),
+        )
         val outcome = result.outcome
         if (outcome is AdbOutcome.Completed && (outcome.exitCode == null || outcome.exitCode == 0)) {
             _devices.value = DeviceListParser.parseDevices(result.stdout)

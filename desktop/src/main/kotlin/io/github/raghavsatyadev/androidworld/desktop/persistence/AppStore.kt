@@ -76,6 +76,9 @@ class AppStore(private val file: Path = defaultFile()) {
   }
 
   @Volatile
+  private var needsPreSaveBackup = false
+
+  @Volatile
   var state: StoredState = load()
     private set
 
@@ -84,7 +87,22 @@ class AppStore(private val file: Path = defaultFile()) {
     val next = change(state)
     if (next == state) return
     state = next
-    save(next)
+    runCatching { saveOrThrow(next) }
+  }
+
+  /** Updates the settings fields and throws if writing to disk fails. */
+  @Synchronized
+  fun writeSettingsBlocking(settings: io.github.raghavsatyadev.androidworld.core.domain.settings.SettingsState) {
+    val next = state.copy(
+      adbPathOverride = settings.adbPathOverride,
+      scrcpyPathOverride = settings.scrcpyPathOverride,
+      captureDirectory = settings.captureDirectory,
+      logcatBufferSizeKb = settings.logcatBufferSizeKb,
+      talkBackOnCommand = settings.talkBackOnCommand,
+      talkBackOffCommand = settings.talkBackOffCommand,
+    )
+    saveOrThrow(next)
+    state = next
   }
 
   /** The bearer token agents must send; created on first use. */
@@ -99,27 +117,39 @@ class AppStore(private val file: Path = defaultFile()) {
 
   private fun load(): StoredState {
     if (!Files.exists(file)) return StoredState()
-    return try {
-      json.decodeFromString(StoredState.serializer(), Files.readString(file))
-    } catch (_: Exception) {
-      runCatching {
-        val backup = file.resolveSibling("${file.fileName}.corrupt-${System.currentTimeMillis()}")
-        Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING)
+    var lastError: Exception? = null
+    repeat(3) { attempt ->
+      try {
+        return json.decodeFromString(StoredState.serializer(), Files.readString(file))
+      } catch (e: java.io.IOException) {
+        lastError = e
+        if (attempt < 2) runCatching { Thread.sleep(100) }
+      } catch (e: Exception) {
+        lastError = e
+        return@repeat
       }
-      StoredState()
     }
+    needsPreSaveBackup = true
+    runCatching {
+      val backup = file.resolveSibling("${file.fileName}.corrupt-${System.currentTimeMillis()}")
+      Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING)
+    }
+    return StoredState()
   }
 
-  private fun save(value: StoredState) {
-    runCatching {
-      Files.createDirectories(file.parent)
-      val tmp = file.resolveSibling("${file.fileName}.tmp")
-      Files.writeString(tmp, json.encodeToString(StoredState.serializer(), value))
-      try {
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-      } catch (_: Exception) {
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
-      }
+  private fun saveOrThrow(value: StoredState) {
+    Files.createDirectories(file.parent)
+    if (needsPreSaveBackup && Files.exists(file)) {
+      val backup = file.resolveSibling("${file.fileName}.bak-${System.currentTimeMillis()}")
+      Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING)
+      needsPreSaveBackup = false
+    }
+    val tmp = file.resolveSibling("${file.fileName}.tmp")
+    Files.writeString(tmp, json.encodeToString(StoredState.serializer(), value))
+    try {
+      Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    } catch (_: Exception) {
+      Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
     }
   }
 

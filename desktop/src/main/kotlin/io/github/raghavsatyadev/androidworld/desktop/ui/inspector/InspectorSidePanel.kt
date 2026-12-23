@@ -1,6 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.inspector
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutInspectorState
 import io.github.raghavsatyadev.androidworld.core.domain.layout.AccessibilityIssueKind
@@ -121,7 +122,7 @@ fun InspectorSidePanel(
                         Surface(
                             shape = MaterialTheme.shapes.small,
                             color = rowBg,
-                            modifier = Modifier.fillMaxWidth().clickable { onSelect(finding.node.id) },
+                            modifier = Modifier.fillMaxWidth().selectable(selected = isSelected, role = Role.Button) { onSelect(finding.node.id) },
                         ) {
                             Row(
                                 modifier = Modifier.padding(8.dp),

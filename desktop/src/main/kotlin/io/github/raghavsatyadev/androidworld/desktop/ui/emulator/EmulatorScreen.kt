@@ -115,6 +115,7 @@ fun EmulatorScreen(graph: AppGraph) {
     }
     val (skinLayout, skinBackground) = skinPair
 
+    var asciiHintShown by remember(serial) { mutableStateOf(false) }
     EmulatorScreenContent(
         serial = serial,
         state = state,
@@ -123,6 +124,12 @@ fun EmulatorScreen(graph: AppGraph) {
         showFrame = showFrame,
         onToggleFrame = { showFrame = !showFrame },
         onIntent = vm::handle,
+        onUnsupportedChar = {
+            if (!asciiHintShown) {
+                asciiHintShown = true
+                graph.toast("Only basic ASCII characters can be typed directly on the emulator screen.")
+            }
+        },
     )
 }
 
@@ -136,6 +143,7 @@ fun EmulatorScreenContent(
     showFrame: Boolean,
     onToggleFrame: () -> Unit,
     onIntent: (EmulatorScreenIntent) -> Unit,
+    onUnsupportedChar: () -> Unit = {},
 ) {
     if (serial == null) {
         EmptyState(
@@ -229,25 +237,52 @@ fun EmulatorScreenContent(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
+            val failed = state.status as? EmulatorScreenStatus.Failed
             when {
-                state.frame != null -> EmulatorDeviceView(
-                    frame = state.frame,
-                    rotation = state.rotation,
-                    skin = if (showFrame) skinLayout else null,
-                    background = if (showFrame) skinBackground else null,
-                    onPointer = { x, y, shown, pressed ->
-                        onIntent(EmulatorScreenIntent.Pointer(x, y, shown, pressed))
-                    },
-                    onKey = onIntent,
-                )
+                state.frame != null -> {
+                    EmulatorDeviceView(
+                        frame = state.frame,
+                        rotation = state.rotation,
+                        skin = if (showFrame) skinLayout else null,
+                        background = if (showFrame) skinBackground else null,
+                        onPointer = { x, y, shown, pressed ->
+                            if (failed == null) onIntent(EmulatorScreenIntent.Pointer(x, y, shown, pressed))
+                        },
+                        onKey = { if (failed == null) onIntent(it) },
+                        onUnsupportedChar = onUnsupportedChar,
+                    )
+                    if (failed != null) {
+                        androidx.compose.material3.Surface(
+                            color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(failed.message, color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyLarge)
+                                androidx.compose.material3.Button(onClick = { onIntent(EmulatorScreenIntent.Start(serial)) }) {
+                                    Text("Retry")
+                                }
+                            }
+                        }
+                    }
+                }
                 state.status is EmulatorScreenStatus.Connecting -> EmptyState(
                     "Connecting to emulator…",
                     loading = true,
                 )
-                state.status is EmulatorScreenStatus.Failed -> EmptyState(
-                    (state.status as EmulatorScreenStatus.Failed).message,
-                    icon = Icons.Filled.PhoneAndroid,
-                )
+                failed != null -> Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(failed.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
+                    androidx.compose.material3.Button(onClick = { onIntent(EmulatorScreenIntent.Start(serial)) }) {
+                        Text("Retry")
+                    }
+                }
                 else -> EmptyState(
                     "Starting emulator screen…",
                     loading = true,

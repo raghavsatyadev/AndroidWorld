@@ -5,6 +5,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.dispatch.DispatcherProv
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,21 @@ interface PartialDownloads {
 
     /** Deletes partial-download files that appeared since [before]. */
     fun sweep(before: Set<String>)
+
+    /** Deletes partial-download files since [before] and returns any entry names that could not be removed. */
+    fun sweepAndReport(before: Set<String>): List<String> {
+        sweep(before)
+        return emptyList()
+    }
+
+    /** Persists a pre-download snapshot so leftovers can be swept if the app exits mid-download. */
+    fun savePendingSnapshot(before: Set<String>) {}
+
+    /** Removes any persisted pre-download snapshot once a task finishes or is swept. */
+    fun clearPendingSnapshot() {}
+
+    /** Returns a persisted snapshot left over from a previous interrupted run, if any. */
+    fun loadPendingSnapshot(): Set<String>? = null
 }
 
 /** Names of AVDs whose system image is [image]; used to warn before deleting it. */
@@ -34,7 +50,7 @@ fun interface ImageRemovalConfirmation {
 
 enum class ImageTaskKind { Installing, Removing }
 
-data class ImageTask(val image: SystemImage, val kind: ImageTaskKind)
+data class ImageTask(val image: SystemImage, val kind: ImageTaskKind, val cancelling: Boolean = false)
 
 data class ImageMessage(val text: String, val isError: Boolean)
 
@@ -80,6 +96,7 @@ class SystemImagesViewModel(
     private val _state = MutableStateFlow(SystemImagesState(hostAbis = hostAbis))
     val state: StateFlow<SystemImagesState> = _state.asStateFlow()
 
+    @Volatile
     private var activeJob: Job? = null
 
     fun handle(intent: SystemImagesIntent) {
@@ -103,6 +120,17 @@ class SystemImagesViewModel(
         _state.update { it.copy(loading = true, cliMissing = false) }
         scope.launch(dispatchers.io) {
             try {
+                // Sweep any partial downloads left over from a previous crashed/closed session.
+                downloads.loadPendingSnapshot()?.let { pending ->
+                    if (SdkDownloadLock.tryAcquire()) {
+                        try {
+                            downloads.sweepAndReport(pending)
+                            downloads.clearPendingSnapshot()
+                        } finally {
+                            SdkDownloadLock.release()
+                        }
+                    }
+                }
                 val list = cli.list()
                 _state.update { current ->
                     if (list == null) {
@@ -124,51 +152,75 @@ class SystemImagesViewModel(
 
     private fun install(image: SystemImage) {
         if (_state.value.task != null) return
+        if (!SdkDownloadLock.tryAcquire()) {
+            _state.update { it.copy(message = ImageMessage("Another SDK download is running.", isError = true)) }
+            return
+        }
         _state.update { it.copy(task = ImageTask(image, ImageTaskKind.Installing), message = null) }
         val before = downloads.snapshot()
-        activeJob = scope.launch(dispatchers.io) {
+        downloads.savePendingSnapshot(before)
+        lateinit var myJob: Job
+        myJob = scope.launch(dispatchers.io, start = CoroutineStart.LAZY) {
+            var installSucceeded = false
             try {
                 when (val result = cli.install(image.path)) {
                     is CliResult.Ok -> {
+                        installSucceeded = true
+                        withContext(NonCancellable) {
+                            downloads.clearPendingSnapshot()
+                            val list = cli.list()
+                            if (list != null) {
+                                _state.update { it.copy(images = list, loaded = true) }
+                            }
+                            val installed = list?.any { it.path == image.path && it.installed } == true
+                            val msg = if (installed) {
+                                ImageMessage("Installed ${image.apiLabel} ${image.tagLabel} (${image.abi}).", isError = false)
+                            } else {
+                                ImageMessage("The android CLI finished, but ${image.apiLabel} ${image.tagLabel} isn't installed.", isError = true)
+                            }
+                            _state.update { it.copy(message = msg) }
+                        }
+                    }
+                    is CliResult.Failed -> {
+                        val leftover = downloads.sweepAndReport(before)
+                        downloads.clearPendingSnapshot()
+                        val suffix = if (leftover.isNotEmpty()) " (Could not remove partial files: ${leftover.joinToString()})" else ""
+                        _state.update { it.copy(message = ImageMessage(result.message + suffix, isError = true)) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                if (!installSucceeded) {
+                    withContext(NonCancellable) {
+                        val leftover = downloads.sweepAndReport(before)
+                        downloads.clearPendingSnapshot()
+                        val msg = if (leftover.isEmpty()) {
+                            ImageMessage("Download cancelled; partial files were removed.", isError = false)
+                        } else {
+                            ImageMessage("Download cancelled; could not remove: ${leftover.joinToString()}", isError = true)
+                        }
+                        _state.update { it.copy(message = msg) }
                         val list = cli.list()
                         if (list != null) {
                             _state.update { it.copy(images = list, loaded = true) }
                         }
-                        val installed = list?.any { it.path == image.path && it.installed } == true
-                        val msg = if (installed) {
-                            ImageMessage("Installed ${image.apiLabel} ${image.tagLabel} (${image.abi}).", isError = false)
-                        } else {
-                            ImageMessage("The android CLI finished, but ${image.apiLabel} ${image.tagLabel} isn't installed.", isError = true)
-                        }
-                        _state.update { it.copy(message = msg) }
-                    }
-                    is CliResult.Failed -> {
-                        _state.update { it.copy(message = ImageMessage(result.message, isError = true)) }
-                    }
-                }
-            } catch (e: CancellationException) {
-                withContext(NonCancellable) {
-                    downloads.sweep(before)
-                    _state.update {
-                        it.copy(
-                            task = null,
-                            message = ImageMessage("Download cancelled; partial files were removed.", isError = false),
-                        )
-                    }
-                    val list = cli.list()
-                    if (list != null) {
-                        _state.update { it.copy(images = list, loaded = true) }
                     }
                 }
                 throw e
-            } finally {
-                _state.update { it.copy(task = null) }
-                activeJob = null
             }
         }
+        myJob.invokeOnCompletion {
+            SdkDownloadLock.release()
+            if (activeJob === myJob) {
+                activeJob = null
+                _state.update { it.copy(task = null) }
+            }
+        }
+        activeJob = myJob
+        myJob.start()
     }
 
     private fun cancel() {
+        _state.update { current -> current.copy(task = current.task?.copy(cancelling = true)) }
         activeJob?.cancel()
     }
 

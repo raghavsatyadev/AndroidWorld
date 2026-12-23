@@ -23,6 +23,7 @@ import io.grpc.ManagedChannel
 import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder
 import io.grpc.stub.ClientCallStreamObserver
 import io.grpc.stub.ClientResponseObserver
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
@@ -42,6 +43,8 @@ class GrpcEmulatorConnection(
 
     private val asyncStub = EmulatorControllerGrpc.newStub(channel)
     private val blockingStub = EmulatorControllerGrpc.newBlockingStub(channel)
+
+    private fun stubWithDeadline() = blockingStub.withDeadlineAfter(RPC_DEADLINE_SECONDS, TimeUnit.SECONDS)
 
     override fun frames(maxWidth: Int, maxHeight: Int): Flow<EmulatorFrame> = callbackFlow {
         val format = ImageFormat.newBuilder()
@@ -105,7 +108,7 @@ class GrpcEmulatorConnection(
                     val event = TouchEvent.newBuilder()
                         .addTouches(touch)
                         .build()
-                    blockingStub.sendTouch(event)
+                    stubWithDeadline().sendTouch(event)
                 }
                 is EmulatorInput.Mouse -> {
                     val event = MouseEvent.newBuilder()
@@ -114,20 +117,20 @@ class GrpcEmulatorConnection(
                         .setButtons(input.buttons)
                         .setDisplay(0)
                         .build()
-                    blockingStub.sendMouse(event)
+                    stubWithDeadline().sendMouse(event)
                 }
                 is EmulatorInput.Key -> {
                     val event = KeyboardEvent.newBuilder()
                         .setEventType(KeyboardEvent.KeyEventType.keypress)
                         .setKey(input.key)
                         .build()
-                    blockingStub.sendKey(event)
+                    stubWithDeadline().sendKey(event)
                 }
                 is EmulatorInput.Text -> {
                     val event = KeyboardEvent.newBuilder()
                         .setText(input.text)
                         .build()
-                    blockingStub.sendKey(event)
+                    stubWithDeadline().sendKey(event)
                 }
             }
         }
@@ -142,7 +145,7 @@ class GrpcEmulatorConnection(
                 .setTarget(PhysicalModelValue.PhysicalType.ROTATION)
                 .setValue(param)
                 .build()
-            blockingStub.setPhysicalModel(value)
+            stubWithDeadline().setPhysicalModel(value)
         }
     }
 
@@ -151,13 +154,13 @@ class GrpcEmulatorConnection(
             val p = Posture.newBuilder()
                 .setValue(Posture.PostureValue.forNumber(posture.protoValue))
                 .build()
-            blockingStub.setPosture(p)
+            stubWithDeadline().setPosture(p)
         }
     }
 
     override suspend fun hardware(): EmulatorHardware {
         return withContext(Dispatchers.IO) {
-            val status = blockingStub.getStatus(Empty.getDefaultInstance())
+            val status = stubWithDeadline().getStatus(Empty.getDefaultInstance())
             val hwEntries = status.hardwareConfig.entryList.associate { it.key to it.value }
             val platformMap = status.platformConfigMap
             val map = hwEntries + platformMap.filterKeys { it !in hwEntries }
@@ -170,6 +173,8 @@ class GrpcEmulatorConnection(
     }
 
     companion object {
+        private const val RPC_DEADLINE_SECONDS = 5L
+
         private fun createChannel(endpoint: EmulatorEndpoint): ManagedChannel {
             val builder = NettyChannelBuilder.forAddress(endpoint.host, endpoint.port)
                 .usePlaintext()

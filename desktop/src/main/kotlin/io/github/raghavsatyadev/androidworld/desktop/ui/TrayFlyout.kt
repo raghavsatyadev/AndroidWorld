@@ -3,9 +3,11 @@ package io.github.raghavsatyadev.androidworld.desktop.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -88,19 +91,24 @@ private val FlyoutItemShape = RoundedCornerShape(4.dp)
 fun AndroidWorldTrayHost(
     mcpStatus: McpStatus,
     darkTheme: Boolean,
+    recordingActive: Boolean = false,
+    onTrayAvailable: (Boolean) -> Unit = {},
     onShowWindow: () -> Unit,
     onQuit: () -> Unit,
 ) {
     val supported = remember { runCatching { SystemTray.isSupported() }.getOrDefault(false) }
-    if (!supported) return
+    if (!supported) {
+        LaunchedEffect(Unit) { onTrayAvailable(false) }
+        return
+    }
 
     var anchor by remember { mutableStateOf<TrayAnchor?>(null) }
-    val tooltip = remember(mcpStatus.running, mcpStatus.url) {
-        if (mcpStatus.running && !mcpStatus.url.isNullOrBlank()) {
-            "AndroidWorld · MCP on (${mcpStatus.url})"
-        } else {
-            "AndroidWorld"
-        }
+    val tooltip = remember(mcpStatus.running, mcpStatus.url, recordingActive) {
+        buildList {
+            add("AndroidWorld")
+            if (recordingActive) add("Recording")
+            if (mcpStatus.running && !mcpStatus.url.isNullOrBlank()) add("MCP on (${mcpStatus.url})")
+        }.joinToString(" · ")
     }
 
     val trayIcon = remember {
@@ -129,11 +137,14 @@ fun AndroidWorldTrayHost(
     }
 
     DisposableEffect(trayIcon) {
-        if (trayIcon != null) {
-            runCatching { SystemTray.getSystemTray().add(trayIcon) }
+        val added = if (trayIcon != null) {
+            runCatching { SystemTray.getSystemTray().add(trayIcon) }.isSuccess
+        } else {
+            false
         }
+        onTrayAvailable(added)
         onDispose {
-            if (trayIcon != null) {
+            if (added && trayIcon != null) {
                 runCatching { SystemTray.getSystemTray().remove(trayIcon) }
             }
         }
@@ -144,6 +155,7 @@ fun AndroidWorldTrayHost(
         TrayFlyoutWindow(
             anchor = activeAnchor,
             mcpStatus = mcpStatus,
+            recordingActive = recordingActive,
             darkTheme = darkTheme,
             onDismiss = { anchor = null },
             onShowWindow = {
@@ -162,13 +174,15 @@ fun AndroidWorldTrayHost(
 fun TrayFlyoutWindow(
     anchor: TrayAnchor,
     mcpStatus: McpStatus,
+    recordingActive: Boolean = false,
     darkTheme: Boolean,
     onDismiss: () -> Unit,
     onShowWindow: () -> Unit,
     onQuit: () -> Unit,
 ) {
     val winWidthDp = 236 // 220dp menu + 8dp shadow margin * 2
-    val winHeightDp = if (mcpStatus.running) 136 else 102
+    val extraRows = (if (mcpStatus.running) 1 else 0) + (if (recordingActive) 1 else 0)
+    val winHeightDp = 102 + extraRows * 34
     val logicalPoint = remember(anchor, winHeightDp) {
         resolveFlyoutLogicalOrigin(anchor.xPx, anchor.yPx, winWidthDp, winHeightDp)
     }
@@ -214,6 +228,7 @@ fun TrayFlyoutWindow(
             Box(Modifier.padding(FlyoutShadowMargin)) {
                 TrayFlyoutContent(
                     mcpStatus = mcpStatus,
+                    recordingActive = recordingActive,
                     onShowWindow = onShowWindow,
                     onQuit = onQuit,
                 )
@@ -226,6 +241,7 @@ fun TrayFlyoutWindow(
 @Composable
 fun TrayFlyoutContent(
     mcpStatus: McpStatus,
+    recordingActive: Boolean = false,
     onShowWindow: () -> Unit,
     onQuit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -240,6 +256,26 @@ fun TrayFlyoutContent(
         tonalElevation = 0.dp,
     ) {
         Column(Modifier.padding(4.dp)) {
+            if (recordingActive) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Rounded.FiberManualRecord, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
+                    Text(
+                        text = "Recording in progress",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                FlyoutInsetDivider()
+            }
             if (mcpStatus.running) {
                 val emerald = LocalSemanticColors.current.emerald
                 Row(
@@ -306,17 +342,24 @@ private fun FlyoutMenuItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
     val bg by animateColorAsState(
-        targetValue = if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent,
+        targetValue = when {
+            focused -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            hovered -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            else -> Color.Transparent
+        },
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "flyoutHover",
     )
+    val focusBorder = if (focused) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, FlyoutItemShape) else Modifier
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(36.dp)
             .clip(FlyoutItemShape)
             .background(bg, FlyoutItemShape)
+            .then(focusBorder)
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 10.dp),

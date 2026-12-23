@@ -62,6 +62,7 @@ class McpServerCoreTest {
 
     @Test
     fun `tools are listed by access level with annotations`() = runTest {
+        initialize()
         fun names(o: JsonObject) = o["result"]!!.jsonObject["tools"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content }
         val list = """{"jsonrpc":"2.0","id":2,"method":"tools/list"}"""
 
@@ -93,6 +94,7 @@ class McpServerCoreTest {
 
     @Test
     fun `read only refuses tools that change the device`() = runTest {
+        initialize()
         level = McpAccess.ReadOnly
 
         val result = call("""{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"tap"}}""")["result"]!!.jsonObject
@@ -103,6 +105,7 @@ class McpServerCoreTest {
 
     @Test
     fun `protocol errors use JSON-RPC codes`() = runTest {
+        initialize()
         call("not json")["error"]!!.jsonObject["code"]!!.jsonPrimitive.int shouldBe -32700
         call("""{"jsonrpc":"2.0","id":6,"method":"resources/list"}""")["error"]!!.jsonObject["code"]!!.jsonPrimitive.int shouldBe -32601
         call("""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"nope"}}""")["error"]!!.jsonObject["code"]!!.jsonPrimitive.int shouldBe -32602
@@ -110,6 +113,7 @@ class McpServerCoreTest {
 
     @Test
     fun `notifications get no reply, batches get one reply per request`() = runTest {
+        initialize()
         core.handle("""{"jsonrpc":"2.0","method":"notifications/initialized"}""", "s1").body shouldBe null
 
         val batch = Json.parseToJsonElement(

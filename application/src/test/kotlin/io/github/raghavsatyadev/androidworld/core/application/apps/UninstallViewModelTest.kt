@@ -48,7 +48,7 @@ private class UninstallDispatchers(dispatcher: CoroutineDispatcher) : Dispatcher
 private val UNINSTALL_VM_SERIAL = DeviceSerial.of("emulator-5554")
 private val OTHER_UNINSTALL_VM_SERIAL = DeviceSerial.of("emulator-5556")
 private const val UNINSTALL_VM_PACKAGE = "com.acme.shop"
-private val UNINSTALL_CLOCK = object : kotlinx.datetime.Clock {
+private val UNINSTALL_CLOCK = object : kotlin.time.Clock {
     override fun now(): Instant = Instant.parse("2026-09-13T12:00:00Z")
 }
 

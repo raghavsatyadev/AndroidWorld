@@ -365,7 +365,10 @@ class LogcatSessionManagerTest {
         h.scope.advanceTimeBy(1_001)
         h.scope.runCurrent()
 
-        h.transport.requests.shouldContainExactly(LogcatCommand.request(logcatSerialA), LogcatCommand.request(logcatSerialA))
+        h.transport.requests.shouldContainExactly(
+            LogcatCommand.request(logcatSerialA),
+            LogcatCommand.request(logcatSerialA, since = "09-10 12:34:56.790"),
+        )
         h.manager.state.value shouldBe LogcatSessionState.Running(logcatSerialA)
         h.manager.buffer.snapshot().entries.size shouldBe 3
     }

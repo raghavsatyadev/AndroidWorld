@@ -60,11 +60,15 @@ class AppDataCommandsTest {
     fun `writing a file streams base64 chunks into a temp file then overwrites the target in place`() {
         val commands = AppDataCommands.writeCommands("shared_prefs/a.xml", "hello world".encodeToByteArray(), chunkSize = 8)
 
-        commands shouldBe listOf(
+        commands.dropLast(1) shouldBe listOf(
             "printf '%s' 'aGVsbG8g' | base64 -d > '.adbtoolbox-upload.tmp'",
             "printf '%s' 'd29ybGQ=' | base64 -d >> '.adbtoolbox-upload.tmp'",
-            // `cat >` keeps the target's owner and SELinux label; a `mv` of a root-written file would not.
-            "cat '.adbtoolbox-upload.tmp' > 'shared_prefs/a.xml' && rm -f '.adbtoolbox-upload.tmp'",
         )
+        // `cat >` keeps the target's owner and SELinux label; a `mv` of a root-written file would not.
+        val replace = commands.last()
+        replace.contains("cp -p 'shared_prefs/a.xml' 'shared_prefs/a.xml.bak'") shouldBe true
+        replace.contains("cat '.adbtoolbox-upload.tmp' > 'shared_prefs/a.xml'") shouldBe true
+        replace.contains("= '11'") shouldBe true
+        replace.contains("cat 'shared_prefs/a.xml.bak' > 'shared_prefs/a.xml'") shouldBe true
     }
 }

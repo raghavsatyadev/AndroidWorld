@@ -48,6 +48,9 @@ class SelectedDeviceViewModel(
     private val _selectedSerial = MutableStateFlow<DeviceSerial?>(null)
     private val _restored = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
+    private val _autoSwitched = MutableStateFlow(false)
+    /** True when the selected device disappeared and AndroidWorld auto-selected another device. */
+    val autoSwitched: StateFlow<Boolean> = _autoSwitched
 
     private val writeRequests = MutableSharedFlow<DeviceSerial?>(extraBufferCapacity = 1)
 
@@ -71,7 +74,9 @@ class SelectedDeviceViewModel(
             // Devices seen connected at the same time as the current selection; see [autoSelection].
             var trackedSelection: DeviceSerial? = null
             val companions = mutableSetOf<DeviceSerial>()
+            val seenOnline = mutableSetOf<DeviceSerial>()
             combine(deviceRepository.devices, _selectedSerial, _restored) { devices, serial, restored ->
+                devices.filter { it.state == DeviceConnectionState.Online }.forEach { seenOnline += it.serial }
                 if (serial != trackedSelection) {
                     trackedSelection = serial
                     companions.clear()
@@ -79,8 +84,15 @@ class SelectedDeviceViewModel(
                 if (serial != null && devices.any { it.serial == serial }) {
                     companions += devices.map { it.serial } - serial
                 }
-                autoSelection(devices, serial, restored, companions)
-            }.collect { single -> if (single != null) select(single) }
+                val next = autoSelection(devices, serial, restored, companions)
+                next?.let { it to (serial != null && serial != it && serial in seenOnline) }
+            }.collect { pair ->
+                if (pair != null) {
+                    val (single, replacedAnother) = pair
+                    if (replacedAnother) _autoSwitched.value = true
+                    select(single, clearAutoSwitched = false)
+                }
+            }
         }
     }
 
@@ -109,17 +121,18 @@ class SelectedDeviceViewModel(
 
     fun handle(intent: SelectedDeviceIntent) {
         when (intent) {
-            is SelectedDeviceIntent.Select -> select(intent.serial)
+            is SelectedDeviceIntent.Select -> select(intent.serial, clearAutoSwitched = true)
             SelectedDeviceIntent.ClearSelection -> {
                 selectionClearedByUser = true
-                select(null)
+                select(null, clearAutoSwitched = true)
             }
             SelectedDeviceIntent.RetryRestore -> restore()
         }
     }
 
-    private fun select(serial: DeviceSerial?) {
+    private fun select(serial: DeviceSerial?, clearAutoSwitched: Boolean = true) {
         explicitSelectionHandled = true
+        if (clearAutoSwitched) _autoSwitched.value = false
         _selectedSerial.value = serial
         writeRequests.tryEmit(serial)
     }

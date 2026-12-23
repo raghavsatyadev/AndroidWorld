@@ -42,6 +42,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnection
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionState
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
+import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 
@@ -91,7 +92,7 @@ fun OnboardingDeviceSelectorStage(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "${items.size} devices are connected. You can switch later.",
+                    text = "${countLabel(items.size, "device")} ${if (items.size == 1) "is" else "are"} connected. You can switch later.",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,

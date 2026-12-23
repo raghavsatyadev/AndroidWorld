@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.core.application.emulator.screen
 
+import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbOutcome
+import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbTextResult
 import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbTransport
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.EmulatorInput
@@ -19,13 +21,11 @@ class AdbEmulatorKeyFallback(
             when (input) {
                 is EmulatorInput.Key -> {
                     val systemKey = mapKey(input.key) ?: return false
-                    transport.executeText(InputCommands.key(DeviceSerial.of(serial), systemKey))
-                    true
+                    transport.executeText(InputCommands.key(DeviceSerial.of(serial), systemKey)).succeeded()
                 }
                 is EmulatorInput.Text -> {
                     if (!InputCommands.canType(input.text)) return false
-                    transport.executeText(InputCommands.text(DeviceSerial.of(serial), input.text))
-                    true
+                    transport.executeText(InputCommands.text(DeviceSerial.of(serial), input.text)).succeeded()
                 }
                 is EmulatorInput.Touch,
                 is EmulatorInput.Mouse -> false
@@ -35,6 +35,11 @@ class AdbEmulatorKeyFallback(
         } catch (_: Exception) {
             false
         }
+    }
+
+    private fun AdbTextResult.succeeded(): Boolean {
+        val o = outcome
+        return o is AdbOutcome.Completed && (o.exitCode == null || o.exitCode == 0)
     }
 
     private fun mapKey(key: String): SystemKey? = when (key) {

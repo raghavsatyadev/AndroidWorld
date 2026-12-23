@@ -2,6 +2,7 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.inspector
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -92,29 +94,33 @@ fun NodeTreePane(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .background(rowBg)
-                            .clickable { onSelect(row.node.id) }
+                            .selectable(selected = selected, role = Role.Tab) { onSelect(row.node.id) }
                             .padding(
                                 start = indentStep * row.depth,
                                 end = 8.dp,
-                                top = 4.dp,
-                                bottom = 4.dp,
+                                top = 2.dp,
+                                bottom = 2.dp,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (row.hasChildren) {
                             Box(
-                                modifier = Modifier.size(20.dp).clickable { onToggle(row.node.id) },
+                                modifier = Modifier.size(32.dp)
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClickLabel = if (row.expanded) "Collapse" else "Expand",
+                                    ) { onToggle(row.node.id) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = if (row.expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight,
                                     contentDescription = if (row.expanded) "Collapse" else "Expand",
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         } else {
-                            Spacer(Modifier.size(20.dp))
+                            Spacer(Modifier.size(32.dp))
                         }
 
                         if (hasFinding) {

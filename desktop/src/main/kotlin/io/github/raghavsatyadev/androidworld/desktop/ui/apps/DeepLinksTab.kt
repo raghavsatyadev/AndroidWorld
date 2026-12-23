@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
@@ -76,7 +77,7 @@ fun DeepLinksTab(state: AppDetailsState, onIntent: (AppDetailsIntent) -> Unit) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "${variants.size} links in ${analysis.catalog.targets.size} activities" + if (analysis.fromCache) " · cached" else "",
+                            "${countLabel(variants.size, "link")} in ${countLabel(analysis.catalog.targets.size, "activity", "activities")}" + if (analysis.fromCache) " · cached" else "",
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.weight(1f),
                         )

@@ -58,7 +58,9 @@ import io.github.raghavsatyadev.androidworld.desktop.mirror.ShareOptions
 import io.github.raghavsatyadev.androidworld.desktop.mirror.StreamMeasure
 import io.github.raghavsatyadev.androidworld.desktop.mirror.TouchAction
 import io.github.raghavsatyadev.androidworld.desktop.mirror.encodePng
+import io.github.raghavsatyadev.androidworld.desktop.mirror.findScrcpyServer
 import io.github.raghavsatyadev.androidworld.desktop.mirror.saveSnapshot
+import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.persistence.StoredState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.core.adapters.jvm.capture.DesktopRevealInFileManager
@@ -125,7 +127,15 @@ fun MirrorScreen(graph: AppGraph) {
     var options by remember { mutableStateOf(graph.store.state.shareOptions()) }
     var auto by remember { mutableStateOf(graph.store.state.shareAuto) }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    val windowVisible by graph.windowVisible.collectAsState()
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(windowVisible) {
+        if (!windowVisible && running) {
+            running = false
+            frame = null
+        }
+    }
 
     fun apply(picked: ShareOptions) {
         options = picked
@@ -162,6 +172,7 @@ fun MirrorScreen(graph: AppGraph) {
         // A new options value cancels this effect and starts a fresh stream with the new settings.
         LaunchedEffect(serial, options) {
             error = null
+            frame = null
             try {
                 val setup = resolveSetup(graph) ?: error(
                     when (missingTool(graph)) {
@@ -171,10 +182,12 @@ fun MirrorScreen(graph: AppGraph) {
                     },
                 )
                 mirror.frames(setup, serial, options).flowOn(Dispatchers.IO).collect { frame = it }
+                frame = null
                 error = "The device stopped sharing its screen."
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                frame = null
                 error = e.message ?: e.toString()
             }
             running = false
@@ -216,6 +229,11 @@ fun MirrorScreen(graph: AppGraph) {
         onRotate = mirror::rotate,
         onViewSizeChange = { viewSize = it },
         onCommandCopied = { graph.toast("Command copied") },
+        onCopyError = { text ->
+            if (copyTextSafely(text, onError = { graph.toast(it, FeedbackSeverity.Error) })) {
+                graph.toast("Error details copied")
+            }
+        },
     )
 }
 
@@ -241,6 +259,7 @@ fun MirrorScreenContent(
     onRotate: () -> Unit,
     onViewSizeChange: (IntSize) -> Unit = {},
     onCommandCopied: () -> Unit = {},
+    onCopyError: (String) -> Unit = {},
 ) {
     if (serial == null) {
         EmptyState("Pick an online device from the menu at the top right to share its screen.", icon = Icons.Filled.PhoneAndroid)
@@ -266,8 +285,19 @@ fun MirrorScreenContent(
                 FilledTonalIconButton(onClick = { onKey(AndroidKey.APP_SWITCH) }, enabled = running) { Icon(Icons.Filled.Apps, "Recent apps") }
             }
             RecordingControlsContent(recordingState, onRecordingIntent)
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            missingTool?.let { HowToInstallLink(it, onCommandCopied = onCommandCopied) }
+        }
+        if (error != null || missingTool != null) {
+            val headline = error?.lineSequence()?.firstOrNull().orEmpty()
+            val hasDetails = error != null && '\n' in error
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (headline.isNotEmpty()) {
+                    Text(headline, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f, fill = false))
+                }
+                if (hasDetails && error != null) {
+                    androidx.compose.material3.TextButton(onClick = { onCopyError(error) }) { Text("Copy details") }
+                }
+                missingTool?.let { HowToInstallLink(it, onCommandCopied = onCommandCopied) }
+            }
         }
         updateWarning?.let {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -357,27 +387,37 @@ private fun DeviceFrame(image: ImageBitmap, onTouch: (Int, Int, Int, Int, Int) -
             .onSizeChanged { box = it }
             .pointerInput(image.width, image.height) {
                 var down = false
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: continue
-                        val point = toFrame(change.position)
-                        when (event.type) {
-                            PointerEventType.Press -> point?.let { (x, y) ->
-                                down = true
-                                onTouch(TouchAction.DOWN, x, y, image.width, image.height)
+                var lastX = 0
+                var lastY = 0
+                try {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: continue
+                            val point = toFrame(change.position)
+                            when (event.type) {
+                                PointerEventType.Press -> point?.let { (x, y) ->
+                                    down = true
+                                    lastX = x
+                                    lastY = y
+                                    onTouch(TouchAction.DOWN, x, y, image.width, image.height)
+                                }
+                                PointerEventType.Move -> if (down && point != null) {
+                                    lastX = point.first
+                                    lastY = point.second
+                                    onTouch(TouchAction.MOVE, point.first, point.second, image.width, image.height)
+                                }
+                                PointerEventType.Release -> if (down) {
+                                    down = false
+                                    val (x, y) = point ?: clampToFrame(change.position, box, image)
+                                    onTouch(TouchAction.UP, x, y, image.width, image.height)
+                                }
                             }
-                            PointerEventType.Move -> if (down && point != null) {
-                                onTouch(TouchAction.MOVE, point.first, point.second, image.width, image.height)
-                            }
-                            PointerEventType.Release -> if (down) {
-                                down = false
-                                val (x, y) = point ?: clampToFrame(change.position, box, image)
-                                onTouch(TouchAction.UP, x, y, image.width, image.height)
-                            }
+                            change.consume()
                         }
-                        change.consume()
                     }
+                } finally {
+                    if (down) onTouch(TouchAction.UP, lastX, lastY, image.width, image.height)
                 }
             },
     )
@@ -426,7 +466,7 @@ private suspend fun missingTool(graph: AppGraph): ToolId? =
 private suspend fun resolveSetup(graph: AppGraph): ScrcpySetup? {
     val scrcpy = (graph.toolLocator.locate(ToolId.Scrcpy) as? DiscoveryOutcome.Found)?.tool ?: return null
     val adb = (graph.toolLocator.locate(ToolId.Adb) as? DiscoveryOutcome.Found)?.tool?.path?.value ?: return null
-    val server = File(scrcpy.path.value).parentFile?.resolve("scrcpy-server")?.takeIf { it.isFile } ?: return null
+    val server = findScrcpyServer(scrcpy.path.value) ?: return null
     val version = Regex("""\d+\.\d+(\.\d+)?""").find(scrcpy.version.raw)?.value ?: return null
     return ScrcpySetup(adb, server, version)
 }

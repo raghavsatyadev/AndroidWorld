@@ -52,8 +52,15 @@ class LogcatSessionManager(
     val publication: StateFlow<LogcatBufferPublication> = mutablePublication.asStateFlow()
 
     private var activeSerial: DeviceSerial? = null
+    private var lastConnectedSerial: DeviceSerial? = null
     private var sessionJob: Job? = null
+    private var idleStopJob: Job? = null
+    @Volatile
+    private var screenVisible = true
     private var generation = 0L
+    private var lastRecordTimestamp: String? = null
+    private val recentRecordKeys = ArrayDeque<String>(RECENT_KEY_LIMIT + 1)
+    private val recentRecordKeySet = HashSet<String>(RECENT_KEY_LIMIT * 2)
 
     init {
         scope.launch(dispatchers.default) {
@@ -64,7 +71,7 @@ class LogcatSessionManager(
                     if (serial == null) {
                         replaceSession(null, LogcatStopReason.DeviceUnavailable)
                     } else {
-                        replaceSession(serial, LogcatStopReason.DeviceChanged)
+                        replaceSession(serial, LogcatStopReason.DeviceChanged, startStream = screenVisible)
                     }
                 }
         }
@@ -86,8 +93,28 @@ class LogcatSessionManager(
         replaceSession(null, LogcatStopReason.Requested)
     }
 
-    suspend fun clear() {
+    /** Stops the background stream after an idle period when Logcat is not visible, and resumes it when shown. */
+    fun setScreenVisible(visible: Boolean) {
+        screenVisible = visible
+        idleStopJob?.cancel()
+        idleStopJob = null
+        if (visible) {
+            scope.launch(dispatchers.default) { start() }
+        } else {
+            idleStopJob = scope.launch(dispatchers.default) {
+                delay(IDLE_STOP_DELAY_MS)
+                stop()
+            }
+        }
+    }
+
+    suspend fun clear(resetPosition: Boolean = false) {
         publicationMutex.withLock {
+            if (resetPosition) {
+                lastRecordTimestamp = null
+                recentRecordKeys.clear()
+                recentRecordKeySet.clear()
+            }
             val cleared = buffer.clear()
             mutablePublication.value = LogcatBufferPublication(
                 cursor = cleared.cursor,
@@ -98,29 +125,47 @@ class LogcatSessionManager(
         }
     }
 
-    private suspend fun replaceSession(nextSerial: DeviceSerial?, stopReason: LogcatStopReason) {
+    private suspend fun replaceSession(
+        nextSerial: DeviceSerial?,
+        stopReason: LogcatStopReason,
+        startStream: Boolean = nextSerial != null,
+    ) {
         var oldJob: Job? = null
         var oldSerial: DeviceSerial? = null
         var replacementGeneration = 0L
         var shouldStart = false
+        var clearForDeviceSwitch = false
 
         lifecycleMutex.withLock {
-            if (nextSerial != null && activeSerial == nextSerial && sessionJob?.isActive == true) return
-            if (nextSerial == null && sessionJob?.isActive != true) return
+            if (startStream && nextSerial != null && activeSerial == nextSerial && sessionJob?.isActive == true) return
+            if (!startStream && sessionJob?.isActive != true) {
+                if (nextSerial != null && lastConnectedSerial != null && nextSerial != lastConnectedSerial) {
+                    clearForDeviceSwitch = true
+                }
+                if (nextSerial != null) lastConnectedSerial = nextSerial
+                if (!clearForDeviceSwitch) return
+            } else {
+                if (nextSerial != null && lastConnectedSerial != null && nextSerial != lastConnectedSerial) {
+                    clearForDeviceSwitch = true
+                }
+                if (nextSerial != null) lastConnectedSerial = nextSerial
 
-            oldJob = sessionJob
-            oldSerial = activeSerial
-            generation++
-            replacementGeneration = generation
-            sessionJob = null
-            activeSerial = null
-            if (oldJob?.isActive == true && oldSerial != null) {
-                mutableState.value = LogcatSessionState.Stopping(oldSerial!!)
+                oldJob = sessionJob
+                oldSerial = activeSerial
+                generation++
+                replacementGeneration = generation
+                sessionJob = null
+                activeSerial = null
+                if (oldJob?.isActive == true && oldSerial != null) {
+                    mutableState.value = LogcatSessionState.Stopping(oldSerial!!)
+                }
+                shouldStart = startStream && nextSerial != null
             }
-            shouldStart = nextSerial != null
         }
 
         oldJob?.cancelAndJoin()
+        if (clearForDeviceSwitch) clear(resetPosition = true)
+        if (replacementGeneration == 0L) return
 
         lifecycleMutex.withLock {
             if (generation != replacementGeneration) return
@@ -171,20 +216,25 @@ class LogcatSessionManager(
         val diagnostics = BoundedDiagnostics()
         var sawOutput = false
         var terminalOutcome: AdbOutcome? = null
+        val since = publicationMutex.withLock { lastRecordTimestamp }
+        var dedupingReconnect = since != null
         try {
-            transport.executeStream(LogcatCommand.request(serial)).collect { event ->
+            transport.executeStream(LogcatCommand.request(serial, since = since)).collect { event ->
                 when (event) {
                     is AdbStreamEvent.Line -> {
                         sawOutput = true
                         updateStateIfCurrent(sessionGeneration, LogcatSessionState.Running(serial))
-                        appendAll(assembler.accept(event.text))
+                        val assembled = assembler.accept(event.text)
+                        if (assembled.isNotEmpty()) {
+                            dedupingReconnect = appendAll(assembled, dedupingReconnect)
+                        }
                     }
 
                     is AdbStreamEvent.StderrLine -> diagnostics.append(event.text)
                     is AdbStreamEvent.Completed -> terminalOutcome = event.outcome
                 }
             }
-            appendAll(assembler.finish())
+            appendAll(assembler.finish(), dedupingReconnect)
             val endState = terminalOutcome?.let { resolveTerminalState(serial, it, sawOutput, diagnostics.value()) }
                 ?: LogcatSessionState.Error(
                     serial,
@@ -196,10 +246,10 @@ class LogcatSessionManager(
             updateStateIfCurrent(sessionGeneration, endState)
             return SessionResult(sawOutput, retriable = endState is LogcatSessionState.Error && terminalOutcome !is AdbOutcome.Unsupported)
         } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) { appendAll(assembler.finish()) }
+            withContext(NonCancellable) { appendAll(assembler.finish(), dedupingReconnect) }
             throw cancelled
         } catch (failure: Throwable) {
-            appendAll(assembler.finish())
+            appendAll(assembler.finish(), dedupingReconnect)
             updateStateIfCurrent(
                 sessionGeneration,
                 LogcatSessionState.Error(
@@ -254,9 +304,29 @@ class LogcatSessionManager(
         }
     }
 
-    private suspend fun appendAll(entries: List<LogcatEntry>) {
+    private suspend fun appendAll(entries: List<LogcatEntry>, dedupingReconnect: Boolean = false): Boolean {
+        var stillDeduping = dedupingReconnect
         publicationMutex.withLock {
             entries.forEach { entry ->
+                if (entry is LogcatEntry.Record) {
+                    val key = recordKey(entry)
+                    if (stillDeduping) {
+                        if (key in recentRecordKeySet) return@forEach
+                        stillDeduping = false
+                    }
+                    val t = entry.record.timestamp
+                    lastRecordTimestamp = String.format(
+                        java.util.Locale.ROOT,
+                        "%02d-%02d %02d:%02d:%02d.%03d",
+                        t.month, t.day, t.hour, t.minute, t.second, t.millisecond,
+                    )
+                    if (recentRecordKeySet.add(key)) {
+                        recentRecordKeys.addLast(key)
+                        if (recentRecordKeys.size > RECENT_KEY_LIMIT) {
+                            recentRecordKeySet.remove(recentRecordKeys.removeFirst())
+                        }
+                    }
+                }
                 when (val result = buffer.append(entry)) {
                     is LogcatAppendResult.Added -> mutablePublication.value = LogcatBufferPublication(
                         cursor = result.cursor,
@@ -272,10 +342,19 @@ class LogcatSessionManager(
                 }
             }
         }
+        return stillDeduping
+    }
+
+    private fun recordKey(entry: LogcatEntry.Record): String {
+        val r = entry.record
+        val t = r.timestamp
+        return "${t.month}-${t.day} ${t.hour}:${t.minute}:${t.second}.${t.millisecond}|${r.pid.value}|${r.tid.value}|${r.severity.ordinal}|${r.tag.value}|${r.message.value}"
     }
 
     private companion object {
         val RECONNECT_DELAYS_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 30_000)
+        const val RECENT_KEY_LIMIT = 64
+        const val IDLE_STOP_DELAY_MS = 60_000L
     }
 
     private class BoundedDiagnostics(private val maxChars: Int = 8 * 1024) {

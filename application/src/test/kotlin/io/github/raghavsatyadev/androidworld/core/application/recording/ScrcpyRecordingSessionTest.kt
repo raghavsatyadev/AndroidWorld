@@ -164,13 +164,18 @@ class ScrcpyRecordingSessionTest {
 
     @Test
     fun `stopping commits the file scrcpy wrote`() {
-        val h = harness()
+        val tempFile = java.io.File.createTempFile("scrcpy-test-", ".mp4").apply {
+            deleteOnExit()
+            writeBytes(ByteArray(4_096).also { buf -> "moov".toByteArray().copyInto(buf, 32) })
+        }
+        val h = harness(writablePath = tempFile.absolutePath)
         h.manager.start(serial)
         h.settle()
         h.destination.targets.single().externalBytes = 4_096
 
         h.manager.stop(serial)
-        h.settle()
+        h.scope.advanceTimeBy(6_000)
+        h.scope.runCurrent()
 
         val target = h.destination.targets.single()
         target.committed shouldBe true
@@ -261,7 +266,8 @@ class ScrcpyRecordingSessionTest {
         h.destination.targets.single().externalBytes = 48
 
         h.manager.stop(serial)
-        h.settle()
+        h.scope.advanceTimeBy(6_000)
+        h.scope.runCurrent()
 
         h.destination.targets.single().discarded shouldBe true
         h.manager.stateFor(serial).value.shouldBeInstanceOf<RecordingSessionState.Error>()

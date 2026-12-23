@@ -53,6 +53,7 @@ fun EmulatorDeviceView(
     background: ImageBitmap?,
     onPointer: (x: Float, y: Float, shown: FitRect, pressed: Boolean) -> Unit,
     onKey: (EmulatorScreenIntent) -> Unit,
+    onUnsupportedChar: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (frame == null) return
@@ -112,6 +113,9 @@ fun EmulatorDeviceView(
                             onKey(EmulatorScreenIntent.Text(codePoint.toChar().toString()))
                             true
                         } else {
+                            if (codePoint > 126 && !Character.isISOControl(codePoint)) {
+                                onUnsupportedChar()
+                            }
                             false
                         }
                     }
@@ -119,31 +123,41 @@ fun EmulatorDeviceView(
             }
             .pointerInput(placement) {
                 var down = false
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: continue
-                        val pos = change.position
-                        when (event.type) {
-                            PointerEventType.Press -> {
-                                down = true
-                                runCatching { focusRequester.requestFocus() }
-                                onPointer(pos.x, pos.y, placement.display, true)
-                            }
-                            PointerEventType.Move -> {
-                                if (down) {
+                var lastX = 0f
+                var lastY = 0f
+                try {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: continue
+                            val pos = change.position
+                            when (event.type) {
+                                PointerEventType.Press -> {
+                                    down = true
+                                    lastX = pos.x
+                                    lastY = pos.y
+                                    runCatching { focusRequester.requestFocus() }
                                     onPointer(pos.x, pos.y, placement.display, true)
                                 }
-                            }
-                            PointerEventType.Release -> {
-                                if (down) {
-                                    down = false
-                                    onPointer(pos.x, pos.y, placement.display, false)
+                                PointerEventType.Move -> {
+                                    if (down) {
+                                        lastX = pos.x
+                                        lastY = pos.y
+                                        onPointer(pos.x, pos.y, placement.display, true)
+                                    }
+                                }
+                                PointerEventType.Release -> {
+                                    if (down) {
+                                        down = false
+                                        onPointer(pos.x, pos.y, placement.display, false)
+                                    }
                                 }
                             }
+                            change.consume()
                         }
-                        change.consume()
                     }
+                } finally {
+                    if (down) onPointer(lastX, lastY, placement.display, false)
                 }
             },
     ) {

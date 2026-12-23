@@ -4,9 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -184,16 +186,19 @@ private fun RailDestinationItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
     val scheme = MaterialTheme.colorScheme
     val pillColor by animateColorAsState(
         targetValue = when {
             selected -> scheme.secondaryContainer
+            focused -> scheme.onSurface.copy(alpha = 0.12f)
             hovered -> scheme.onSurface.copy(alpha = 0.08f)
             else -> Color.Transparent
         },
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "railItemBg",
     )
+    val focusBorder = if (focused) Modifier.border(2.dp, scheme.primary, CircleShape) else Modifier
     val contentColor by animateColorAsState(
         targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
@@ -217,6 +222,7 @@ private fun RailDestinationItem(
                 .height(42.dp)
                 .clip(CircleShape)
                 .background(pillColor, CircleShape)
+                .then(focusBorder)
                 .hoverable(interactionSource)
                 .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
                 .semantics {
@@ -256,7 +262,8 @@ private fun RailDestinationItem(
                     .width(48.dp)
                     .height(26.dp)
                     .clip(CircleShape)
-                    .background(pillColor, CircleShape),
+                    .background(pillColor, CircleShape)
+                    .then(focusBorder),
                 contentAlignment = Alignment.Center,
             ) {
                 iconSlot()

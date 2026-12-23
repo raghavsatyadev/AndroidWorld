@@ -70,6 +70,7 @@ class AppDetailsViewModel(
     private val sqlite: SqliteEngine,
     selectedDeviceState: StateFlow<SelectedDeviceState>,
     private val deepLinkAnalyzer: DeepLinkAnalyzer? = null,
+    private val confirmDiscard: suspend (title: String, detail: String) -> Boolean = { _, _ -> true },
 ) {
     private val _state = MutableStateFlow(AppDetailsState())
     val state: StateFlow<AppDetailsState> = _state.asStateFlow()
@@ -83,38 +84,70 @@ class AppDetailsViewModel(
 
     init {
         scope.launch(dispatchers.default) {
-            // Another device: the open app (and any unsaved edit) belonged to the previous one.
-            selectedDeviceState.map { it.selectedSerialOrNull }.distinctUntilChanged().drop(1).collect { handle(AppDetailsIntent.Close) }
+            selectedDeviceState.drop(1).collect { deviceState ->
+                val current = _state.value
+                if (current.serial == null) return@collect
+                val onlineSerial = (deviceState as? SelectedDeviceState.Online)?.device?.serial
+                when {
+                    onlineSerial == current.serial -> _state.update { it.copy(deviceDisconnected = false) }
+                    current.hasUnsavedChanges -> _state.update { it.copy(deviceDisconnected = true) }
+                    deviceState is SelectedDeviceState.Disconnected -> _state.update { it.copy(deviceDisconnected = true) }
+                    else -> handle(AppDetailsIntent.Close)
+                }
+            }
         }
     }
 
     fun handle(intent: AppDetailsIntent) {
         when (intent) {
-            is AppDetailsIntent.Open -> open(intent)
+            is AppDetailsIntent.Open -> confirmDiscardIfDirty { open(intent) }
             AppDetailsIntent.Close -> {
                 generation++
                 _state.value = AppDetailsState()
                 enqueue { closeSession() }
             }
-            AppDetailsIntent.Refresh -> _state.value.packageName?.let { open(AppDetailsIntent.Open(it, _state.value.label ?: it, _state.value.icon)) }
+            AppDetailsIntent.Refresh -> _state.value.packageName?.let {
+                confirmDiscardIfDirty { open(AppDetailsIntent.Open(it, _state.value.label ?: it, _state.value.icon)) }
+            }
             AppDetailsIntent.AnalyzeDeepLinks -> analyzeDeepLinks()
             is AppDetailsIntent.OpenDeepLink -> openDeepLink(intent.uri)
             is AppDetailsIntent.GrantPermission -> changePermission(intent.name, PermissionChange.GRANT)
             is AppDetailsIntent.RevokePermission -> changePermission(intent.name, PermissionChange.REVOKE)
             is AppDetailsIntent.ResetPermission -> changePermission(intent.name, PermissionChange.RESET)
             AppDetailsIntent.ResetAllPermissions -> resetAllPermissions()
-            is AppDetailsIntent.OpenPrefs -> enqueue { openPrefs(intent.fileName) }
+            is AppDetailsIntent.OpenPrefs -> confirmDiscardIfDirty { enqueue { openPrefs(intent.fileName) } }
             is AppDetailsIntent.PutPref -> putPref(intent)
-            is AppDetailsIntent.RemovePref -> updatePrefs { entries -> entries.filterNot { it.key == intent.key } }
+            is AppDetailsIntent.RemovePref -> {
+                val p = _state.value.prefs ?: return
+                if (p.loading || p.readFailed) return
+                updatePrefs { entries -> entries.filterNot { it.key == intent.key } }
+            }
             AppDetailsIntent.SavePrefs -> enqueue { savePrefs() }
             AppDetailsIntent.RevertPrefs -> _state.update { s -> s.copy(prefs = s.prefs?.copy(entries = loadedPrefs, dirty = false, error = null)) }
-            is AppDetailsIntent.OpenDatabase -> enqueue { openDatabase(intent.fileName) }
+            is AppDetailsIntent.OpenDatabase -> confirmDiscardIfDirty { enqueue { openDatabase(intent.fileName) } }
             is AppDetailsIntent.ShowTable -> enqueue { showPage(intent.table, 0) }
             is AppDetailsIntent.ShowPage -> enqueue { _state.value.database?.table?.let { showPage(it, intent.offset.coerceAtLeast(0)) } }
             is AppDetailsIntent.EditCell -> enqueue { editCell(intent) }
             is AppDetailsIntent.RunSql -> enqueue { runSql(intent.sql) }
             AppDetailsIntent.SaveDatabase -> enqueue { saveDatabase() }
             AppDetailsIntent.RevertDatabase -> enqueue { _state.value.database?.fileName?.let { openDatabase(it) } }
+        }
+    }
+
+    private fun confirmDiscardIfDirty(action: () -> Unit) {
+        val current = _state.value
+        if (!current.hasUnsavedChanges) {
+            action()
+            return
+        }
+        val dirtyFiles = listOfNotNull(
+            current.prefs?.takeIf { it.dirty }?.fileName,
+            current.database?.takeIf { it.dirty }?.fileName,
+        ).joinToString(", ")
+        scope.launch(dispatchers.default) {
+            if (confirmDiscard("Discard unsaved changes?", "You have unsaved edits in $dirtyFiles. Discard them?")) {
+                action()
+            }
         }
     }
 
@@ -125,39 +158,38 @@ class AppDetailsViewModel(
         scope.launch(dispatchers.io) {
             work.withLock {
                 closeSession()
-                val userResult = transport.executeText(AdbDeviceRequest(serial, AdbOperation.Shell(
-                    io.github.raghavsatyadev.androidworld.core.domain.adb.AdbShellCommand.of(
-                        io.github.raghavsatyadev.androidworld.core.domain.adb.ShellToken.Literal("am"),
-                        io.github.raghavsatyadev.androidworld.core.domain.adb.ShellToken.Literal("get-current-user"),
-                    ),
-                )))
-                val androidUserId = userResult.stdout.trim().toIntOrNull() ?: 0
-                val dangerousResult = transport.executeText(PermissionCommands.listDangerous(serial))
-                val dangerousPermissions = if (dangerousResult.completed()) {
-                    PermissionCommands.parseDangerous(dangerousResult.stdout)
-                } else emptySet()
-                val dump = transport.executeText(PackageMetadataCommand.request(serial, intent.packageName))
-                val pid = transport.executeText(AdbDeviceRequest(serial, AdbOperation.Shell(LogcatPidCommand.pidOf(intent.packageName))))
+                val snapshot = loadAppSnapshot(transport, serial, intent.packageName)
                 if (myGeneration != generation) return@withLock
                 _state.update {
                     it.copy(
-                        details = if (dump.completed()) AppDetailsParser.parse(intent.packageName, dump.stdout, androidUserId,
-                            dangerousPermissions) else null,
-                        androidUserId = androidUserId,
-                        dangerousPermissions = dangerousPermissions,
-                        detailsError = if (dump.completed()) null else "dumpsys package failed: ${dump.outcome}",
-                        runningPid = pid.stdout.trim().takeIf { pid.completed() && it.isNotEmpty() },
+                        details = snapshot.details,
+                        androidUserId = snapshot.androidUserId,
+                        dangerousPermissions = snapshot.dangerousPermissions,
+                        detailsError = snapshot.detailsError,
+                        runningPid = snapshot.runningPid,
                     )
                 }
                 restoreDeepLinksFromCache(myGeneration)
-                val access = probeAccess(serial, intent.packageName)
+                val probe = probeAppDataAccess(transport, serial, intent.packageName)
                 if (myGeneration != generation) return@withLock
-                if (access == null) {
-                    _state.update { it.copy(access = FileAccessState.Unavailable(NO_ACCESS)) }
+                val access = when (probe) {
+                    is AccessProbeResult.Found -> probe.access
+                    AccessProbeResult.None -> {
+                        _state.update { it.copy(access = FileAccessState.Unavailable(NO_ACCESS)) }
+                        return@withLock
+                    }
+                    is AccessProbeResult.Error -> {
+                        _state.update { it.copy(access = FileAccessState.Error(probe.reason)) }
+                        return@withLock
+                    }
+                }
+                val listResult = transport.executeText(inApp(serial, access, intent.packageName, AppDataCommands.LIST_COMMAND))
+                if (myGeneration != generation) return@withLock
+                if (listResult.outcome !is AdbOutcome.Completed) {
+                    _state.update { it.copy(access = FileAccessState.Error("Could not list app files: ${listResult.outcome}")) }
                     return@withLock
                 }
-                val listing = AppDataCommands.parseListing(transport.executeText(inApp(serial, access, intent.packageName, AppDataCommands.LIST_COMMAND)))
-                if (myGeneration != generation) return@withLock
+                val listing = AppDataCommands.parseListing(listResult)
                 _state.update {
                     it.copy(access = FileAccessState.Available(access), sharedPrefsFiles = listing.sharedPrefs, databaseFiles = listing.databases)
                 }
@@ -199,8 +231,17 @@ class AppDetailsViewModel(
         val packageName = snapshot.packageName ?: return
         val names = snapshot.details?.permissions.orEmpty().filter { it.resettable }.map { it.name }
         if (names.isEmpty()) return
-        applyPermissionRequests("all permissions") {
-            names.flatMap { PermissionCommands.reset(serial, packageName, it, snapshot.androidUserId) }
+        val myGeneration = generation
+        scope.launch(dispatchers.io) {
+            work.withLock {
+                if (myGeneration != generation) return@withLock
+                _state.update { it.copy(permissionBusy = "all permissions", notice = null) }
+                val outcome = runResetAllPermissions(
+                    transport, serial, packageName, names, snapshot.androidUserId, snapshot.dangerousPermissions,
+                )
+                if (myGeneration != generation) return@withLock
+                _state.update { it.copy(permissionBusy = null, details = outcome.details ?: it.details, notice = outcome.notice) }
+            }
         }
     }
 
@@ -214,30 +255,11 @@ class AppDetailsViewModel(
             work.withLock {
                 if (myGeneration != generation) return@withLock
                 _state.update { it.copy(permissionBusy = busy, notice = null) }
-                val requests = requests()
-                var failure: AdbTextResult? = null
-                for (request in requests) {
-                    val result = transport.executeText(request)
-                    if (!result.completed()) {
-                        failure = result
-                        break
-                    }
-                }
+                val outcome = runSinglePermissionChange(
+                    transport, serial, packageName, requests(), snapshot.androidUserId, snapshot.dangerousPermissions,
+                )
                 if (myGeneration != generation) return@withLock
-                if (failure != null) {
-                    _state.update { it.copy(permissionBusy = null, notice = "Permission change failed: ${(failure.stderr + failure.stdout).trim().ifEmpty { failure.outcome.toString() }}") }
-                    return@withLock
-                }
-                val dump = transport.executeText(PackageMetadataCommand.request(serial, packageName))
-                if (myGeneration != generation) return@withLock
-                _state.update {
-                    it.copy(
-                        permissionBusy = null,
-                        details = if (dump.completed()) AppDetailsParser.parse(packageName, dump.stdout, snapshot.androidUserId,
-                            snapshot.dangerousPermissions) else it.details,
-                        notice = if (dump.completed()) "Permission state refreshed" else "Permission changed, but refresh failed",
-                    )
-                }
+                _state.update { it.copy(permissionBusy = null, details = outcome.details ?: it.details, notice = outcome.notice) }
             }
         }
     }
@@ -286,21 +308,16 @@ class AppDetailsViewModel(
         }
     }
 
-    private suspend fun probeAccess(serial: DeviceSerial, packageName: String): AppDataAccess? = when {
-        AppDataCommands.isRootUid(transport.executeText(AppDataCommands.shellUidRequest(serial))) -> AppDataAccess.RootShell
-        AppDataCommands.isNumericUid(transport.executeText(AppDataCommands.runAsProbeRequest(serial, packageName))) -> AppDataAccess.RunAs
-        AppDataCommands.isRootUid(transport.executeText(AppDataCommands.suProbeRequest(serial))) -> AppDataAccess.Su
-        else -> null
-    }
-
     // ---- SharedPreferences ----
 
     private suspend fun openPrefs(fileName: String) {
         val (serial, packageName, access) = target() ?: return
-        _state.update { it.copy(prefs = PrefsEditorState(fileName), notice = null) }
+        closeSession()
+        _state.update { it.copy(prefs = PrefsEditorState(fileName), database = null, notice = null) }
         val read = transport.executeText(inApp(serial, access, packageName, AppDataCommands.catCommand("shared_prefs/$fileName")))
         val parsed = if (read.completed()) SharedPrefsXml.parse(read.stdout) else SharedPrefsParse.Malformed("could not read the file: ${read.outcome}")
         if (_state.value.prefs?.fileName != fileName) return
+        val failed = parsed is SharedPrefsParse.Malformed
         loadedPrefs = (parsed as? SharedPrefsParse.Parsed)?.entries.orEmpty()
         _state.update {
             it.copy(
@@ -308,6 +325,7 @@ class AppDetailsViewModel(
                     fileName = fileName,
                     entries = loadedPrefs,
                     loading = false,
+                    readFailed = failed,
                     error = (parsed as? SharedPrefsParse.Malformed)?.let { m -> "Not a SharedPreferences file (${m.reason})" },
                 ),
             )
@@ -315,9 +333,11 @@ class AppDetailsViewModel(
     }
 
     private fun putPref(intent: AppDetailsIntent.PutPref) {
+        val prefs = _state.value.prefs ?: return
+        if (prefs.loading || prefs.readFailed) return
         val key = intent.key.trim()
         val value = PrefValue.fromInput(intent.type, intent.valueInput)
-        val entries = _state.value.prefs?.entries ?: return
+        val entries = prefs.entries
         val error = when {
             key.isEmpty() -> "The key cannot be empty"
             value == null -> "\"${intent.valueInput}\" is not a valid ${intent.type.label}"
@@ -340,22 +360,18 @@ class AppDetailsViewModel(
     }
 
     private suspend fun savePrefs() {
+        if (_state.value.deviceDisconnected) return
         val (serial, packageName, access) = target() ?: return
         val prefs = _state.value.prefs ?: return
+        if (prefs.loading || prefs.readFailed) return
         _state.update { it.copy(prefs = prefs.copy(saving = true, error = null)) }
-        stopApp(serial, packageName)
-        val xml = SharedPrefsXml.serialize(prefs.entries).encodeToByteArray()
-        // Stop at the first failing step; none of the write steps prints anything on success.
-        var failure: AdbTextResult? = null
-        for (command in AppDataCommands.writeCommands("shared_prefs/${prefs.fileName}", xml)) {
-            val result = transport.executeText(inApp(serial, access, packageName, command))
-            if (!result.completed() || result.stderr.isNotBlank() || result.stdout.isNotBlank()) {
-                failure = result
-                break
-            }
+        forceStopApp(transport, serial, packageName)?.let { stopError ->
+            _state.update { s -> s.copy(prefs = s.prefs?.copy(saving = false, error = "Could not stop $packageName before saving: $stopError")) }
+            return
         }
-        if (failure != null) {
-            _state.update { s -> s.copy(prefs = s.prefs?.copy(saving = false, error = "Save failed: ${(failure.stderr + failure.stdout).trim().ifEmpty { failure.outcome.toString() }}")) }
+        val xml = SharedPrefsXml.serialize(prefs.entries).encodeToByteArray()
+        writeAppPrefsFile(transport, serial, access, packageName, prefs.fileName, xml)?.let { writeError ->
+            _state.update { s -> s.copy(prefs = s.prefs?.copy(saving = false, error = "Save failed: $writeError")) }
             return
         }
         openPrefs(prefs.fileName)
@@ -367,12 +383,14 @@ class AppDetailsViewModel(
     private suspend fun openDatabase(fileName: String) {
         val (serial, packageName, access) = target() ?: return
         closeSession()
-        _state.update { it.copy(database = DatabaseEditorState(fileName), notice = null) }
+        loadedPrefs = emptyList()
+        _state.update { it.copy(database = DatabaseEditorState(fileName), prefs = null, notice = null) }
         when (val copy = databases.pull(serial, access, packageName, fileName)) {
             is DatabaseCopy.Failed -> _state.update { s -> s.copy(database = s.database?.copy(loading = false, error = copy.reason)) }
             is DatabaseCopy.Pulled -> {
                 val opened = runCatching { sqlite.open(copy.localPath) }
                 val newSession = opened.getOrElse { failure ->
+                    deleteTempDbCopy(copy.localPath)
                     _state.update { s -> s.copy(database = s.database?.copy(loading = false, error = "Not a readable SQLite database: ${failure.message}")) }
                     return
                 }
@@ -420,12 +438,16 @@ class AppDetailsViewModel(
     }
 
     private suspend fun saveDatabase() {
+        if (_state.value.deviceDisconnected) return
         val (serial, packageName, access) = target() ?: return
         val current = session ?: return
         val path = sessionPath ?: return
         val database = _state.value.database ?: return
         _state.update { s -> s.copy(database = s.database?.copy(saving = true, error = null)) }
-        stopApp(serial, packageName)
+        forceStopApp(transport, serial, packageName)?.let { stopError ->
+            _state.update { s -> s.copy(database = s.database?.copy(saving = false, error = "Could not stop $packageName before saving: $stopError")) }
+            return
+        }
         current.checkpoint()
         val error = databases.push(serial, access, packageName, database.fileName, path)
         _state.update { s ->
@@ -453,21 +475,16 @@ class AppDetailsViewModel(
         return Target(s.serial ?: return null, s.packageName ?: return null, access)
     }
 
-    private suspend fun stopApp(serial: DeviceSerial, packageName: String) {
-        transport.executeText(AdbDeviceRequest(serial, AdbOperation.Shell(AppLifecycleCommands.forceStop(packageName))))
-    }
-
     private fun closeSession() {
         runCatching { session?.close() }
+        val path = sessionPath
         session = null
         sessionPath = null
+        if (path != null) deleteTempDbCopy(path)
     }
 
     private fun inApp(serial: DeviceSerial, access: AppDataAccess, packageName: String, inner: String) =
         AppDataCommands.inApp(serial, access, packageName, inner)
 
-    private fun AdbTextResult.completed(): Boolean {
-        val result = outcome
-        return result is AdbOutcome.Completed && (result.exitCode == null || result.exitCode == 0)
-    }
+    private fun AdbTextResult.completed(): Boolean = isCompletedOk()
 }

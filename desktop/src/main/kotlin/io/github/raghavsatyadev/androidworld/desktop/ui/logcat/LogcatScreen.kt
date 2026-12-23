@@ -4,11 +4,13 @@ import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -137,8 +142,32 @@ fun LogcatScreenContent(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
+            val hasFilter = state.query.isNotBlank() || state.minSeverity != null || state.packageFilterOn
             if (!state.isDeviceEligible) {
                 EmptyState("Logcat starts when an online device is selected.")
+            } else if (rows.isEmpty() && (state.totalRetainedCount > 0 || hasFilter)) {
+                Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        if (state.packageFilterOn && state.totalRetainedCount > 0) {
+                            "No lines match the current filter (the filtered app may not be running)."
+                        } else {
+                            "No lines match the filter."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (hasFilter) {
+                        TextButton(onClick = {
+                            if (state.query.isNotBlank()) onIntent(LogcatControlsIntent.SetQuery(""))
+                            if (state.minSeverity != null) onIntent(LogcatControlsIntent.SetMinSeverity(null))
+                            if (state.packageFilterOn) onIntent(LogcatControlsIntent.TogglePackageFilter)
+                        }) { Text("Clear filter") }
+                    }
+                }
             } else if (rows.isEmpty()) {
                 EmptyState("Waiting for log lines…", loading = true)
             } else {
@@ -207,6 +236,7 @@ private fun LogcatScreenPreview(dark: Boolean) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Toolbar(
     onIntent: (LogcatControlsIntent) -> Unit,
@@ -219,7 +249,12 @@ private fun Toolbar(
     follow: Boolean,
     unseen: Int,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         OutlinedTextField(
             value = query,
             onValueChange = { onIntent(LogcatControlsIntent.SetQuery(it)) },
@@ -227,13 +262,21 @@ private fun Toolbar(
             placeholder = { Text("Filter: text, tag:Foo, level:W") },
             singleLine = true,
             shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.width(320.dp),
+            modifier = Modifier.widthIn(min = 200.dp, max = 320.dp),
         )
         listOf(LogSeverity.VERBOSE, LogSeverity.DEBUG, LogSeverity.INFO, LogSeverity.WARN, LogSeverity.ERROR).forEach { level ->
+            val levelName = when (level) {
+                LogSeverity.VERBOSE -> "Verbose and above"
+                LogSeverity.DEBUG -> "Debug and above"
+                LogSeverity.INFO -> "Info and above"
+                LogSeverity.WARN -> "Warning and above"
+                LogSeverity.ERROR, LogSeverity.ASSERT -> "Error and above"
+            }
             FilterChip(
                 selected = (min ?: LogSeverity.VERBOSE) == level,
                 onClick = { onIntent(LogcatControlsIntent.SetMinSeverity(if (level == LogSeverity.VERBOSE) null else level)) },
                 label = { Text(level.name.first().toString()) },
+                modifier = Modifier.semantics { contentDescription = levelName },
             )
         }
         FilterChip(
@@ -242,26 +285,27 @@ private fun Toolbar(
             leadingIcon = { Icon(Icons.Filled.FilterAlt, null) },
             label = { Text(packageLabel ?: "All apps", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
-        Row(Modifier.weight(1f)) {}
-        IconTooltip("Wrap lines") {
-            IconToggleButton(checked = wrap, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleWrap) }) {
-                Icon(Icons.AutoMirrored.Filled.WrapText, "Wrap lines")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconTooltip("Wrap lines") {
+                IconToggleButton(checked = wrap, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleWrap) }) {
+                    Icon(Icons.AutoMirrored.Filled.WrapText, "Wrap lines")
+                }
             }
-        }
-        val pauseLabel = if (paused) "Resume" else "Pause"
-        IconTooltip(pauseLabel) {
-            IconToggleButton(checked = paused, onCheckedChange = { onIntent(LogcatControlsIntent.TogglePause) }) {
-                Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, pauseLabel)
+            val pauseLabel = if (paused) "Resume" else "Pause"
+            IconTooltip(pauseLabel) {
+                IconToggleButton(checked = paused, onCheckedChange = { onIntent(LogcatControlsIntent.TogglePause) }) {
+                    Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, pauseLabel)
+                }
             }
-        }
-        IconTooltip("Follow") {
-            IconToggleButton(checked = follow, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleFollow) }) {
-                Icon(Icons.Filled.VerticalAlignBottom, "Follow")
+            IconTooltip("Follow") {
+                IconToggleButton(checked = follow, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleFollow) }) {
+                    Icon(Icons.Filled.VerticalAlignBottom, "Follow")
+                }
             }
-        }
-        if (unseen > 0) Text("$unseen new", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        IconTooltip("Clear") {
-            IconButton(onClick = { onIntent(LogcatControlsIntent.ClearLocal) }) { Icon(Icons.Filled.ClearAll, "Clear") }
+            if (unseen > 0) Text("$unseen new", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            IconTooltip("Clear") {
+                IconButton(onClick = { onIntent(LogcatControlsIntent.ClearLocal) }) { Icon(Icons.Filled.ClearAll, "Clear") }
+            }
         }
     }
 }

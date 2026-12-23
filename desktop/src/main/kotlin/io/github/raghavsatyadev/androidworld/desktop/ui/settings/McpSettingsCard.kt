@@ -44,7 +44,9 @@ import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClientConnection
 import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackSeverity
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
+import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
+import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
@@ -55,7 +57,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun copyText(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+private fun copyText(text: String) = copyTextSafely(text)
 
 @Composable
 fun McpSettingsCard(graph: AppGraph) {
@@ -190,7 +192,7 @@ fun McpSettingsCardContent(
                 Text("Connect an AI agent", style = MaterialTheme.typography.titleSmall)
                 if (connectingClient != null) LoadingIndicator(Modifier.size(24.dp))
             }
-            Text("${status.toolCount} tools", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(countLabel(status.toolCount, "tool"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

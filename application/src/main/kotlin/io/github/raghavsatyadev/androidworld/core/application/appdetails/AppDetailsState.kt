@@ -17,6 +17,8 @@ sealed interface FileAccessState {
     data class Available(val access: AppDataAccess) : FileAccessState
 
     data class Unavailable(val reason: String) : FileAccessState
+
+    data class Error(val reason: String) : FileAccessState
 }
 
 /** The SharedPreferences editor: one file's entries, edited locally until [dirty] is saved. */
@@ -24,6 +26,7 @@ data class PrefsEditorState(
     val fileName: String,
     val entries: List<PrefEntry> = emptyList(),
     val loading: Boolean = true,
+    val readFailed: Boolean = false,
     val dirty: Boolean = false,
     val saving: Boolean = false,
     val error: String? = null,
@@ -62,10 +65,12 @@ data class AppDetailsState(
     val databaseFiles: List<String> = emptyList(),
     val prefs: PrefsEditorState? = null,
     val database: DatabaseEditorState? = null,
+    val deviceDisconnected: Boolean = false,
     /** A one-line result of the last save, e.g. "Saved settings.xml — app stopped". */
     val notice: String? = null,
 ) {
     val isOpen: Boolean get() = packageName != null
+    val hasUnsavedChanges: Boolean get() = prefs?.dirty == true || database?.dirty == true
 }
 
 sealed interface AppDetailsIntent {

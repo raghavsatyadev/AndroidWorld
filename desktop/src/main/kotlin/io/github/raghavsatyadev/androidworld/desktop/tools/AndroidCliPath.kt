@@ -7,7 +7,13 @@ object AndroidCliPath {
     private val windows = System.getProperty("os.name").startsWith("Windows")
     private val names = if (windows) listOf("android.exe", "android.bat", "android.cmd") else listOf("android")
 
-    val resolved: String? by lazy {
+    @Volatile
+    private var cached: String? = null
+
+    val resolved: String?
+        get() = cached ?: find()?.also { cached = it }
+
+    private fun find(): String? {
         val onPath = System.getenv("PATH").orEmpty().split(File.pathSeparator).asSequence()
             .filter { it.isNotBlank() }
             .flatMap { dir -> names.asSequence().map { File(dir, it) } }
@@ -20,6 +26,6 @@ object AndroidCliPath {
         } else {
             null
         }
-        (onPath ?: fallback)?.absolutePath
+        return (onPath ?: fallback)?.absolutePath
     }
 }

@@ -10,6 +10,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.files.LsParser
 import io.github.raghavsatyadev.androidworld.core.domain.files.PrivateFileReader
 import io.github.raghavsatyadev.androidworld.core.domain.files.RemoteListing
 import io.github.raghavsatyadev.androidworld.core.domain.files.RemotePath
+import java.io.File
 import kotlin.random.Random
 
 /** A file or folder on this computer, as picked or dropped in the UI. */
@@ -60,6 +61,9 @@ class DeviceFileService(
         guard { transport.executeText(FileCommands.delete(serial, scope, path)).error() }
 
     suspend fun pull(serial: DeviceSerial, scope: FileScope, remote: String, isFolder: Boolean, localFolder: String): String? = guard {
+        val dir = File(localFolder)
+        if (dir.exists() && !dir.isDirectory) return@guard "$localFolder is a file, not a folder."
+        if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory) return@guard "Could not create folder $localFolder."
         when (scope) {
             FileScope.Device -> transport.executeText(FileCommands.pull(serial, remote, localFolder)).error()
             is FileScope.App ->

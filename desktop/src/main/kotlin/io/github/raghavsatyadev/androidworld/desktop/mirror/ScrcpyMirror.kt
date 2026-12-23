@@ -7,7 +7,9 @@ import java.io.DataInputStream
 import java.io.File
 import java.net.Socket
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.random.Random
@@ -29,6 +31,23 @@ import org.jetbrains.skia.ImageInfo
 
 /** What the mirror needs from the host: adb, and the `scrcpy-server` file shipped next to scrcpy. */
 data class ScrcpySetup(val adb: String, val server: File, val version: String)
+
+/**
+ * Locates `scrcpy-server` for [scrcpyExecutablePath]: checks `SCRCPY_SERVER_PATH`, then beside the
+ * resolved (symlink-followed) executable, then `../share/scrcpy/scrcpy-server`, then beside the raw path.
+ */
+fun findScrcpyServer(scrcpyExecutablePath: String): File? {
+    System.getenv("SCRCPY_SERVER_PATH")?.trim()?.takeIf { it.isNotEmpty() }?.let(::File)?.takeIf { it.isFile }?.let { return it }
+    val raw = File(scrcpyExecutablePath)
+    val real = runCatching { raw.toPath().toRealPath().toFile() }.getOrDefault(raw)
+    val candidates = listOfNotNull(
+        real.parentFile?.resolve("scrcpy-server"),
+        real.parentFile?.parentFile?.resolve("share/scrcpy/scrcpy-server"),
+        raw.parentFile?.resolve("scrcpy-server"),
+        raw.parentFile?.parentFile?.resolve("share/scrcpy/scrcpy-server"),
+    )
+    return candidates.firstOrNull { it.isFile }
+}
 
 /**
  * Shows the device screen inside AndroidWorld: pushes `scrcpy-server` to the device, starts it over
@@ -70,9 +89,12 @@ class ScrcpyMirror {
         val controlSocket = AtomicReference<Socket?>()
         val sessionControl = AtomicReference<ScrcpyControl?>()
         val server = AtomicReference<Process?>()
+        val activeAdb = AtomicReference<Process?>()
         val id = Random.nextInt(1, Int.MAX_VALUE).toString(16).padStart(8, '0')
         val remote = "/data/local/tmp/androidworld-mirror-$id.jar"
-        var port: String? = null
+        val portRef = AtomicReference<String?>(null)
+        val cleaningUp = AtomicBoolean(false)
+        val serverLogs = ConcurrentLinkedDeque<String>()
 
         fun closeControl() {
             sessionControl.getAndSet(null)?.let {
@@ -83,14 +105,22 @@ class ScrcpyMirror {
 
         fun adb(vararg args: String): String {
             val process = ProcessBuilder(listOf(setup.adb, "-s", serial) + args).redirectErrorStream(true).start()
-            // Bounded: a blocking read or wait cannot be unblocked by interrupting the worker, so a hung adb would pin it.
-            if (!process.waitFor(30L, TimeUnit.SECONDS)) {
+            activeAdb.set(process)
+            try {
+                // Bounded: a blocking read or wait cannot be unblocked by interrupting the worker, so a hung adb would pin it.
+                if (!process.waitFor(30L, TimeUnit.SECONDS)) {
+                    process.destroyForcibly()
+                    error("Could not reach the device. adb did not answer.")
+                }
+                val result = process.inputStream.bufferedReader().readText()
+                check(process.exitValue() == 0) { "Could not reach the device. ${result.trim()}" }
+                return result.trim()
+            } catch (e: InterruptedException) {
                 process.destroyForcibly()
-                error("Could not reach the device. adb did not answer.")
+                throw e
+            } finally {
+                activeAdb.compareAndSet(process, null)
             }
-            val result = process.inputStream.bufferedReader().readText()
-            check(process.exitValue() == 0) { "Could not reach the device. ${result.trim()}" }
-            return result.trim()
         }
 
         fun closeSockets() {
@@ -101,29 +131,50 @@ class ScrcpyMirror {
         val worker = thread(isDaemon = true, name = "scrcpy-mirror-$id") {
             try {
                 adb("push", setup.server.path, remote)
-                port = adb("forward", "tcp:0", "localabstract:scrcpy_$id")
-                server.set(
-                    ProcessBuilder(
-                        listOf(
-                            setup.adb, "-s", serial, "shell", "CLASSPATH=$remote", "app_process", "/",
-                            "com.genymobile.scrcpy.Server", setup.version, "scid=$id", "tunnel_forward=true", "audio=false",
-                            "control=true", "clipboard_autosync=false", "send_device_meta=false", "send_dummy_byte=false",
-                        ) + options.serverArgs() + listOf("video_codec_options=profile=1,level=512", "cleanup=false"),
-                    ).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start(),
-                )
-                val input = connect(port!!.toInt(), video, controlSocket, sessionControl) { close(it) }
-                    ?: error("The device did not start screen sharing.")
+                val forwardedPort = adb("forward", "tcp:0", "localabstract:scrcpy_$id")
+                portRef.set(forwardedPort)
+                val proc = ProcessBuilder(
+                    listOf(
+                        setup.adb, "-s", serial, "shell", "CLASSPATH=$remote", "app_process", "/",
+                        "com.genymobile.scrcpy.Server", setup.version, "scid=$id", "tunnel_forward=true", "audio=false",
+                        "control=true", "clipboard_autosync=false", "send_device_meta=false", "send_dummy_byte=false",
+                    ) + options.serverArgs() + listOf("video_codec_options=profile=1,level=512", "cleanup=false"),
+                ).redirectErrorStream(true).start()
+                server.set(proc)
+                thread(isDaemon = true, name = "scrcpy-log-$id") {
+                    runCatching {
+                        proc.inputStream.bufferedReader().useLines { lines ->
+                            lines.forEach { line ->
+                                val trimmed = line.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    serverLogs.addLast(trimmed)
+                                    while (serverLogs.size > 30) serverLogs.pollFirst()
+                                }
+                            }
+                        }
+                    }
+                }
+                val input = connect(forwardedPort.toInt(), video, controlSocket, sessionControl) { close(it) }
+                    ?: run {
+                        val lines = serverLogs.toList()
+                        val headline = lines.lastOrNull { it.contains("ERROR", ignoreCase = true) || it.contains("Exception", ignoreCase = true) }
+                            ?: lines.lastOrNull()
+                        val detail = if (lines.isNotEmpty()) "\n" + lines.joinToString("\n") else ""
+                        error(if (headline != null) "Screen sharing failed: $headline$detail" else "The device did not start screen sharing.")
+                    }
                 if (isClosedForSend) closeControl() else control.set(sessionControl.get())
                 decodeLoop(input)
             } catch (failure: Exception) {
                 if (!isClosedForSend) close(failure)
             } finally {
+                cleaningUp.set(true)
                 // Clear interrupt flag so adb cleanup commands run to completion.
                 Thread.interrupted()
                 closeControl()
                 closeSockets()
+                activeAdb.getAndSet(null)?.destroyForcibly()
                 server.getAndSet(null)?.destroyForcibly()
-                port?.let { runCatching { adb("forward", "--remove", "tcp:$it") } }
+                portRef.getAndSet(null)?.let { runCatching { adb("forward", "--remove", "tcp:$it") } }
                 runCatching { adb("shell", "rm", "-f", remote) }
             }
         }
@@ -131,8 +182,12 @@ class ScrcpyMirror {
         awaitClose {
             closeControl()
             closeSockets()
-            server.getAndSet(null)?.destroyForcibly()
-            worker.interrupt()
+            if (!cleaningUp.get()) {
+                activeAdb.getAndSet(null)?.destroyForcibly()
+                server.getAndSet(null)?.destroyForcibly()
+                worker.interrupt()
+            }
+            runCatching { worker.join(2_000) }
         }
     }.buffer(Channel.CONFLATED)
 
