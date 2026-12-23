@@ -3,6 +3,8 @@ package io.github.raghavsatyadev.androidworld.core.adapters.jvm.discovery
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import java.io.File
 import java.nio.file.Files
 
@@ -18,6 +20,7 @@ class JvmExecutableFileProbeTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS, disabledReason = "Windows has no executable bit to clear")
     fun `a non-executable regular file does not validate`() = runTest {
         val file = Files.createTempFile("androidworld-probe", "").toFile()
         file.deleteOnExit()
