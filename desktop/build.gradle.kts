@@ -72,10 +72,11 @@ compose.desktop {
             packageVersion = providers.gradleProperty("appVersion").get()
             vendor = "Raghav Satyadev"
             description = "Android device and emulator toolkit"
-            // From ./gradlew :desktop:suggestRuntimeModules, plus jdk.crypto.ec for HTTPS.
+            // From ./gradlew :desktop:suggestRuntimeModules, plus jdk.crypto.ec for HTTPS
+            // and jdk.accessibility so Compose content is exposed to Windows UIA.
             modules(
-                "java.instrument", "java.net.http", "java.sql", "jdk.httpserver",
-                "jdk.management", "jdk.unsupported", "jdk.crypto.ec",
+                "java.instrument", "java.net.http", "java.sql", "jdk.accessibility",
+                "jdk.httpserver", "jdk.management", "jdk.unsupported", "jdk.crypto.ec",
             )
             macOS {
                 bundleID =
