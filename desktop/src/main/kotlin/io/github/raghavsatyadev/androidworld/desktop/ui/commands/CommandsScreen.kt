@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.CommandsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBrowserIntent
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBrowserState
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandRun
@@ -49,7 +50,7 @@ fun CommandsScreen(module: CommandsModule) {
 /** The command catalog: search, category chips, and one expandable card per command. Stateless. */
 @Composable
 fun CommandsScreenContent(state: CommandBrowserState, onIntent: (CommandBrowserIntent) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
         BrowserHeader(state, onIntent)
         if (state.entries.isEmpty()) {
             EmptyState("No command matches \"${state.query}\".", icon = Icons.Filled.Search)
@@ -57,8 +58,8 @@ fun CommandsScreenContent(state: CommandBrowserState, onIntent: (CommandBrowserI
         }
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(state.entries, key = { it.id }) { entry ->
                 CommandEntryCard(
@@ -112,7 +113,7 @@ private fun sampleCommandsState(): CommandBrowserState {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BrowserHeader(state: CommandBrowserState, onIntent: (CommandBrowserIntent) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 960.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 960.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(
                 value = state.query,
@@ -132,7 +133,10 @@ private fun BrowserHeader(state: CommandBrowserState, onIntent: (CommandBrowserI
             )
             TargetDevice(state.serial)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             FilterChip(
                 selected = state.category == null,
                 onClick = { onIntent(CommandBrowserIntent.FilterCategory(null)) },
@@ -156,7 +160,11 @@ internal fun TargetDevice(serial: String?) {
         Icon(Icons.Filled.Terminal, null, tint = MaterialTheme.colorScheme.primary)
         Text(
             serial ?: "No device selected",
-            style = MaterialTheme.typography.labelLarge,
+            style = if (serial != null) {
+                MaterialTheme.typography.labelLarge.copy(fontFamily = AppMonoFontFamily)
+            } else {
+                MaterialTheme.typography.labelLarge
+            },
             color = if (serial == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
     }

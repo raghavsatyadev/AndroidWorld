@@ -138,7 +138,7 @@ fun ToolInstallGuideDialog(tool: ToolId, onCommandCopied: () -> Unit, onDismiss:
                 GuideHeading("Or download it")
                 TextButton(onClick = { openInBrowser(guide.downloadUrl) }) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp))
-                    Text("  ${guide.downloadLabel}")
+                    Text(guide.downloadLabel, Modifier.padding(start = 8.dp))
                 }
                 GuideHeading("Point AndroidWorld at it")
                 Text(

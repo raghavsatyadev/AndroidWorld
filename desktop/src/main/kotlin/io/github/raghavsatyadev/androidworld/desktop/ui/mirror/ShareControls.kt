@@ -2,14 +2,18 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.mirror
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.ScreenRotation
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -33,6 +37,7 @@ import io.github.raghavsatyadev.androidworld.desktop.mirror.ShareOptions
  * settings (resolution, frame rate, bitrate). Picking a new setting restarts the stream. With Auto on,
  * the app measures this PC and the connection and picks all three, and checks again every so often.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShareControls(
     running: Boolean,
@@ -44,19 +49,28 @@ fun ShareControls(
     onSnapshot: () -> Unit,
     onRotate: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         FilledTonalButton(onClick = onSnapshot, enabled = running && canSnapshot) {
-            Icon(Icons.Filled.PhotoCamera, null, Modifier.size(18.dp)); Text("  Screenshot")
+            Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text("Screenshot")
         }
         FilledTonalButton(onClick = onRotate, enabled = running) {
-            Icon(Icons.Filled.ScreenRotation, null, Modifier.size(18.dp)); Text("  Rotate")
+            Icon(Icons.Outlined.ScreenRotation, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text("Rotate")
         }
         Text("Stream", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilterChip(
             selected = auto,
             onClick = { onAuto(!auto) },
             label = { Text("Auto") },
-            leadingIcon = { Icon(Icons.Filled.AutoFixHigh, null, Modifier.size(18.dp)) },
+            leadingIcon = { Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp)) },
         )
         OptionPicker("Resolution", options.maxSize, ShareOptions.MAX_SIZES, ShareOptions::sizeLabel) {
             onOptions(options.copy(maxSize = it))

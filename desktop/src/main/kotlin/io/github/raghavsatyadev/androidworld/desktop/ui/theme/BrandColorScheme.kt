@@ -33,7 +33,7 @@ private val errorLight = Color(0xFFBA1A1A)
 private val onErrorLight = Color(0xFFFFFFFF)
 private val errorContainerLight = Color(0xFFFFDAD6)
 private val onErrorContainerLight = Color(0xFF500003)
-private val outlineLight = Color(0xFF717971)
+private val outlineLight = Color(0xFF687068)
 private val outlineVariantLight = Color(0xFFC1C9BF)
 private val scrimLight = Color(0xFF000000)
 private val surfaceBrightLight = Color(0xFFF9FAF5)
@@ -136,7 +136,7 @@ internal val LightSemanticColors =
       SemanticTone(
         container = Color(0xFFFAE8C8),
         onContainer = Color(0xFF4A2D00),
-        accent = Color(0xFFB56E0E),
+        accent = Color(0xFF9A5A00),
       ),
     oceanSlate =
       SemanticTone(

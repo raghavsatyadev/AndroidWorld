@@ -18,9 +18,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ScreenShare
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.ButtonDefaults
@@ -156,11 +156,11 @@ fun DeviceScreenContent(
     modifier =
       Modifier.fillMaxSize()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 24.dp, vertical = 20.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
+        .padding(horizontal = 24.dp, vertical = 16.dp),
+    horizontalAlignment = Alignment.Start,
   ) {
     Column(
-      modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth(),
+      modifier = Modifier.widthIn(max = 960.dp).fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
       ActiveDeviceHeroCard(
@@ -297,7 +297,7 @@ private fun QuickLaunchStrip(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       TextButton(onClick = onReplayOnboarding, shapes = ButtonDefaults.shapes()) {
-        Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
+        Icon(Icons.Outlined.Checklist, null, Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text("Setup guide")
       }
@@ -332,7 +332,7 @@ private fun QuickJumpPill(label: String, icon: ImageVector, onClick: () -> Unit)
     shapes = ButtonDefaults.shapes(),
     colors =
       ButtonDefaults.filledTonalButtonColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
       ),
   ) {

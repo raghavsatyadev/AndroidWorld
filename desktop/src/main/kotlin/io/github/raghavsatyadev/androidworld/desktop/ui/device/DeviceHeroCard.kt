@@ -253,7 +253,11 @@ internal fun ActiveDeviceHeroCard(
         Text(
           text =
             "MCP active at ${mcpStatus.url} · ${countLabel(mcpStatus.toolCount, "tool")} · ${mcpStatus.sessions.size} connected",
-          style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
+          style =
+            MaterialTheme.typography.bodySmall.copy(
+              fontFamily = AppMonoFontFamily,
+              fontFeatureSettings = "tnum",
+            ),
           color = emerald.accent,
         )
       }

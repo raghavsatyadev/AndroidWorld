@@ -6,6 +6,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutInspectorState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 
 @Composable
 fun NodeTreePane(
@@ -65,16 +67,23 @@ fun NodeTreePane(
 
     Column(modifier = modifier.fillMaxHeight()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "Hierarchy",
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onExpandAll) { Text("Expand all") }
-            TextButton(onClick = onCollapseAll) { Text("Collapse all") }
+            TextButton(
+                onClick = onExpandAll,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) { Text("Expand all", maxLines = 1, softWrap = false) }
+            TextButton(
+                onClick = onCollapseAll,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) { Text("Collapse all", maxLines = 1, softWrap = false) }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -85,15 +94,17 @@ fun NodeTreePane(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
             ) {
                 items(state.rows, key = { it.node.id }) { row ->
                     val selected = row.node.id == state.selectedNodeId
                     val hasFinding = row.node.id in findingNodeIds
-                    val rowBg = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                    val rowBg = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
 
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .background(rowBg)
+                            .clip(MaterialTheme.shapes.small)
+                            .let { mod -> if (selected) mod.background(rowBg) else mod.desktopHover(MaterialTheme.shapes.small) }
                             .selectable(selected = selected, role = Role.Tab) { onSelect(row.node.id) }
                             .padding(
                                 start = indentStep * row.depth,
@@ -105,7 +116,8 @@ fun NodeTreePane(
                     ) {
                         if (row.hasChildren) {
                             Box(
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(30.dp)
+                                    .clip(CircleShape)
                                     .clickable(
                                         role = Role.Button,
                                         onClickLabel = if (row.expanded) "Collapse" else "Expand",
@@ -116,11 +128,11 @@ fun NodeTreePane(
                                     imageVector = if (row.expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight,
                                     contentDescription = if (row.expanded) "Collapse" else "Expand",
                                     modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         } else {
-                            Spacer(Modifier.size(32.dp))
+                            Spacer(Modifier.size(30.dp))
                         }
 
                         if (hasFinding) {
@@ -136,20 +148,23 @@ fun NodeTreePane(
 
                         val shortName = row.node.shortClassName.ifEmpty { "View" }
                         val label = row.node.label
+                        val primaryInk = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+                        val secondaryInk = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant
                         val text = buildAnnotatedString {
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = primaryInk)) {
                                 append(shortName)
                             }
                             if (label.isNotEmpty() && label != shortName) {
                                 append(" ")
-                                append(label)
+                                withStyle(SpanStyle(color = secondaryInk)) {
+                                    append(label)
+                                }
                             }
                         }
 
                         Text(
                             text = text,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),

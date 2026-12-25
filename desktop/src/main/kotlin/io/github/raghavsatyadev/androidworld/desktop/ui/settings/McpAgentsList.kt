@@ -32,15 +32,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpCallRecord
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpSession
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.LuminousStatusDot
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -124,29 +124,32 @@ private fun AgentRow(
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .luminousEnergyBorder(active = active, shape = MaterialTheme.shapes.medium),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
             Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                Modifier.fillMaxWidth()
+                    .desktopHover(MaterialTheme.shapes.medium)
                     .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide call log" else "Show call log", onClick = onToggle)
-                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 StatusDot(active)
-                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(session.clientName, style = MaterialTheme.typography.bodyLarge)
                         session.clientVersion?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        Text("#${session.id.take(4)}", style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "#${session.id.take(4)}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     val last = session.lastCall?.let { "$it · ${ago(nowMillis - (session.lastCallAtMillis ?: nowMillis))}" } ?: "No tool calls yet"
                     val calls = "${session.callCount} call${if (session.callCount == 1) "" else "s"}" + if (session.errorCount > 0) " (${session.errorCount} failed)" else ""
                     Text(
                         "$last  ·  $calls  ·  connected ${ago(nowMillis - session.connectedAtMillis)}",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -174,14 +177,17 @@ private fun CallLog(calls: List<McpCallRecord>) {
         calls.forEach { call ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 val tint = if (call.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                Text(CLOCK.format(Instant.ofEpochMilli(call.atMillis)), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    CLOCK.format(Instant.ofEpochMilli(call.atMillis)),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) {
                     if (call.isError) Icon(Icons.Filled.Warning, "Failed", Modifier.size(14.dp), tint = tint)
                 }
                 Text(
                     call.summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily, fontFeatureSettings = "tnum"),
                     color = if (call.isError) tint else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

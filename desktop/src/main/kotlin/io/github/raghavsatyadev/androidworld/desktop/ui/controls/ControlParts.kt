@@ -3,6 +3,7 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.controls
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -34,10 +35,16 @@ import io.github.raghavsatyadev.androidworld.core.application.display.valueOrNul
 /** A scrolling column of cards, capped to a readable width. */
 @Composable
 internal fun ControlsPage(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 960.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) { content() }
+    Box(
+        Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+    ) {
+        Column(
+            Modifier.widthIn(max = 960.dp).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) { content() }
+    }
 }
 
 /** Shown in place of a page's controls when no device can take commands. */

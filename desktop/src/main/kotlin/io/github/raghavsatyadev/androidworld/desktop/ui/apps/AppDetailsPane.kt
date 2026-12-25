@@ -41,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
@@ -48,6 +51,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsIntent
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsState
 
@@ -113,7 +117,11 @@ private fun Header(state: AppDetailsState, actions: AppActions, onIntent: (AppDe
             AppIconImage(state.icon, size = 64.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
                 Text(state.label ?: state.packageName.orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(state.packageName.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    state.packageName.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMonoFontFamily),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 val version = state.details?.versionName?.let { "Version $it" }
                 val running = state.runningPid?.let { "Running · pid $it" } ?: "Not running"
                 Text(listOfNotNull(version, running).joinToString("  ·  "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -167,6 +175,7 @@ private fun Tabs(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
                     tabs.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                modifier = Modifier.semantics { role = Role.Tab },
             ) { Text(tab.label) }
         }
     }

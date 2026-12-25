@@ -79,7 +79,7 @@ fun FilesScreenContent(state: FileBrowserState, onIntent: (FileBrowserIntent) ->
         Modifier.fillMaxSize()
             .dragAndDropTarget(shouldStartDragAndDrop = { state.idle }, target = dropTarget)
             .then(if (dropping) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
-            .padding(16.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FilesToolbar(state, onIntent)

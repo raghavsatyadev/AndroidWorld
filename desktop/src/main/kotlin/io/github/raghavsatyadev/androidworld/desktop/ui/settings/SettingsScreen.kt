@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -311,46 +312,49 @@ fun SettingsScreenContent(
   nowMillis: Long = System.currentTimeMillis(),
   onDisconnectMcpSession: (String) -> Unit = {},
 ) {
-  Column(
+  Box(
     Modifier.fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(24.dp)
-      .widthIn(max = 900.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+      .padding(horizontal = 24.dp, vertical = 16.dp),
   ) {
-    McpSettingsCardContent(
-      status = mcpState.status,
-      token = mcpState.token,
-      showToken = mcpState.showToken,
-      connectingClient = mcpState.connectingClient,
-      onAccessChange = onMcpAccessChange,
-      onToggleShowToken = onToggleShowMcpToken,
-      onCopyUrl = onCopyMcpUrl,
-      onCopyToken = onCopyMcpToken,
-      onRegenerateToken = onRegenerateMcpToken,
-      onConnectClient = onConnectMcpClient,
-      onCopyJson = onCopyMcpJson,
-      nowMillis = nowMillis,
-      onDisconnect = onDisconnectMcpSession,
-    )
-    ToolsCardContent(
-      state = toolsState,
-      onAdbChange = onAdbChange,
-      onScrcpyChange = onScrcpyChange,
-      onCaptureDirChange = onCaptureDirChange,
-      onBufferKbChange = onBufferKbChange,
-      onHelpTool = onHelpTool,
-      onSave = onSaveTools,
-    )
-    AppearanceCardContent(
-      copyScreenshots = copyScreenshots,
-      themeMode = themeMode,
-      onCopyScreenshotsChange = onCopyScreenshotsChange,
-      onThemeMode = onThemeMode,
-    )
-    SetupGuideCardContent(onReplayOnboarding = onReplayOnboarding)
-    SupportDiagnosticsCardContent()
-    AboutCard()
+    Column(
+      Modifier.widthIn(max = 960.dp).fillMaxWidth(),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      McpSettingsCardContent(
+        status = mcpState.status,
+        token = mcpState.token,
+        showToken = mcpState.showToken,
+        connectingClient = mcpState.connectingClient,
+        onAccessChange = onMcpAccessChange,
+        onToggleShowToken = onToggleShowMcpToken,
+        onCopyUrl = onCopyMcpUrl,
+        onCopyToken = onCopyMcpToken,
+        onRegenerateToken = onRegenerateMcpToken,
+        onConnectClient = onConnectMcpClient,
+        onCopyJson = onCopyMcpJson,
+        nowMillis = nowMillis,
+        onDisconnect = onDisconnectMcpSession,
+      )
+      ToolsCardContent(
+        state = toolsState,
+        onAdbChange = onAdbChange,
+        onScrcpyChange = onScrcpyChange,
+        onCaptureDirChange = onCaptureDirChange,
+        onBufferKbChange = onBufferKbChange,
+        onHelpTool = onHelpTool,
+        onSave = onSaveTools,
+      )
+      AppearanceCardContent(
+        copyScreenshots = copyScreenshots,
+        themeMode = themeMode,
+        onCopyScreenshotsChange = onCopyScreenshotsChange,
+        onThemeMode = onThemeMode,
+      )
+      SetupGuideCardContent(onReplayOnboarding = onReplayOnboarding)
+      SupportDiagnosticsCardContent()
+      AboutCard()
+    }
   }
 }
 

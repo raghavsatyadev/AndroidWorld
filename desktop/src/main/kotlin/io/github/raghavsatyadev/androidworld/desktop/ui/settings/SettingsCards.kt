@@ -100,25 +100,20 @@ internal fun AppearanceCardContent(
 
 @Composable
 internal fun SetupGuideCardContent(onReplayOnboarding: () -> Unit) {
-  SectionCard(title = "Setup & Onboarding") {
+  SectionCard(title = "Setup & onboarding") {
     Row(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-          text = "Setup guide",
-          style = MaterialTheme.typography.titleSmall,
-        )
-        Text(
-          text = "Check ADB and scrcpy again, pair a phone, or connect an AI agent.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      Text(
+        text = "Check ADB and scrcpy again, pair a phone, or connect an AI agent.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.weight(1f),
+      )
       FilledTonalButton(onClick = onReplayOnboarding) {
-        Text("Re-run Setup Guide")
+        Text("Re-run setup guide")
       }
     }
   }
@@ -126,12 +121,7 @@ internal fun SetupGuideCardContent(onReplayOnboarding: () -> Unit) {
 
 @Composable
 internal fun SupportDiagnosticsCardContent() {
-  SectionCard(title = "Support & Diagnostics") {
-    Text(
-      text = "Diagnostics & Logs",
-      style = MaterialTheme.typography.titleSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+  SectionCard(title = "Support & diagnostics") {
     DiagnosticsSettingsSection()
   }
 }

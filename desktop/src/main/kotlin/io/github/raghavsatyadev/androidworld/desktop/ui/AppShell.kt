@@ -53,6 +53,7 @@ import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
@@ -207,7 +208,7 @@ fun AppShellContent(
               IconTooltip("Settings") {
                 IconButton(
                   onClick = { onOpenArea(Area.Settings) },
-                  modifier = Modifier.padding(start = 4.dp),
+                  modifier = Modifier.padding(start = 4.dp).desktopHover(CircleShape),
                 ) {
                   Icon(
                     imageVector =

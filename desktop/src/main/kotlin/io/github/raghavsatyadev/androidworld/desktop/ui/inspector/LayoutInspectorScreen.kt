@@ -12,14 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,6 +28,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.layout.InspectorCapture
@@ -39,6 +42,8 @@ import io.github.raghavsatyadev.androidworld.core.domain.layout.UiNodeFlags
 import io.github.raghavsatyadev.androidworld.desktop.di.InspectorModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -77,7 +82,7 @@ fun LayoutInspectorScreenContent(
     onCollapseAll: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -85,8 +90,12 @@ fun LayoutInspectorScreenContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Layout inspector", style = MaterialTheme.typography.titleLarge)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Layout inspector",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 val capture = state.capture
                 if (capture != null) {
                     val timeStr = remember(capture.capturedAtMillis) {
@@ -96,11 +105,13 @@ fun LayoutInspectorScreenContent(
                         capture.deviceName.takeIf { it.isNotBlank() },
                         capture.activity?.takeIf { it.isNotBlank() },
                         timeStr,
-                    ).joinToString(" • ")
+                    ).joinToString(" · ")
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -109,76 +120,101 @@ fun LayoutInspectorScreenContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Highlight issues", style = MaterialTheme.typography.bodyMedium)
+                Text("Highlight issues", style = MaterialTheme.typography.labelLarge)
                 Switch(
                     checked = state.highlightIssues,
                     onCheckedChange = onHighlightIssuesChange,
                 )
             }
 
-            if (state.capturing) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-            }
+            StableBusySlot(busy = state.capturing, size = 32.dp, indicatorSize = 24.dp) {}
 
             FilledTonalButton(
                 onClick = onRecapture,
                 enabled = state.deviceOnline && !state.capturing,
+                shapes = ButtonDefaults.shapes(),
             ) {
-                Icon(Icons.Filled.Refresh, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text("Refresh")
             }
         }
 
-        if (state.error != null) {
-            Text(
-                text = state.error!!,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        state.error?.let { err ->
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
         }
 
         if (state.deviceGone) {
-            Text(
-                text = "Device disconnected: showing the last capture.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "Device disconnected: showing the last capture.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
         }
 
         val capture = state.capture
         if (capture != null) {
-            Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                InspectorScreenshot(
-                    capture = capture,
-                    state = state,
-                    onTap = onTap,
-                    modifier = Modifier.weight(0.38f).fillMaxHeight(),
-                )
-                VerticalDivider()
-                NodeTreePane(
-                    state = state,
-                    onSelect = onSelectNode,
-                    onToggle = onToggleNode,
-                    onExpandAll = onExpandAll,
-                    onCollapseAll = onCollapseAll,
+            Row(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.weight(0.36f).fillMaxHeight(),
+                ) {
+                    InspectorScreenshot(
+                        capture = capture,
+                        state = state,
+                        onTap = onTap,
+                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                    )
+                }
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.weight(0.32f).fillMaxHeight(),
-                )
-                VerticalDivider()
+                ) {
+                    NodeTreePane(
+                        state = state,
+                        onSelect = onSelectNode,
+                        onToggle = onToggleNode,
+                        onExpandAll = onExpandAll,
+                        onCollapseAll = onCollapseAll,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 InspectorSidePanel(
                     state = state,
                     onSelect = onSelectNode,
-                    modifier = Modifier.weight(0.30f).fillMaxHeight(),
+                    modifier = Modifier.weight(0.32f).fillMaxHeight(),
                 )
             }
         } else {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text(
-                    text = if (state.capturing) "Capturing…" else "Select an online device and press Refresh.",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            EmptyState(
+                text = if (state.capturing) "Capturing screen hierarchy…" else "Select an online device and press Refresh.",
+                icon = Icons.Outlined.AccountTree,
+                loading = state.capturing,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
         }
     }
 }

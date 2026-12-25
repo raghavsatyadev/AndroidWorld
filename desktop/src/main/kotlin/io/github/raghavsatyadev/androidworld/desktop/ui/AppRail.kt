@@ -58,13 +58,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Area
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Location
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
-private val CollapsedRailWidth = 78.dp
+private val CollapsedRailWidth = 84.dp
 private val ExpandedRailWidth = 204.dp
 
 /**
@@ -271,7 +272,7 @@ private fun RailDestinationItem(
             Spacer(Modifier.height(2.dp))
             Text(
                 area.label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 12.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = contentColor,
                 maxLines = 1,
@@ -291,7 +292,7 @@ private fun RailMoreToolsToggle(expandedRail: Boolean, showMoreTools: Boolean, o
             modifier = Modifier
                 .fillMaxWidth()
                 .height(36.dp)
-                .clip(CircleShape)
+                .desktopHover(CircleShape)
                 .clickable(onClick = onToggle)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -304,8 +305,8 @@ private fun RailMoreToolsToggle(expandedRail: Boolean, showMoreTools: Boolean, o
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
-                .clip(CircleShape)
+                .height(44.dp)
+                .desktopHover(CircleShape)
                 .clickable(onClick = onToggle),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -313,7 +314,7 @@ private fun RailMoreToolsToggle(expandedRail: Boolean, showMoreTools: Boolean, o
             Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = tint)
             Text(
                 if (showMoreTools) "Less" else "More",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
                 color = tint,
                 maxLines = 1,
             )

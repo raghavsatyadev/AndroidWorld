@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.WrapText
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Pause
@@ -125,7 +126,7 @@ fun LogcatScreenContent(
         if (state.follow && rows.isNotEmpty()) listState.scrollToItem(rows.lastIndex)
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Toolbar(
             onIntent = onIntent,
             query = state.query,
@@ -144,7 +145,7 @@ fun LogcatScreenContent(
         ) {
             val hasFilter = state.query.isNotBlank() || state.minSeverity != null || state.packageFilterOn
             if (!state.isDeviceEligible) {
-                EmptyState("Logcat starts when an online device is selected.")
+                EmptyState("Logcat starts when an online device is selected.", icon = Icons.AutoMirrored.Outlined.Notes)
             } else if (rows.isEmpty() && (state.totalRetainedCount > 0 || hasFilter)) {
                 Column(
                     Modifier.fillMaxSize().padding(24.dp),
@@ -259,10 +260,10 @@ private fun Toolbar(
             value = query,
             onValueChange = { onIntent(LogcatControlsIntent.SetQuery(it)) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            placeholder = { Text("Filter: text, tag:Foo, level:W") },
+            placeholder = { Text("Filter text, tag:, level:", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             singleLine = true,
             shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.widthIn(min = 200.dp, max = 320.dp),
+            modifier = Modifier.widthIn(min = 240.dp, max = 360.dp),
         )
         listOf(LogSeverity.VERBOSE, LogSeverity.DEBUG, LogSeverity.INFO, LogSeverity.WARN, LogSeverity.ERROR).forEach { level ->
             val levelName = when (level) {

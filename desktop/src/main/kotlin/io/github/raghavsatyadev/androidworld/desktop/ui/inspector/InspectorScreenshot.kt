@@ -70,7 +70,7 @@ fun InspectorScreenshot(
         val stroke2dp = with(density) { Stroke(width = 2.dp.toPx()) }
         val stroke3dp = with(density) { Stroke(width = 3.dp.toPx()) }
 
-        Box(modifier = Modifier.size(displayedWidthDp, displayedHeightDp).align(Alignment.TopStart)) {
+        Box(modifier = Modifier.size(displayedWidthDp, displayedHeightDp).align(Alignment.TopCenter)) {
             Image(
                 bitmap = bitmap,
                 contentDescription = "Screen capture",

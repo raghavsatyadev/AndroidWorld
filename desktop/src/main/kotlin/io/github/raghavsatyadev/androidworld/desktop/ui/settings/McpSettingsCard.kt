@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Key
@@ -29,7 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
@@ -39,6 +41,8 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 
 /** Stateless MCP server configuration and status card. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -64,7 +68,7 @@ fun McpSettingsCardContent(
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val options = listOf(McpAccess.Off to "Off", McpAccess.ReadOnly to "Read only", McpAccess.FullControl to "Full control")
-        SingleChoiceSegmentedButtonRow(Modifier.width(480.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
             options.forEachIndexed { i, (access, label) ->
                 SegmentedButton(
                     selected = status.access == access,
@@ -75,27 +79,49 @@ fun McpSettingsCardContent(
         }
         when {
             status.error != null -> Text("Could not start: ${status.error}", color = MaterialTheme.colorScheme.error)
-            status.running -> Row(verticalAlignment = Alignment.CenterVertically) {
+            status.running -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Icon(Icons.Filled.Link, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
-                Text(status.url.orEmpty(), fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                Text(
+                    status.url.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = AppMonoFontFamily,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 IconTooltip("Copy URL") {
-                    IconButton(onClick = onCopyUrl) { Icon(Icons.Filled.ContentCopy, "Copy URL") }
+                    IconButton(onClick = onCopyUrl, modifier = Modifier.desktopHover(CircleShape)) {
+                        Icon(Icons.Filled.ContentCopy, "Copy URL")
+                    }
                 }
             }
             else -> Text("Server is off.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Key, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Filled.Key, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 if (showToken) token else "•".repeat(24),
-                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppMonoFontFamily,
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(onClick = onToggleShowToken) { Text(if (showToken) "Hide" else "Show") }
             IconTooltip("Copy token") {
-                IconButton(onClick = onCopyToken) { Icon(Icons.Filled.ContentCopy, "Copy token") }
+                IconButton(onClick = onCopyToken, modifier = Modifier.desktopHover(CircleShape)) {
+                    Icon(Icons.Filled.ContentCopy, "Copy token")
+                }
             }
             OutlinedButton(onClick = onRegenerateToken) { Text("Regenerate") }
         }

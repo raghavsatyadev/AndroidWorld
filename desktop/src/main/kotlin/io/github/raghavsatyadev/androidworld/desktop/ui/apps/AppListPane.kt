@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsIntent
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsRow
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsViewState
@@ -106,13 +108,21 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
 private fun AppRow(row: AppsRow, onIntent: (AppsIntent) -> Unit) {
     ListItem(
         modifier = Modifier.sharedContainer(appContainerKey(row.packageName)).fillMaxWidth().clip(MaterialTheme.shapes.large)
+            .let { mod -> if (row.isSelected) mod else mod.desktopHover(MaterialTheme.shapes.large) }
             .selectable(selected = row.isSelected, role = Role.Tab) { onIntent(AppsIntent.SelectPackage(row.packageName)) },
         colors = ListItemDefaults.colors(
             containerColor = if (row.isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
         ),
         leadingContent = { AppIconImage(row.icon, size = 40.dp) },
         headlineContent = { Text(row.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(row.packageName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Text(
+                row.packageName,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.isDebuggable == true) Hint("Debuggable") { Icon(Icons.Outlined.BugReport, "Debuggable", tint = MaterialTheme.colorScheme.tertiary) }

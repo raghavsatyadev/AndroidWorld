@@ -12,16 +12,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -37,13 +37,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.apps.Hint
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.MonoCodeStyle
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBrowserIntent
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBrowserState
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandRun
@@ -60,7 +63,13 @@ internal fun CommandEntryCard(
     onIntent: (CommandBrowserIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ElevatedCard(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
         Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
             EntryHeader(entry, open) { onIntent(CommandBrowserIntent.Open(if (open) null else entry.id)) }
             AnimatedVisibility(open, enter = reveal(), exit = conceal()) {
@@ -75,18 +84,19 @@ private fun EntryHeader(entry: CommandEntry, open: Boolean, onToggle: () -> Unit
     val turn by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec())
     Row(
         Modifier.fillMaxWidth()
+            .desktopHover(MaterialTheme.shapes.extraLarge)
             .clickable(role = Role.Button, onClickLabel = if (open) "Collapse ${entry.name}" else "Expand ${entry.name}", onClick = onToggle)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(entry.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+            Text(entry.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(entry.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         RiskBadge(entry.risk)
         Text(entry.category.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Icon(Icons.Filled.ExpandMore, if (open) "Collapse" else "Expand", Modifier.rotate(turn))
+        Icon(Icons.Rounded.ExpandMore, if (open) "Collapse" else "Expand", Modifier.rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -97,8 +107,13 @@ private fun RiskBadge(risk: CommandRisk) {
         CommandRisk.Reversible -> Triple("Changes", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
         CommandRisk.Destructive -> Triple("Asks first", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
     }
-    Surface(shape = MaterialTheme.shapes.small, color = container, contentColor = content) {
-        Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+    Surface(shape = CircleShape, color = container, contentColor = content) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -129,7 +144,7 @@ private fun EntryBody(entry: CommandEntry, state: CommandBrowserState, onIntent:
 @Composable
 private fun WarningLine(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+        Icon(Icons.Outlined.WarningAmber, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
@@ -141,13 +156,17 @@ private fun CurrentValueRow(current: CurrentValue?, canRead: Boolean, onRefresh:
         AnimatedContent(current, Modifier.weight(1f), transitionSpec = fadeThrough(), label = "current") { value ->
             when (value) {
                 CurrentValue.Reading -> LoadingIndicator(Modifier.size(24.dp))
-                is CurrentValue.Known -> SelectionContainer { Text(value.text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) }
+                is CurrentValue.Known -> SelectionContainer { Text(value.text, style = MonoCodeStyle) }
                 is CurrentValue.Unknown -> Text(value.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 null -> Text(if (canRead) "Not read yet" else "Fill in the fields to read it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Hint("Read again from the device") {
-            IconButton(onClick = onRefresh, enabled = canRead && current != CurrentValue.Reading) { Icon(Icons.Filled.Refresh, "Read again") }
+            IconButton(
+                onClick = onRefresh,
+                enabled = canRead && current != CurrentValue.Reading,
+                modifier = Modifier.desktopHover(CircleShape),
+            ) { Icon(Icons.Outlined.Refresh, "Read again") }
         }
     }
 }
@@ -155,13 +174,12 @@ private fun CurrentValueRow(current: CurrentValue?, canRead: Boolean, onRefresh:
 /** The exact command line that Run sends, with placeholders for fields still empty. */
 @Composable
 private fun CommandLine(line: String) {
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         SelectionContainer {
             Text(
                 "$ adb shell $line",
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                style = MonoCodeStyle,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             )
         }
     }
@@ -181,7 +199,7 @@ private fun RunRow(entry: CommandEntry, state: CommandBrowserState, run: Command
             },
             shapes = ButtonDefaults.shapes(),
         ) {
-            Icon(Icons.Filled.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
+            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
             Text("Run", Modifier.padding(start = ButtonDefaults.IconSpacing))
         }
         AnimatedVisibility(running, enter = reveal(), exit = conceal()) {
@@ -196,23 +214,27 @@ private fun RunRow(entry: CommandEntry, state: CommandBrowserState, run: Command
 
 @Composable
 private fun RunOutput(run: CommandRun, onClear: () -> Unit) {
-    val color = if (run.failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-    Surface(shape = MaterialTheme.shapes.medium, color = color, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val containerColor = if (run.failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val statusColor = when {
+        run.failed -> MaterialTheme.colorScheme.onErrorContainer
+        run.exitCode == 0 -> LocalSemanticColors.current.emerald.accent
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Surface(shape = MaterialTheme.shapes.medium, color = containerColor, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val status = when {
                     run.exitCode != null -> "Exit code ${run.exitCode}"
                     run.failed -> "Failed"
                     else -> "Done"
                 }
-                Text(status, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                Text(status, style = MaterialTheme.typography.labelLarge, color = statusColor, modifier = Modifier.weight(1f))
                 TextButton(onClick = onClear) { Text("Clear") }
             }
             SelectionContainer {
                 Text(
                     run.output.ifEmpty { "(no output)" },
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily, fontFeatureSettings = "tnum"),
                     modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
                 )
             }

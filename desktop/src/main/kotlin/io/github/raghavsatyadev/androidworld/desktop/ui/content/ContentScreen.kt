@@ -83,7 +83,7 @@ fun ContentScreenContent(state: ContentViewerState, exported: String?, onIntent:
         EmptyState("Pick a connected device to read its contacts, messages, calls and calendar.", icon = Icons.Filled.Contacts)
         return
     }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChoiceGroup(PimTable.entries, state.table, { it.label }, { onIntent(ContentViewerIntent.Select(it)) })
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SearchField(state.search, "Search ${state.table.noun}", Modifier.weight(1f)) { onIntent(ContentViewerIntent.Search(it)) }
