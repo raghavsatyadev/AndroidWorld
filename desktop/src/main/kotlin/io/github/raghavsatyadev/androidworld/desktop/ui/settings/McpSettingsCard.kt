@@ -27,13 +27,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -41,88 +34,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClient
-import io.github.raghavsatyadev.androidworld.core.application.mcp.McpClientConnection
-import io.github.raghavsatyadev.androidworld.core.domain.feedback.FeedbackSeverity
-import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
-import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-private fun copyText(text: String) = copyTextSafely(text)
-
-@Composable
-fun McpSettingsCard(graph: AppGraph) {
-    val mcp = graph.mcp
-    val status by mcp.status.collectAsState()
-    val scope = rememberCoroutineScope()
-    var connectingClient by remember { mutableStateOf<McpClient?>(null) }
-    var token by remember { mutableStateOf(mcp.token()) }
-    var showToken by remember { mutableStateOf(false) }
-    // Ticks so "12s ago" and active/idle stay current between tool calls.
-    val nowMillis by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(2_000)
-            value = System.currentTimeMillis()
-        }
-    }
-
-    McpSettingsCardContent(
-        status = status,
-        nowMillis = maxOf(nowMillis, status.sessions.maxOfOrNull { it.lastActiveMillis } ?: 0),
-        onDisconnect = { id ->
-            mcp.disconnect(id)
-            graph.toast("Agent disconnected; it starts a new session on its next call")
-        },
-        token = token,
-        showToken = showToken,
-        connectingClient = connectingClient,
-        onAccessChange = mcp::setAccess,
-        onToggleShowToken = { showToken = !showToken },
-        onCopyUrl = {
-            copyText(status.url.orEmpty())
-            graph.toast("URL copied")
-        },
-        onCopyToken = {
-            copyText(token)
-            graph.toast("Token copied")
-        },
-        onRegenerateToken = {
-            token = mcp.regenerateToken()
-            graph.toast("New token; connected agents must reconnect")
-        },
-        onConnectClient = { client ->
-            connectingClient = client
-            scope.launch {
-                val result = withContext(Dispatchers.IO) { mcp.connect(client) }
-                connectingClient = null
-                when (result) {
-                    is McpClientConnection.Connected ->
-                        graph.toast("Connected ${result.client.displayName} as \"androidworld\"", FeedbackSeverity.Success)
-                    is McpClientConnection.NotFound ->
-                        graph.toast(result.hint, FeedbackSeverity.Warning)
-                    is McpClientConnection.Failed ->
-                        graph.toast("${result.client.displayName}: ${result.reason}", FeedbackSeverity.Error)
-                }
-            }
-        },
-        onCopyJson = {
-            val snippet = mcp.configSnippet()
-            if (snippet != null) {
-                copyText(snippet)
-                graph.toast("MCP JSON snippet copied")
-            }
-        },
-    )
-}
 
 /** Stateless MCP server configuration and status card. */
 @OptIn(ExperimentalLayoutApi::class)

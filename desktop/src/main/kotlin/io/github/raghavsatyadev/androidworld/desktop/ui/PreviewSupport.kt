@@ -13,6 +13,7 @@ import io.github.raghavsatyadev.androidworld.core.application.devicebar.DevicePi
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DevicePickerState
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpAccess
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpSession
+import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.mcpCatalog
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
 import io.github.raghavsatyadev.androidworld.core.domain.device.Device
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionKind
@@ -88,7 +89,7 @@ internal object PreviewFixtures {
         access = McpAccess.FullControl,
         port = 49152,
         sessions = listOf(McpSession(id = "s1", clientName = "Claude Code", lastCall = "ui_tree")),
-        toolCount = 24,
+        toolCount = mcpCatalog().size,
     )
 
     val sampleScreenPng: ByteArray by lazy { createSamplePng(width = 360, height = 760) }
