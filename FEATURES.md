@@ -1,51 +1,45 @@
-# AndroidWorld — feature matrix
+# AndroidWorld feature matrix
 
-A standalone Compose Multiplatform **desktop** app (Material 3 Expressive) for working with Android
-devices and emulators, which also exposes the device to coding agents over **MCP**. Not an IDE plugin.
-See the README for credits.
+Standalone Compose Multiplatform desktop app (Material 3 Expressive) for managing Android devices and emulators, with a built-in local MCP server for coding agents. Not an IDE plugin. See [README.md](README.md) for install steps and credits.
 
-## Rules
+## Screens
 
-- Backend = the core library's `:domain`, `:application`, `:adapters-jvm`, `:adapters-adb`,
-  (package `io.github.raghavsatyadev.androidworld.core`). New features follow the same layering.
-- UI = `:desktop` (CMP + `MaterialExpressiveTheme`). No business logic in composables.
-- **Use the `android` CLI** wherever it already does the job (emulator lifecycle, AVD create/remove,
-  SDK/system-image install, `layout`, `screen capture`, `install`/`run`). Don't reimplement those.
-- Files ≤ 500 lines (vendored core files exempt unless edited).
-
-## Matrix
-
-Legend: **R** reuse core code · **P** port logic to Kotlin · **CLI** wrap `android` CLI · **N** new.
-
-| Feature | How | Wave |
+| Area | Location in rail | What it includes |
 | --- | --- | --- |
-| Device list, selection, Wi-Fi pairing | R | 1 |
-| Device facts (model, Android, battery, screen) | R | 1 |
-| Current app: restart, kill, clear data, uninstall, permissions | R | 1 |
-| Screenshot / full-page screenshot | R | 1 |
-| Logcat (levels, search, package filter) | R | 1 |
-| MCP server (screenshots w/ marks, UI tree, tap/type/swipe, apps, prefs, DBs, logcat) | R + desktop lifecycle | 1 |
-| Claude Code connector + agent skill install | R | 1 |
-| Apps list with icons, pins, launch/stop/clear/uninstall | R | 2 |
-| App details: shared prefs + SQLite editor, permissions, deep links | R | 2 |
-| Deep link launcher with history | R | 2 |
-| Quick toggles, font scale, density, locale, location | R | 2 |
-| Proxy + emulator network throttle (done) | R | 2 |
-| Mirroring + recording (scrcpy) (done) | R | 2 |
-| Layout inspector + accessibility audit (done) | R | 3 |
-| Emulators: list/start/stop/create/delete (done) | CLI | 2 |
-| System images download (done) | CLI (`android sdk`) | 3 |
-| Embedded emulator screen (gRPC stream + touch) (done) | P | 3 |
-| Device frames, rotation, fold (done) | P | 4 |
-| QR Wi-Fi pairing, TV remote, software keyboard (done) | P | 3 |
-| Contacts / SMS / call log / calendar viewers (done) | P (content providers) | 3 |
-| Command browser (dumpsys, input, pm, settings, setprop…) (done) | P (data + runner) | 2 |
-| Built-in adb shell terminal (done) | P | 3 |
-| File browser push/pull (done) | P | 3 |
-| System properties / services / settings editor (done) | P | 3 |
-| Settings: tool paths, capture dir, MCP access level | R + N UI | 1 |
+| Home | Primary | Connected device hero card, specs, foreground app strip, quick screenshot, live mirror launch, MCP toggle/copy, remote & controls tab |
+| Screen | Primary | scrcpy screen share, control, and recording; Layout Inspector with UI tree and TalkBack audit; embedded gRPC emulator view with foldable postures |
+| Apps | Primary | Installed apps list with icons, pins, launch/stop/clear/uninstall, runtime permissions, deep links, SharedPreferences editor, and SQLite editor |
+| Logcat | Primary | Live logcat viewer with severity, text, tag, and package filters, pause/follow, and wrap toggle |
+| Files | More | Device file browser with drag-and-drop push and pull |
+| Data | More | Contacts, SMS, call log, and calendar viewer with CSV export |
+| Controls | More | Display size, density, font scale, dark mode, developer toggles including Force RTL, region/GPS, HTTP proxy, emulator network throttling, deep link launcher, TV remote, and software keyboard |
+| System | More | Properties, settings, and services editors |
+| Commands | More | Searchable ADB command catalog with inline output, built-in shell terminal, and dumpsys viewer |
+| Emulators | More | AVD lifecycle management plus system image catalog and download via Google's `android` CLI |
+| Settings | Bottom | MCP server card (`Off`, `Read only`, `Full control`, masked token, active/idle session list with call log, 7 one-click agent buttons), tool paths and capture dir, theme toggle, replayable 5-step setup guide, opt-in diagnostics |
 
-## Wave 1 (vertical slice)
+## Local MCP server (21 tools)
 
-Device picker → Device view (facts, current app, screenshot) → Logcat → MCP server on/off with
-Claude Code connect. Must run with `./gradlew :desktop:run`.
+Loopback HTTP server on `127.0.0.1` protected by a generated bearer token. Runs inside the GUI or headlessly with `--mcp` (hands off automatically when the GUI opens). One-click setup supports:
+
+- Claude Code
+- Antigravity
+- Cursor
+- VS Code
+- Gemini CLI
+- Codex
+- Windsurf
+
+| Group | Tools |
+| --- | --- |
+| Devices & settings | `list_devices`, `get_device_state`, `set_device_settings` |
+| Apps & data | `list_apps`, `open_app`, `manage_app`, `list_permissions`, `set_permission`, `logcat`, `read_preferences`, `query_database` |
+| Screen & input | `screenshot`, `get_ui`, `accessibility_audit`, `tap`, `swipe`, `type_text`, `press_key` |
+| Diagnostics & helper | `get_work_jobs`, `get_last_crash`, `release_ui_agent` |
+
+## Agent settings & diagnostics
+
+- All app settings live under `~/.androidworld` (`%USERPROFILE%\.androidworld` on Windows) and can be exported or imported as one JSON file: see [docs/agent-settings.md](docs/agent-settings.md).
+- Diagnostics are opt-in under Settings > Support & Diagnostics and stay local until you submit a GitHub issue.
+- Single-instance lock keeps one running desktop or headless MCP process per user profile.
+- System tray icon includes a quick flyout showing MCP and recording status.
