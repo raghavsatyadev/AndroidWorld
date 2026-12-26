@@ -1,7 +1,9 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.inspector
 
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,10 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.UnfoldLess
+import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -42,6 +46,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutInspectorState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
+import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 @Composable
 fun NodeTreePane(
@@ -61,7 +66,14 @@ fun NodeTreePane(
         val selectedId = state.selectedNodeId ?: return@LaunchedEffect
         val index = state.rows.indexOfFirst { it.node.id == selectedId }
         if (index >= 0) {
-            listState.animateScrollToItem(index)
+            val layoutInfo = listState.layoutInfo
+            val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+            val fullyVisible = visibleItem != null &&
+                visibleItem.offset >= layoutInfo.viewportStartOffset &&
+                visibleItem.offset + visibleItem.size <= layoutInfo.viewportEndOffset
+            if (!fullyVisible) {
+                listState.animateScrollToItem(index)
+            }
         }
     }
 
@@ -74,16 +86,21 @@ fun NodeTreePane(
                 text = "Hierarchy",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(
-                onClick = onExpandAll,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            ) { Text("Expand all", maxLines = 1, softWrap = false) }
-            TextButton(
-                onClick = onCollapseAll,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            ) { Text("Collapse all", maxLines = 1, softWrap = false) }
+            IconTooltip("Expand all") {
+                IconButton(onClick = onExpandAll) {
+                    Icon(Icons.Filled.UnfoldMore, contentDescription = "Expand all")
+                }
+            }
+            IconTooltip("Collapse all") {
+                IconButton(onClick = onCollapseAll) {
+                    Icon(Icons.Filled.UnfoldLess, contentDescription = "Collapse all")
+                }
+            }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -91,11 +108,12 @@ fun NodeTreePane(
             // deepest row's indent never takes more than half the width.
             val deepest = state.rows.maxOfOrNull { it.depth } ?: 0
             val indentStep = if (deepest == 0) 14.dp else minOf(14.dp, maxWidth * 0.5f / deepest)
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-            ) {
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 6.dp, top = 4.dp, end = 14.dp, bottom = 4.dp),
+                ) {
                 items(state.rows, key = { it.node.id }) { row ->
                     val selected = row.node.id == state.selectedNodeId
                     val hasFinding = row.node.id in findingNodeIds
@@ -135,15 +153,17 @@ fun NodeTreePane(
                             Spacer(Modifier.size(30.dp))
                         }
 
-                        if (hasFinding) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.error),
-                            )
-                        } else {
-                            Spacer(Modifier.width(4.dp))
+                        Box(
+                            modifier = Modifier.width(14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (hasFinding) {
+                                Box(
+                                    modifier = Modifier.size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.error),
+                                )
+                            }
                         }
 
                         val shortName = row.node.shortClassName.ifEmpty { "View" }
@@ -171,6 +191,11 @@ fun NodeTreePane(
                         )
                     }
                 }
+                }
+                VerticalScrollbar(
+                    adapter = rememberScrollbarAdapter(listState),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
+                )
             }
         }
     }

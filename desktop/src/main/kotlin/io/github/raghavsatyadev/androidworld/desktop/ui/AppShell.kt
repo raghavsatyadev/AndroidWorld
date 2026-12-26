@@ -3,6 +3,7 @@ package io.github.raghavsatyadev.androidworld.desktop.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -53,7 +55,6 @@ import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
@@ -208,7 +209,7 @@ fun AppShellContent(
               IconTooltip("Settings") {
                 IconButton(
                   onClick = { onOpenArea(Area.Settings) },
-                  modifier = Modifier.padding(start = 4.dp).desktopHover(CircleShape),
+                  modifier = Modifier.padding(start = 4.dp),
                 ) {
                   Icon(
                     imageVector =
@@ -294,7 +295,8 @@ private fun AppShellPreview(dark: Boolean, location: Location) {
 private fun SectionTabs(location: Location, onSelect: (Section) -> Unit) {
   val sections = location.area.sections
   Row(
-    Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+    Modifier.horizontalScroll(rememberScrollState())
+      .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
   ) {
     sections.forEachIndexed { index, section ->

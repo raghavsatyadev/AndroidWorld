@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Refresh
@@ -28,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -117,13 +120,21 @@ fun LayoutInspectorScreenContent(
             }
 
             Row(
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .toggleable(
+                        value = state.highlightIssues,
+                        role = Role.Switch,
+                        onValueChange = onHighlightIssuesChange,
+                    )
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Highlight issues", style = MaterialTheme.typography.labelLarge)
                 Switch(
                     checked = state.highlightIssues,
-                    onCheckedChange = onHighlightIssuesChange,
+                    onCheckedChange = null,
                 )
             }
 

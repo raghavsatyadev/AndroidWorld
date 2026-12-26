@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
 import io.github.raghavsatyadev.androidworld.core.domain.settings.SettingsState
@@ -128,8 +132,14 @@ internal fun SupportDiagnosticsCardContent() {
 
 @Composable
 internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
+  Row(
+    modifier = Modifier.fillMaxWidth()
+      .clip(MaterialTheme.shapes.small)
+      .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+      .padding(vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     Text(label, Modifier.weight(1f))
-    Switch(checked = checked, onCheckedChange = onChange)
+    Switch(checked = checked, onCheckedChange = null)
   }
 }

@@ -52,7 +52,6 @@ import io.github.raghavsatyadev.androidworld.core.domain.devicefacts.DeviceFacts
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
 import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.HowToInstallLink
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
@@ -138,7 +137,6 @@ internal fun ActiveDeviceHeroCard(
           IconTooltip("Copy device report") {
             IconButton(
               onClick = { onFactsIntent(DeviceFactsIntent.CopyReport) },
-              modifier = Modifier.desktopHover(CircleShape),
             ) {
               Icon(Icons.Outlined.ContentCopy, "Copy report", tint = scheme.onSurfaceVariant)
             }
@@ -150,7 +148,6 @@ internal fun ActiveDeviceHeroCard(
               onRefreshDevices()
               if (snapshot != null) onFactsIntent(DeviceFactsIntent.Refresh)
             },
-            modifier = Modifier.desktopHover(CircleShape),
           ) {
             Icon(Icons.Outlined.Refresh, "Refresh", tint = scheme.onSurfaceVariant)
           }

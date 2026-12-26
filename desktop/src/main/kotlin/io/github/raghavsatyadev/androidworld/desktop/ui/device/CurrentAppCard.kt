@@ -52,7 +52,6 @@ import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 
 @Composable
@@ -85,7 +84,7 @@ fun CurrentAppCardContent(
         trailing = {
             StableBusySlot(busy = state.refreshing || state.busy != null) {
                 IconTooltip("Refresh current app") {
-                    IconButton(onClick = onRefresh, modifier = Modifier.desktopHover(CircleShape)) {
+                    IconButton(onClick = onRefresh) {
                         Icon(Icons.Outlined.Refresh, "Refresh current app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

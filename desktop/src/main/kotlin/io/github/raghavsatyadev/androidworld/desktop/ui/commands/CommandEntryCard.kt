@@ -2,7 +2,6 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.commands
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,7 +69,7 @@ internal fun CommandEntryCard(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
-        Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+        Column {
             EntryHeader(entry, open) { onIntent(CommandBrowserIntent.Open(if (open) null else entry.id)) }
             AnimatedVisibility(open, enter = reveal(), exit = conceal()) {
                 EntryBody(entry, state, onIntent)
@@ -165,7 +164,6 @@ private fun CurrentValueRow(current: CurrentValue?, canRead: Boolean, onRefresh:
             IconButton(
                 onClick = onRefresh,
                 enabled = canRead && current != CurrentValue.Reading,
-                modifier = Modifier.desktopHover(CircleShape),
             ) { Icon(Icons.Outlined.Refresh, "Read again") }
         }
     }

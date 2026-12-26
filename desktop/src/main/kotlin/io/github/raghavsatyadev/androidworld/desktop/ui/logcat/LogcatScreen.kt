@@ -2,11 +2,18 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.logcat
 
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +21,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.WrapText
@@ -39,10 +48,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -122,6 +137,35 @@ fun LogcatScreenContent(
     onIntent: (LogcatControlsIntent) -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val horizontalScrollState = rememberScrollState()
+    val latestFollow by rememberUpdatedState(state.follow)
+    val latestOnIntent by rememberUpdatedState(onIntent)
+    val scrollAwayConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (latestFollow && source == NestedScrollSource.UserInput && available.y > 0f) {
+                    latestOnIntent(LogcatControlsIntent.ManualScrollAway)
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    val scrollbarInteractionSource = remember { MutableInteractionSource() }
+    val scrollbarDragged by scrollbarInteractionSource.collectIsDraggedAsState()
+    LaunchedEffect(scrollbarDragged) {
+        if (!scrollbarDragged) return@LaunchedEffect
+        var prevIndex = listState.firstVisibleItemIndex
+        var prevOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                val movedUp = index < prevIndex || (index == prevIndex && offset < prevOffset)
+                if (movedUp && latestFollow) {
+                    latestOnIntent(LogcatControlsIntent.ManualScrollAway)
+                }
+                prevIndex = index
+                prevOffset = offset
+            }
+    }
     LaunchedEffect(rows.lastOrNull()?.sequence, state.follow) {
         if (state.follow && rows.isNotEmpty()) listState.scrollToItem(rows.lastIndex)
     }
@@ -172,13 +216,23 @@ fun LogcatScreenContent(
             } else if (rows.isEmpty()) {
                 EmptyState("Waiting for log lines…", loading = true)
             } else {
-                SelectionContainer {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().padding(8.dp),
-                    ) {
-                        items(rows, key = { it.sequence }) { LogRow(it, state.wrap) }
+                Box(Modifier.fillMaxSize()) {
+                    SelectionContainer {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize()
+                                .nestedScroll(scrollAwayConnection)
+                                .let { if (!state.wrap) it.horizontalScroll(horizontalScrollState) else it },
+                            contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
+                        ) {
+                            items(rows, key = { it.sequence }) { LogRow(it, state.wrap) }
+                        }
                     }
+                    VerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(listState),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
+                        interactionSource = scrollbarInteractionSource,
+                    )
                 }
             }
         }
@@ -314,6 +368,7 @@ private fun Toolbar(
 @Composable
 private fun LogRow(item: SequencedLogcatEntry, wrap: Boolean) {
     val style = MonoCodeStyle.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    val rowModifier = if (wrap) Modifier.fillMaxWidth() else Modifier
     when (val e = item.entry) {
         is LogcatEntry.Record -> {
             val r = e.record
@@ -324,10 +379,18 @@ private fun LogRow(item: SequencedLogcatEntry, wrap: Boolean) {
                 append(r.severity.name.first()).append("  ").append(r.tag.value).append(": ").append(r.message.value)
                 e.continuationLines.forEach { append('\n').append(it) }
             }
-            Text(text, style = style, color = severityColor(r.severity), softWrap = wrap, maxLines = if (wrap) Int.MAX_VALUE else 1 + e.continuationLines.size, overflow = TextOverflow.Clip, modifier = Modifier.fillMaxWidth())
+            Text(
+                text,
+                style = style,
+                color = severityColor(r.severity),
+                softWrap = wrap,
+                maxLines = if (wrap) Int.MAX_VALUE else 1 + e.continuationLines.size,
+                overflow = TextOverflow.Clip,
+                modifier = rowModifier,
+            )
         }
-        is LogcatEntry.DaemonMarker -> Text(e.raw, style = style, color = MaterialTheme.colorScheme.tertiary)
-        is LogcatEntry.Malformed -> Text(e.raw, style = style, color = MaterialTheme.colorScheme.outline)
+        is LogcatEntry.DaemonMarker -> Text(e.raw, style = style, color = MaterialTheme.colorScheme.tertiary, softWrap = wrap, modifier = rowModifier)
+        is LogcatEntry.Malformed -> Text(e.raw, style = style, color = MaterialTheme.colorScheme.outline, softWrap = wrap, modifier = rowModifier)
     }
 }
 

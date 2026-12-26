@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.theme
 
+import androidx.compose.foundation.LocalScrollbarStyle
+import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -20,9 +22,17 @@ private val AppShapes = Shapes(
 fun AndroidWorldTheme(dark: Boolean, content: @Composable () -> Unit) {
     val isDark = dark
     val semantics = if (isDark) DarkSemanticColors else LightSemanticColors
-    CompositionLocalProvider(LocalSemanticColors provides semantics) {
+    val colorScheme = if (isDark) BrandDarkScheme else BrandLightScheme
+    val scrollbarStyle = defaultScrollbarStyle().copy(
+        unhoverColor = colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+        hoverColor = colorScheme.onSurfaceVariant.copy(alpha = 0.56f),
+    )
+    CompositionLocalProvider(
+        LocalSemanticColors provides semantics,
+        LocalScrollbarStyle provides scrollbarStyle,
+    ) {
         MaterialExpressiveTheme(
-            colorScheme = if (isDark) BrandDarkScheme else BrandLightScheme,
+            colorScheme = colorScheme,
             typography = appTypography(isDark),
             shapes = AppShapes,
             motionScheme = MotionScheme.expressive(),

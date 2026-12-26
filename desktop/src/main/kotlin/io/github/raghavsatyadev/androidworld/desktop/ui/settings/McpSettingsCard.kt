@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Key
@@ -41,7 +40,6 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 
 /** Stateless MCP server configuration and status card. */
@@ -95,7 +93,7 @@ fun McpSettingsCardContent(
                     modifier = Modifier.weight(1f),
                 )
                 IconTooltip("Copy URL") {
-                    IconButton(onClick = onCopyUrl, modifier = Modifier.desktopHover(CircleShape)) {
+                    IconButton(onClick = onCopyUrl) {
                         Icon(Icons.Filled.ContentCopy, "Copy URL")
                     }
                 }
@@ -119,7 +117,7 @@ fun McpSettingsCardContent(
             )
             OutlinedButton(onClick = onToggleShowToken) { Text(if (showToken) "Hide" else "Show") }
             IconTooltip("Copy token") {
-                IconButton(onClick = onCopyToken, modifier = Modifier.desktopHover(CircleShape)) {
+                IconButton(onClick = onCopyToken) {
                     Icon(Icons.Filled.ContentCopy, "Copy token")
                 }
             }

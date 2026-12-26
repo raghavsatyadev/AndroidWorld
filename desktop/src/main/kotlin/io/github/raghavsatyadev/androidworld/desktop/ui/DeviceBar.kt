@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -45,7 +44,6 @@ import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBa
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionKind
 import io.github.raghavsatyadev.androidworld.core.domain.device.DeviceConnectionState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AndroidWorldTheme
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 
@@ -126,14 +124,12 @@ fun DeviceBarContent(state: DeviceBarViewState, onIntent: (DeviceBarIntent) -> U
         IconTooltip("Pair device over Wi-Fi") {
             IconButton(
                 onClick = { onIntent(DeviceBarIntent.RequestPairOverWifi) },
-                modifier = Modifier.desktopHover(CircleShape),
             ) { Icon(Icons.Filled.Wifi, "Pair device over Wi-Fi") }
         }
         StableBusySlot(busy = state.isRefreshing) {
             IconTooltip("Refresh devices") {
                 IconButton(
                     onClick = { onIntent(DeviceBarIntent.Refresh) },
-                    modifier = Modifier.desktopHover(CircleShape),
                 ) { Icon(Icons.Filled.Refresh, "Refresh devices") }
             }
         }

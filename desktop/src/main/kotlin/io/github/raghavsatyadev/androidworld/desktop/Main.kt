@@ -145,6 +145,7 @@ fun main(args: Array<String>) {
             icon = appIcon,
             state = rememberWindowState(size = DpSize(1280.dp, 840.dp)),
         ) {
+            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(960, 640) }
             LaunchedEffect(Unit) { window.coverFractionalEdge() }
             LaunchedEffect(Unit) {
                 // First frame with the real content composed, measured from JVM start (once per launch).
