@@ -1,5 +1,12 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
+import androidx.compose.foundation.HorizontalScrollbar
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.animation.AnimatedVisibility
@@ -106,7 +113,7 @@ fun DatabaseEditor(db: DatabaseEditorState, deviceDisconnected: Boolean = false,
             when {
                 db.table == null -> EmptyState("Pick a table to see its rows")
                 page == null -> EmptyState("Reading ${db.table}…", loading = true)
-                else -> Grid(page, editable = page.rowIds != null) { rowIndex, column, value ->
+                else -> Grid(page, editable = page.rowIds != null, modifier = Modifier.fillMaxSize()) { rowIndex, column, value ->
                     edit = CellEdit(rowIndex, column, if (value is SqlValue.Null) "" else value.display, value is SqlValue.Null)
                 }
             }
@@ -145,29 +152,43 @@ private fun SqlBox(result: SqlResult?, onIntent: (AppDetailsIntent) -> Unit) {
 }
 
 @Composable
-private fun Grid(rows: SqlRows, editable: Boolean, onCell: (Int, String, SqlValue) -> Unit) {
+private fun Grid(rows: SqlRows, editable: Boolean, modifier: Modifier = Modifier, onCell: (Int, String, SqlValue) -> Unit) {
     val scroll: ScrollState = rememberScrollState()
-    Column(Modifier.horizontalScroll(scroll)) {
-        Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            rows.columns.forEach { Cell(it, bold = true) }
-        }
-        HorizontalDivider(Modifier.width(CELL_WIDTH * rows.columns.size))
-        LazyColumn {
-            itemsIndexed(rows.rows) { index, row ->
-                Row {
-                    row.forEachIndexed { c, value ->
-                        val column = rows.columns[c]
-                        Cell(
-                            value.display,
-                            muted = value is SqlValue.Null || value is SqlValue.Blob,
-                            modifier = if (editable && value !is SqlValue.Blob) {
-                                Modifier.clickable(role = Role.Button, onClickLabel = "Edit $column") { onCell(index, column, value) }
-                            } else Modifier,
-                        )
-                    }
-                }
-                HorizontalDivider(Modifier.width(CELL_WIDTH * rows.columns.size), color = MaterialTheme.colorScheme.outlineVariant)
+    val list = rememberLazyListState()
+    Box(modifier) {
+        Column(Modifier.padding(end = 14.dp, bottom = 12.dp).horizontalScroll(scroll)) {
+            Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                rows.columns.forEach { Cell(it, bold = true) }
             }
+            HorizontalDivider(Modifier.width(CELL_WIDTH * rows.columns.size))
+            LazyColumn(state = list) {
+                itemsIndexed(rows.rows) { index, row ->
+                    Row {
+                        row.forEachIndexed { c, value ->
+                            val column = rows.columns[c]
+                            Cell(
+                                value.display,
+                                muted = value is SqlValue.Null || value is SqlValue.Blob,
+                                modifier = if (editable && value !is SqlValue.Blob) {
+                                    Modifier.clickable(role = Role.Button, onClickLabel = "Edit $column") { onCell(index, column, value) }
+                                } else Modifier,
+                            )
+                        }
+                    }
+                    HorizontalDivider(Modifier.width(CELL_WIDTH * rows.columns.size), color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+        // Matches the table, so a short SQL result doesn't stretch to its height limit.
+        Box(Modifier.matchParentSize()) {
+            VerticalScrollbar(
+                adapter = rememberScrollbarAdapter(list),
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp, top = 4.dp, bottom = 14.dp),
+            )
+            HorizontalScrollbar(
+                adapter = rememberScrollbarAdapter(scroll),
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 4.dp, end = 14.dp, bottom = 2.dp),
+            )
         }
     }
 }
@@ -217,8 +238,14 @@ private fun CellDialog(initial: CellEdit, onDismiss: () -> Unit, onDone: (CellEd
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(edit.value, { edit = edit.copy(value = it, isNull = false) }, enabled = !edit.isNull, modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(edit.isNull, { edit = edit.copy(isNull = it) })
+                Row(
+                    Modifier.clip(MaterialTheme.shapes.small)
+                        .toggleable(value = edit.isNull, role = Role.Checkbox, onValueChange = { edit = edit.copy(isNull = it) })
+                        .heightIn(min = 48.dp)
+                        .padding(end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(edit.isNull, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
                     Text("NULL")
                 }
             }

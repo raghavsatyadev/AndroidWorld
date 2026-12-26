@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Memory
@@ -35,6 +36,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
@@ -80,9 +82,12 @@ fun PropertiesScreenContent(state: PropertiesState, onIntent: (PropertiesIntent)
         if (state.loading && state.properties.isEmpty()) {
             EmptyState("Reading properties", loading = true)
         } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(state.shown, key = { it.name }) { prop ->
-                    KeyValueRow(prop.name, prop.value, state.lockReason(prop.name), selected = false, onClick = { editing = PropEdit(prop.name, prop.value) })
+            val listState = rememberLazyListState()
+            ScrollbarBox(listState, Modifier.weight(1f)) { contentModifier ->
+                LazyColumn(state = listState, modifier = contentModifier, contentPadding = PaddingValues(vertical = 4.dp)) {
+                    items(state.shown, key = { it.name }) { prop ->
+                        KeyValueRow(prop.name, prop.value, state.lockReason(prop.name), selected = false, onClick = { editing = PropEdit(prop.name, prop.value) })
+                    }
                 }
             }
         }

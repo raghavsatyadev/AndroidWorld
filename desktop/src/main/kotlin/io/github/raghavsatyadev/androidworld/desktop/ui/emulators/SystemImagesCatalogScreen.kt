@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.emulators
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -50,6 +55,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImageServices
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImages
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
@@ -144,6 +150,9 @@ fun SystemImagesCatalogScreen(
         targetFilter != null ||
         abiFilter != null
 
+    val screenFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { screenFocus.requestFocus() }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -155,6 +164,8 @@ fun SystemImagesCatalogScreen(
                     false
                 }
             }
+            .focusRequester(screenFocus)
+            .focusable()
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -230,34 +241,38 @@ fun SystemImagesCatalogScreen(
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(filtered, key = { it.path }) { image ->
-                    SystemImageRow(
-                        image = image,
-                        hostAbis = state.hostAbis,
-                        showInstalledBadge = true,
-                    ) {
-                        if (image.installed) {
-                            IconTooltip("Delete system image") {
-                                IconButton(
-                                    onClick = { onIntent(SystemImagesIntent.Remove(image)) },
+            val listState = rememberLazyListState()
+            ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
+                LazyColumn(
+                    state = listState,
+                    modifier = contentModifier,
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(filtered, key = { it.path }) { image ->
+                        SystemImageRow(
+                            image = image,
+                            hostAbis = state.hostAbis,
+                            showInstalledBadge = true,
+                        ) {
+                            if (image.installed) {
+                                IconTooltip("Delete system image") {
+                                    IconButton(
+                                        onClick = { onIntent(SystemImagesIntent.Remove(image)) },
+                                        enabled = state.task == null,
+                                    ) {
+                                        Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                                    }
+                                }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = { onIntent(SystemImagesIntent.Install(image)) },
                                     enabled = state.task == null,
                                 ) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Install")
                                 }
-                            }
-                        } else {
-                            FilledTonalButton(
-                                onClick = { onIntent(SystemImagesIntent.Install(image)) },
-                                enabled = state.task == null,
-                            ) {
-                                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Install")
                             }
                         }
                     }

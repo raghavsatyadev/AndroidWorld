@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.animation.AnimatedVisibility
@@ -84,11 +86,16 @@ fun PrefsEditor(prefs: PrefsEditorState, deviceDisconnected: Boolean = false, on
                 TextButton(onClick = { onIntent(AppDetailsIntent.OpenPrefs(prefs.fileName)) }) { Text("Retry") }
             }
             prefs.entries.isEmpty() -> EmptyState("This file has no entries")
-            else -> LazyColumn(contentPadding = PaddingValues(8.dp)) {
-                items(prefs.entries, key = { it.key }) { entry ->
-                    PrefRow(entry, Modifier.animateItem(), onEdit = {
-                        draft = PrefDraft(entry.key, entry.key, entry.value.type ?: PrefType.Text, entry.value.display)
-                    }, onRemove = { onIntent(AppDetailsIntent.RemovePref(entry.key)) })
+            else -> {
+                val listState = rememberLazyListState()
+                ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
+                    LazyColumn(state = listState, modifier = contentModifier, contentPadding = PaddingValues(8.dp)) {
+                        items(prefs.entries, key = { it.key }) { entry ->
+                            PrefRow(entry, Modifier.animateItem(), onEdit = {
+                                draft = PrefDraft(entry.key, entry.key, entry.value.type ?: PrefType.Text, entry.value.display)
+                            }, onRemove = { onIntent(AppDetailsIntent.RemovePref(entry.key)) })
+                        }
+                    }
                 }
             }
         }

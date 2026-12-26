@@ -1,5 +1,10 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.content
 
+import androidx.compose.foundation.HorizontalScrollbar
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollbarAdapter
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.foundation.horizontalScroll
@@ -178,14 +183,25 @@ private fun Table(state: ContentViewerState) {
     LaunchedEffect(state.table, state.search) { list.scrollToItem(0) }
     val headers = state.data.headers
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            TableRow(headers, headers, header = true)
-            HorizontalDivider(Modifier.width(headers.sumOf { columnWidth(it).value.toDouble() }.toFloat().dp + 24.dp))
-            SelectionContainer {
-                LazyColumn(state = list, contentPadding = PaddingValues(bottom = 8.dp)) {
-                    items(state.visible) { index -> TableRow(headers, state.data.rows[index], header = false) }
+        val across = rememberScrollState()
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.padding(end = 14.dp, bottom = 12.dp).horizontalScroll(across).padding(top = 8.dp)) {
+                TableRow(headers, headers, header = true)
+                HorizontalDivider(Modifier.width(headers.sumOf { columnWidth(it).value.toDouble() }.toFloat().dp + 24.dp))
+                SelectionContainer {
+                    LazyColumn(state = list, contentPadding = PaddingValues(bottom = 8.dp)) {
+                        items(state.visible) { index -> TableRow(headers, state.data.rows[index], header = false) }
+                    }
                 }
             }
+            VerticalScrollbar(
+                adapter = rememberScrollbarAdapter(list),
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp, top = 4.dp, bottom = 14.dp),
+            )
+            HorizontalScrollbar(
+                adapter = rememberScrollbarAdapter(across),
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 4.dp, end = 14.dp, bottom = 2.dp),
+            )
         }
     }
 }

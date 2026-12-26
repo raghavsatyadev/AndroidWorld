@@ -3,6 +3,7 @@ package io.github.raghavsatyadev.androidworld.desktop.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,6 +65,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Area
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Location
 import io.github.raghavsatyadev.appkit.components.IconTooltip
+import io.github.raghavsatyadev.appkit.motion.animationsEnabled
 
 private val CollapsedRailWidth = 84.dp
 private val ExpandedRailWidth = 204.dp
@@ -79,7 +81,7 @@ internal fun AppRail(location: Location, mcpRunning: Boolean, onOpenArea: (Area)
     var expanded by rememberSaveable { mutableStateOf(false) }
     val railWidth by animateDpAsState(
         targetValue = if (expanded) ExpandedRailWidth else CollapsedRailWidth,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = if (animationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
         label = "railWidth",
     )
 

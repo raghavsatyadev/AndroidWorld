@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
@@ -36,15 +37,18 @@ import io.github.raghavsatyadev.androidworld.core.application.display.valueOrNul
 /** A scrolling column of cards, capped to a readable width. */
 @Composable
 internal fun ControlsPage(content: @Composable ColumnScope.() -> Unit) {
-    Box(
-        Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-    ) {
-        Column(
-            Modifier.widthIn(max = 960.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) { content() }
+    val scroll = rememberScrollState()
+    ScrollbarBox(scroll, Modifier.fillMaxSize()) { contentModifier ->
+        Box(
+            contentModifier
+                .verticalScroll(scroll)
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+        ) {
+            Column(
+                Modifier.widthIn(max = 960.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) { content() }
+        }
     }
 }
 

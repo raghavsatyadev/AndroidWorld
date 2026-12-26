@@ -3,6 +3,7 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.inspector
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -52,6 +55,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutInspectorState
 import io.github.raghavsatyadev.appkit.components.IconTooltip
+import io.github.raghavsatyadev.appkit.motion.animationsEnabled
 
 @Composable
 fun NodeTreePane(
@@ -66,6 +70,9 @@ fun NodeTreePane(
         state.capture?.findings?.map { it.node.id }?.toSet().orEmpty()
     }
     val listState = rememberLazyListState()
+    // The list holds the keyboard focus, so a row that scrolls away or collapses can't drop it.
+    val treeFocus = remember { FocusRequester() }
+    val motionOn = animationsEnabled()
 
     LaunchedEffect(state.selectedNodeId) {
         val selectedId = state.selectedNodeId ?: return@LaunchedEffect
@@ -77,7 +84,7 @@ fun NodeTreePane(
                 visibleItem.offset >= layoutInfo.viewportStartOffset &&
                 visibleItem.offset + visibleItem.size <= layoutInfo.viewportEndOffset
             if (!fullyVisible) {
-                listState.animateScrollToItem(index)
+                if (motionOn) listState.animateScrollToItem(index) else listState.scrollToItem(index)
             }
         }
     }
@@ -169,7 +176,9 @@ fun NodeTreePane(
                                 }
                                 else -> false
                             }
-                        },
+                        }
+                        .focusRequester(treeFocus)
+                        .focusable(),
                     contentPadding = PaddingValues(start = 6.dp, top = 4.dp, end = 14.dp, bottom = 4.dp),
                 ) {
                 items(state.rows, key = { it.node.id }) { row ->
@@ -181,7 +190,11 @@ fun NodeTreePane(
                         modifier = Modifier.fillMaxWidth()
                             .clip(MaterialTheme.shapes.small)
                             .let { mod -> if (selected) mod.background(rowBg) else mod }
-                            .selectable(selected = selected, role = Role.Tab) { onSelect(row.node.id) }
+                            .focusProperties { canFocus = false }
+                            .selectable(selected = selected, role = Role.Tab) {
+                                treeFocus.requestFocus()
+                                onSelect(row.node.id)
+                            }
                             .padding(
                                 start = indentStep * row.depth,
                                 end = 8.dp,
@@ -198,7 +211,10 @@ fun NodeTreePane(
                                     .clickable(
                                         role = Role.Button,
                                         onClickLabel = if (row.expanded) "Collapse" else "Expand",
-                                    ) { onToggle(row.node.id) },
+                                    ) {
+                                        treeFocus.requestFocus()
+                                        onToggle(row.node.id)
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(

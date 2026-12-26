@@ -1,7 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.system
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.LoadingIndicator
@@ -28,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -44,7 +40,9 @@ import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.SystemService
 import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
+import io.github.raghavsatyadev.androidworld.desktop.ui.commands.DumpLines
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
 
@@ -127,8 +125,11 @@ private fun ServiceColumn(state: ServicesState, onIntent: (ServicesIntent) -> Un
             EmptyState("Listing services", loading = true)
             return@Column
         }
-        LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-            items(state.shown, key = { it.name }) { row -> ServiceItem(row, row.name == state.selected) { onIntent(ServicesIntent.Open(row.name)) } }
+        val listState = rememberLazyListState()
+        ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
+            LazyColumn(state = listState, modifier = contentModifier, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                items(state.shown, key = { it.name }) { row -> ServiceItem(row, row.name == state.selected) { onIntent(ServicesIntent.Open(row.name)) } }
+            }
         }
     }
 }
@@ -179,22 +180,7 @@ private fun ServiceDump(state: ServicesState, onIntent: (ServicesIntent) -> Unit
             when {
                 state.selected == null -> EmptyState("Choose a service on the left to see its dumpsys output.", icon = Icons.Filled.Storage)
                 state.dumping && state.lines.isEmpty() -> EmptyState("Dumping ${state.selected}", loading = true)
-                else -> DumpText(state)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DumpText(state: ServicesState) {
-    val list = rememberLazyListState()
-    LaunchedEffect(state.selected, state.search) { list.scrollToItem(0) }
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize()) {
-        SelectionContainer {
-            LazyColumn(state = list, modifier = Modifier.horizontalScroll(rememberScrollState()), contentPadding = PaddingValues(12.dp)) {
-                items(state.visible) { index ->
-                    Text(state.lines[index], fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, softWrap = false)
-                }
+                else -> DumpLines(state.lines, state.visible, state.selected, state.search)
             }
         }
     }

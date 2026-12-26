@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsIntent
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsState
@@ -84,18 +86,21 @@ fun StorageTab(state: AppDetailsState, onIntent: (AppDetailsIntent) -> Unit) {
 
 @Composable
 private fun FileList(state: AppDetailsState, access: FileAccessState.Available, onIntent: (AppDetailsIntent) -> Unit, modifier: Modifier) {
-    LazyColumn(modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        item {
-            Text(
-                "Access via ${access.access.label}", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp),
-            )
-        }
-        group("Shared preferences", state.sharedPrefsFiles, Icons.Outlined.Description, selected = state.prefs?.fileName.takeIf { state.database == null }) {
-            onIntent(AppDetailsIntent.OpenPrefs(it))
-        }
-        group("Databases", state.databaseFiles, Icons.Outlined.Storage, selected = state.database?.fileName) {
-            onIntent(AppDetailsIntent.OpenDatabase(it))
+    val listState = rememberLazyListState()
+    ScrollbarBox(listState, modifier) { contentModifier ->
+        LazyColumn(state = listState, modifier = contentModifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            item {
+                Text(
+                    "Access via ${access.access.label}", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp),
+                )
+            }
+            group("Shared preferences", state.sharedPrefsFiles, Icons.Outlined.Description, selected = state.prefs?.fileName.takeIf { state.database == null }) {
+                onIntent(AppDetailsIntent.OpenPrefs(it))
+            }
+            group("Databases", state.databaseFiles, Icons.Outlined.Storage, selected = state.database?.fileName) {
+                onIntent(AppDetailsIntent.OpenDatabase(it))
+            }
         }
     }
 }

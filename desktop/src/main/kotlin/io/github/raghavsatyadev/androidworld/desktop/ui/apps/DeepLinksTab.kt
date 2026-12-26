@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsIntent
@@ -73,24 +75,27 @@ fun DeepLinksTab(state: AppDetailsState, onIntent: (AppDetailsIntent) -> Unit) {
         }
         else -> {
             val variants = remember(analysis) { analysis.catalog.targets.flatMap(DeepLinkVariants::expand) }
-            LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${countLabel(variants.size, "link")} in ${countLabel(analysis.catalog.targets.size, "activity", "activities")}" + if (analysis.fromCache) " · cached" else "",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        StableBusySlot(busy = state.deepLinksLoading) {
-                            Hint("Analyze again") { IconButton(onClick = { onIntent(AppDetailsIntent.AnalyzeDeepLinks) }) { Icon(Icons.Filled.Refresh, "Analyze again") } }
+            val listState = rememberLazyListState()
+            ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
+                LazyColumn(state = listState, modifier = contentModifier, contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${countLabel(variants.size, "link")} in ${countLabel(analysis.catalog.targets.size, "activity", "activities")}" + if (analysis.fromCache) " · cached" else "",
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StableBusySlot(busy = state.deepLinksLoading) {
+                                Hint("Analyze again") { IconButton(onClick = { onIntent(AppDetailsIntent.AnalyzeDeepLinks) }) { Icon(Icons.Filled.Refresh, "Analyze again") } }
+                            }
                         }
                     }
-                }
-                item { FreeformLink(onIntent, Modifier.fillMaxWidth()) }
-                if (analysis.verifications.isNotEmpty()) item { Verifications(analysis.verifications) }
-                if (variants.isEmpty()) item { Text("No intent filter takes a VIEW link.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                items(variants, key = { "${it.componentName}|${it.template}" }) { variant ->
-                    VariantCard(variant, onIntent, Modifier.animateItem())
+                    item { FreeformLink(onIntent, Modifier.fillMaxWidth()) }
+                    if (analysis.verifications.isNotEmpty()) item { Verifications(analysis.verifications) }
+                    if (variants.isEmpty()) item { Text("No intent filter takes a VIEW link.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    items(variants, key = { "${it.componentName}|${it.template}" }) { variant ->
+                        VariantCard(variant, onIntent, Modifier.animateItem())
+                    }
                 }
             }
         }

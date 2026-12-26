@@ -4,8 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -25,6 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
@@ -139,8 +143,14 @@ private fun LinkForm(state: DeepLinkLauncherState, onIntent: (DeepLinkLauncherIn
             singleLine = true,
             modifier = Modifier.width(320.dp),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(state.coldStart, { onIntent(DeepLinkLauncherIntent.SetColdStart(it)) })
+        Row(
+            Modifier.clip(MaterialTheme.shapes.small)
+                .toggleable(value = state.coldStart, role = Role.Checkbox) { onIntent(DeepLinkLauncherIntent.SetColdStart(it)) }
+                .heightIn(min = 48.dp)
+                .padding(end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(state.coldStart, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
             Text("Cold start (stop the app first)")
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {

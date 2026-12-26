@@ -2,6 +2,7 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.commands
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ import io.github.raghavsatyadev.androidworld.core.application.commands.CommandRu
 import io.github.raghavsatyadev.androidworld.core.application.commands.CurrentValue
 import io.github.raghavsatyadev.androidworld.core.domain.commands.CommandEntry
 import io.github.raghavsatyadev.androidworld.core.domain.commands.CommandRisk
+import io.github.raghavsatyadev.appkit.motion.animationsEnabled
 
 /** One catalog entry: a header that opens it, then its fields, current value, preview, Run and output. */
 @Composable
@@ -80,7 +82,10 @@ internal fun CommandEntryCard(
 
 @Composable
 private fun EntryHeader(entry: CommandEntry, open: Boolean, onToggle: () -> Unit) {
-    val turn by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec())
+    val turn by animateFloatAsState(
+        if (open) 180f else 0f,
+        if (animationsEnabled()) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+    )
     Row(
         Modifier.fillMaxWidth()
             .desktopHover(MaterialTheme.shapes.extraLarge)

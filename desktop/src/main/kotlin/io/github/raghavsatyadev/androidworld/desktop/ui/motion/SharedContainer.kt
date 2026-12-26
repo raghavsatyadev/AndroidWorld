@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import io.github.raghavsatyadev.appkit.motion.animationsEnabled
 
 private val LocalSharedScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
 private val LocalSharedVisibility = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
@@ -56,6 +57,7 @@ fun <S> ContainerSwitch(
 /** Marks one side of a container transform inside a [ContainerSwitch]; does nothing elsewhere. */
 @Composable
 fun Modifier.sharedContainer(key: String): Modifier {
+    if (!animationsEnabled()) return this
     val shared = LocalSharedScope.current ?: return this
     val visibility = LocalSharedVisibility.current ?: return this
     return with(shared) {

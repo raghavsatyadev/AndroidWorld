@@ -187,31 +187,31 @@ private fun DumpPane(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit, mod
             when {
                 service == null -> EmptyState("Choose a service on the left to see its dump.", icon = Icons.Filled.Storage)
                 state.dumping && state.lines.isEmpty() -> EmptyState("Dumping $service", loading = true)
-                else -> DumpLines(state)
+                else -> DumpLines(state.lines, state.visible, service, state.search)
             }
         }
     }
 }
 
 @Composable
-private fun DumpLines(state: DumpsysState) {
+internal fun DumpLines(lines: List<String>, visible: List<Int>, service: String?, search: String) {
     val list = rememberLazyListState()
     val horizontalScrollState = rememberScrollState()
     val rowStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val measuredMax = remember(state.lines, state.visible, rowStyle, density) {
-        if (state.visible.isEmpty()) 0.dp
+    val measuredMax = remember(lines, visible, rowStyle, density) {
+        if (visible.isEmpty()) 0.dp
         else {
-            val widestLine = state.visible.asSequence()
-                .mapNotNull { state.lines.getOrNull(it) }
+            val widestLine = visible.asSequence()
+                .mapNotNull { lines.getOrNull(it) }
                 .maxByOrNull(String::length)
                 .orEmpty()
             val widthPx = textMeasurer.measure(widestLine, style = rowStyle, softWrap = false, maxLines = 1).size.width
             with(density) { widthPx.toDp() } + 24.dp
         }
     }
-    LaunchedEffect(state.service, state.search) { list.scrollToItem(0) }
+    LaunchedEffect(service, search) { list.scrollToItem(0) }
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize()) {
         ScrollbarBox(list, Modifier.fillMaxSize()) { contentModifier ->
             BoxWithConstraints(contentModifier) {
@@ -223,9 +223,9 @@ private fun DumpLines(state: DumpsysState) {
                             .width(maxOf(maxWidth, measuredMax)),
                         contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 20.dp),
                     ) {
-                        items(state.visible) { index ->
+                        items(visible) { index ->
                             Text(
-                                state.lines[index],
+                                lines[index],
                                 style = rowStyle,
                                 softWrap = false,
                             )

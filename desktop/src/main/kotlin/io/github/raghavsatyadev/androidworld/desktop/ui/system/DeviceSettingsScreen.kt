@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Tune
@@ -36,6 +37,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.sysconfig.SettingsNames
 import io.github.raghavsatyadev.androidworld.desktop.di.SystemModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ChoiceGroup
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
@@ -78,9 +80,12 @@ fun DeviceSettingsScreenContent(state: DeviceSettingsState, onIntent: (DeviceSet
         if (state.loading && state.entries.isEmpty()) {
             EmptyState("Reading ${state.namespace.cli} settings", loading = true)
         } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(state.shown, key = { it.key }) { entry ->
-                    KeyValueRow(entry.key, entry.value, locked = null, selected = false, onClick = { editing = SettingEdit(entry.key, entry.value) })
+            val listState = rememberLazyListState()
+            ScrollbarBox(listState, Modifier.weight(1f)) { contentModifier ->
+                LazyColumn(state = listState, modifier = contentModifier, contentPadding = PaddingValues(vertical = 4.dp)) {
+                    items(state.shown, key = { it.key }) { entry ->
+                        KeyValueRow(entry.key, entry.value, locked = null, selected = false, onClick = { editing = SettingEdit(entry.key, entry.value) })
+                    }
                 }
             }
         }

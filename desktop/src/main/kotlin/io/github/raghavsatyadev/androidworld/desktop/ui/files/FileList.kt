@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Folder
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.domain.files.RemoteEntry
 import io.github.raghavsatyadev.androidworld.core.domain.files.RemoteEntryType
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 
 /** The folder's entries. Click selects one, the box adds to the selection, double-click or Enter opens, Space toggles selection. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -55,59 +57,62 @@ internal fun FileList(
 ) {
     BoxWithConstraints(modifier) {
         val showExtraColumns = maxWidth >= 800.dp
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(entries, key = { it.name }) { entry ->
-                val isSelected = entry.name in selected
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-                        .focusable()
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (event.key) {
-                                Key.Enter, Key.NumPadEnter -> {
-                                    onOpen(entry)
-                                    true
+        val listState = rememberLazyListState()
+        ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
+            LazyColumn(state = listState, modifier = contentModifier) {
+                items(entries, key = { it.name }) { entry ->
+                    val isSelected = entry.name in selected
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                            .focusable()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    Key.Enter, Key.NumPadEnter -> {
+                                        onOpen(entry)
+                                        true
+                                    }
+                                    Key.Spacebar -> {
+                                        onSelect(entry.name, true)
+                                        true
+                                    }
+                                    else -> false
                                 }
-                                Key.Spacebar -> {
-                                    onSelect(entry.name, true)
-                                    true
-                                }
-                                else -> false
                             }
-                        }
-                        .combinedClickable(
-                            role = Role.Button,
-                            onClickLabel = "Select ${entry.name}",
-                            onDoubleClick = { onOpen(entry) },
-                            onClick = { onSelect(entry.name, false) },
+                            .combinedClickable(
+                                role = Role.Button,
+                                onClickLabel = "Select ${entry.name}",
+                                onDoubleClick = { onOpen(entry) },
+                                onClick = { onSelect(entry.name, false) },
+                            )
+                            .semantics {
+                                this.selected = isSelected
+                                this.role = Role.Button
+                            }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = { onSelect(entry.name, true) },
+                            modifier = Modifier.semantics { contentDescription = "Select ${entry.name}" },
                         )
-                        .semantics {
-                            this.selected = isSelected
-                            this.role = Role.Button
+                        Icon(iconFor(entry), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            entry.name + (entry.linkTarget?.let { "  →  $it" } ?: ""),
+                            Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Meta(entry.size?.let(::humanSize).orEmpty(), 80)
+                        Meta(entry.modified, 140)
+                        if (showExtraColumns) {
+                            Meta(entry.permissions, 100, mono = true)
+                            Meta("${entry.owner}:${entry.group}", 150)
                         }
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = { onSelect(entry.name, true) },
-                        modifier = Modifier.semantics { contentDescription = "Select ${entry.name}" },
-                    )
-                    Icon(iconFor(entry), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(
-                        entry.name + (entry.linkTarget?.let { "  →  $it" } ?: ""),
-                        Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Meta(entry.size?.let(::humanSize).orEmpty(), 80)
-                    Meta(entry.modified, 140)
-                    if (showExtraColumns) {
-                        Meta(entry.permissions, 100, mono = true)
-                        Meta("${entry.owner}:${entry.group}", 150)
                     }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
             }
         }
     }
