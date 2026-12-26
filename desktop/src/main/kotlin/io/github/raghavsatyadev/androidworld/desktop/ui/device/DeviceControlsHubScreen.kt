@@ -54,6 +54,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.packages.AppInfo
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
@@ -111,45 +112,48 @@ fun DeviceControlsHubContent(
         return
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 840.dp
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    val scrollState = rememberScrollState()
+    ScrollbarBox(scrollState, Modifier.fillMaxSize()) { contentModifier ->
+        BoxWithConstraints(contentModifier) {
+            val wide = maxWidth >= 840.dp
             Column(
-                modifier = if (wide) Modifier.widthIn(max = 1320.dp).fillMaxWidth() else Modifier.widthIn(max = 680.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (wide) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                Column(
+                    modifier = if (wide) Modifier.widthIn(max = 1320.dp).fillMaxWidth() else Modifier.widthIn(max = 680.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (wide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top,
                         ) {
-                            CurrentAppCardContent(currentApp, onRefreshCurrentApp, onCurrentAppAction)
-                            CaptureCard(capture, onCaptureIntent)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                CurrentAppCardContent(currentApp, onRefreshCurrentApp, onCurrentAppAction)
+                                CaptureCard(capture, onCaptureIntent)
+                            }
+                            Column(
+                                modifier = Modifier.weight(1.06f),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                RemoteCardContent(remote, onPress = { onRemoteIntent(RemoteControlIntent.Press(it)) })
+                                KeyboardCardContent(remote, onRemoteIntent)
+                            }
                         }
-                        Column(
-                            modifier = Modifier.weight(1.06f),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            RemoteCardContent(remote, onPress = { onRemoteIntent(RemoteControlIntent.Press(it)) })
-                            KeyboardCardContent(remote, onRemoteIntent)
-                        }
+                    } else {
+                        CurrentAppCardContent(currentApp, onRefreshCurrentApp, onCurrentAppAction)
+                        RemoteCardContent(remote, onPress = { onRemoteIntent(RemoteControlIntent.Press(it)) })
+                        KeyboardCardContent(remote, onRemoteIntent)
+                        CaptureCard(capture, onCaptureIntent)
                     }
-                } else {
-                    CurrentAppCardContent(currentApp, onRefreshCurrentApp, onCurrentAppAction)
-                    RemoteCardContent(remote, onPress = { onRemoteIntent(RemoteControlIntent.Press(it)) })
-                    KeyboardCardContent(remote, onRemoteIntent)
-                    CaptureCard(capture, onCaptureIntent)
                 }
             }
         }

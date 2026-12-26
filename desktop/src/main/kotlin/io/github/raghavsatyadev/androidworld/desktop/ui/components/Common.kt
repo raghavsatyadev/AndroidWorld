@@ -1,21 +1,27 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -74,6 +80,46 @@ fun StableBusySlot(
 ) {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         if (busy) LoadingIndicator(Modifier.size(indicatorSize)) else idle()
+    }
+}
+
+/**
+ * Wraps vertically scrollable content with a docked desktop [VerticalScrollbar] and reserves
+ * trailing padding so the scrollbar never overlaps content or controls.
+ */
+@Composable
+fun ScrollbarBox(
+    scrollState: ScrollState,
+    modifier: Modifier = Modifier,
+    scrollbarEndPadding: Dp = 14.dp,
+    content: @Composable BoxScope.(Modifier) -> Unit,
+) {
+    Box(modifier) {
+        content(Modifier.fillMaxSize().padding(end = scrollbarEndPadding))
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(scrollState),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
+        )
+    }
+}
+
+/**
+ * Wraps a [androidx.compose.foundation.lazy.LazyColumn] with a docked desktop [VerticalScrollbar]
+ * and reserves trailing padding so the scrollbar never overlaps content or controls.
+ */
+@Composable
+fun ScrollbarBox(
+    listState: LazyListState,
+    modifier: Modifier = Modifier,
+    scrollbarEndPadding: Dp = 14.dp,
+    content: @Composable BoxScope.(Modifier) -> Unit,
+) {
+    Box(modifier) {
+        content(Modifier.fillMaxSize().padding(end = scrollbarEndPadding))
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(listState),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
+        )
     }
 }
 

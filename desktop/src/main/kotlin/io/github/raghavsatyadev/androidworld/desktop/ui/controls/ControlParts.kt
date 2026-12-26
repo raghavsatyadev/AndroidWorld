@@ -1,7 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.controls
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -25,8 +23,11 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
 import io.github.raghavsatyadev.androidworld.core.application.display.QuickToggleFieldState
@@ -66,16 +67,27 @@ internal fun FieldSwitch(
     enabled: Boolean = true,
 ) {
     val busy = field is QuickToggleFieldState.Loading || field is QuickToggleFieldState.Applying
-    Row(Modifier.fillMaxWidth().animateContentSize(), verticalAlignment = Alignment.CenterVertically) {
+    val checked = field.valueOrNull() == true
+    val interactive = enabled && !busy
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(
+                value = checked,
+                enabled = interactive,
+                role = Role.Switch,
+                onValueChange = onChange,
+            )
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             FieldError(field)
         }
-        AnimatedVisibility(busy, enter = reveal(), exit = conceal()) {
-            LoadingIndicator(Modifier.padding(end = 8.dp).size(24.dp))
-        }
-        Switch(checked = field.valueOrNull() == true, onCheckedChange = onChange, enabled = enabled && !busy)
+        StableBusySlot(busy = busy, size = 32.dp, indicatorSize = 24.dp) {}
+        Switch(checked = checked, onCheckedChange = null, enabled = interactive)
     }
 }
 

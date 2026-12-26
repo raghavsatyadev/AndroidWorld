@@ -3,11 +3,14 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.commands
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.HorizontalScrollbar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,9 +42,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,6 +55,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.text.countLabel
 import io.github.raghavsatyadev.androidworld.desktop.di.CommandsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ErrorText
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
@@ -133,21 +140,24 @@ private fun ServiceList(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit, 
             EmptyState("Listing services", loading = true)
             return@Column
         }
-        LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-            items(state.shownServices, key = { it }) { service ->
-                val selected = service == state.service
-                Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth().animateItem(),
-                ) {
-                    Text(
-                        service,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { onIntent(DumpsysIntent.Dump(service)) }.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
-                    )
+        val listState = rememberLazyListState()
+        ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
+            LazyColumn(state = listState, modifier = contentModifier, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                items(state.shownServices, key = { it }) { service ->
+                    val selected = service == state.service
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth().animateItem(),
+                    ) {
+                        Text(
+                            service,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable { onIntent(DumpsysIntent.Dump(service)) }.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -186,18 +196,46 @@ private fun DumpPane(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit, mod
 @Composable
 private fun DumpLines(state: DumpsysState) {
     val list = rememberLazyListState()
+    val horizontalScrollState = rememberScrollState()
+    val rowStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val measuredMax = remember(state.lines, state.visible, rowStyle, density) {
+        if (state.visible.isEmpty()) 0.dp
+        else {
+            val widestLine = state.visible.asSequence()
+                .mapNotNull { state.lines.getOrNull(it) }
+                .maxByOrNull(String::length)
+                .orEmpty()
+            val widthPx = textMeasurer.measure(widestLine, style = rowStyle, softWrap = false, maxLines = 1).size.width
+            with(density) { widthPx.toDp() } + 24.dp
+        }
+    }
     LaunchedEffect(state.service, state.search) { list.scrollToItem(0) }
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize()) {
-        SelectionContainer {
-            LazyColumn(state = list, modifier = Modifier.horizontalScroll(rememberScrollState()), contentPadding = PaddingValues(12.dp)) {
-                items(state.visible) { index ->
-                    Text(
-                        state.lines[index],
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall,
-                        softWrap = false,
-                    )
+        ScrollbarBox(list, Modifier.fillMaxSize()) { contentModifier ->
+            BoxWithConstraints(contentModifier) {
+                SelectionContainer {
+                    LazyColumn(
+                        state = list,
+                        modifier = Modifier.fillMaxHeight()
+                            .horizontalScroll(horizontalScrollState)
+                            .width(maxOf(maxWidth, measuredMax)),
+                        contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 20.dp),
+                    ) {
+                        items(state.visible) { index ->
+                            Text(
+                                state.lines[index],
+                                style = rowStyle,
+                                softWrap = false,
+                            )
+                        }
+                    }
                 }
+                HorizontalScrollbar(
+                    adapter = rememberScrollbarAdapter(horizontalScrollState),
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 2.dp),
+                )
             }
         }
     }

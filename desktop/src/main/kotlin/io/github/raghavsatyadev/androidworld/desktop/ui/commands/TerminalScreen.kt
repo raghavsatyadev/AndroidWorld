@@ -1,18 +1,23 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.commands
 
+import androidx.compose.foundation.HorizontalScrollbar
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ClearAll
@@ -29,7 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -39,7 +47,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +60,7 @@ import io.github.raghavsatyadev.androidworld.desktop.di.CommandsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.apps.Hint
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.MonoCodeStyle
 
@@ -128,23 +138,68 @@ private fun sampleTerminalState() = TerminalState(
     input = "pm list packages -3",
 )
 
+private fun terminalLineText(line: TerminalLine): String = when (line) {
+    is TerminalLine.Command -> if (line.prompt.isEmpty()) line.text else "${line.prompt} ${line.text}"
+    is TerminalLine.Output -> line.text
+    is TerminalLine.Notice -> line.text
+}
+
 @Composable
 private fun Scrollback(lines: List<TerminalLine>, modifier: Modifier) {
     val list = rememberLazyListState()
-    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem(lines.lastIndex) }
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
-        SelectionContainer {
-            LazyColumn(state = list, modifier = Modifier.horizontalScroll(rememberScrollState()), contentPadding = PaddingValues(12.dp)) {
-                items(lines) { line ->
-                    val (text, color) = when (line) {
-                        is TerminalLine.Command -> (if (line.prompt.isEmpty()) line.text else "${line.prompt} ${line.text}") to
-                            MaterialTheme.colorScheme.primary
-                        is TerminalLine.Output -> line.text to MaterialTheme.colorScheme.onSurface
-                        is TerminalLine.Notice -> line.text to
-                            if (line.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    Text(text, color = color, style = MonoCodeStyle.copy(fontSize = 12.sp), softWrap = false)
+    val horizontalScrollState = rememberScrollState()
+    val rowStyle = MonoCodeStyle.copy(fontSize = 12.sp)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val measuredMax = remember(lines, rowStyle, density) {
+        if (lines.isEmpty()) 0.dp
+        else {
+            val widestLine = lines.asSequence().map(::terminalLineText).maxByOrNull(String::length).orEmpty()
+            val widthPx = textMeasurer.measure(widestLine, style = rowStyle, softWrap = false, maxLines = 1).size.width
+            with(density) { widthPx.toDp() } + 24.dp
+        }
+    }
+    var stickyBottom by remember { mutableStateOf(true) }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress to list.canScrollForward }
+            .collect { (inProgress, canScrollForward) ->
+                if (inProgress) {
+                    stickyBottom = !canScrollForward
+                } else if (!canScrollForward) {
+                    stickyBottom = true
                 }
+            }
+    }
+    val lastLineIdentity = lines.lastOrNull()?.let { System.identityHashCode(it) }
+    LaunchedEffect(lines.size, lastLineIdentity) {
+        if (stickyBottom && lines.isNotEmpty()) list.scrollToItem(lines.lastIndex)
+    }
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+        ScrollbarBox(list, Modifier.fillMaxSize()) { contentModifier ->
+            BoxWithConstraints(contentModifier) {
+                SelectionContainer {
+                    LazyColumn(
+                        state = list,
+                        modifier = Modifier.fillMaxHeight()
+                            .horizontalScroll(horizontalScrollState)
+                            .width(maxOf(maxWidth, measuredMax)),
+                        contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 20.dp),
+                    ) {
+                        items(lines) { line ->
+                            val color = when (line) {
+                                is TerminalLine.Command -> MaterialTheme.colorScheme.primary
+                                is TerminalLine.Output -> MaterialTheme.colorScheme.onSurface
+                                is TerminalLine.Notice ->
+                                    if (line.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Text(terminalLineText(line), color = color, style = rowStyle, softWrap = false)
+                        }
+                    }
+                }
+                HorizontalScrollbar(
+                    adapter = rememberScrollbarAdapter(horizontalScrollState),
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 2.dp),
+                )
             }
         }
     }

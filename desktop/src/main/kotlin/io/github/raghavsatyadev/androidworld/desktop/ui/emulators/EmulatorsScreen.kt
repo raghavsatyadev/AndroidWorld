@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -39,6 +40,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.EmulatorsModule
@@ -139,8 +142,21 @@ private fun EmulatorsOverview(
             "Virtual devices",
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Without a window", style = MaterialTheme.typography.labelLarge)
-                    Switch(state.headless, { onIntent(EmulatorsIntent.SetHeadless(it)) })
+                    Row(
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.small)
+                            .toggleable(
+                                value = state.headless,
+                                role = Role.Switch,
+                                onValueChange = { onIntent(EmulatorsIntent.SetHeadless(it)) },
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Without a window", style = MaterialTheme.typography.labelLarge)
+                        Switch(checked = state.headless, onCheckedChange = null)
+                    }
                     RefreshButton { onIntent(EmulatorsIntent.Refresh) }
                 }
             },

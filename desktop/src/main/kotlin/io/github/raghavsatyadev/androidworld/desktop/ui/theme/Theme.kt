@@ -8,7 +8,34 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
+import com.sun.jna.Native
+import com.sun.jna.Platform
+import com.sun.jna.ptr.IntByReference
+import com.sun.jna.win32.StdCallLibrary
+import com.sun.jna.win32.W32APIOptions
+import io.github.raghavsatyadev.appkit.motion.LocalReduceMotion
+
+private const val SPI_GETCLIENTAREAANIMATION = 0x1042
+
+@Suppress("FunctionName")
+private interface User32Motion : StdCallLibrary {
+    fun SystemParametersInfo(action: Int, param: Int, value: IntByReference, flags: Int): Boolean
+
+    companion object {
+        val INSTANCE: User32Motion = Native.load("user32", User32Motion::class.java, W32APIOptions.DEFAULT_OPTIONS)
+    }
+}
+
+private fun isSystemReduceMotionEnabled(): Boolean {
+    if (!Platform.isWindows()) return false
+    return runCatching {
+        val enabled = IntByReference(1)
+        User32Motion.INSTANCE.SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, enabled, 0) && enabled.value == 0
+    }.getOrDefault(false)
+}
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
@@ -27,9 +54,12 @@ fun AndroidWorldTheme(dark: Boolean, content: @Composable () -> Unit) {
         unhoverColor = colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
         hoverColor = colorScheme.onSurfaceVariant.copy(alpha = 0.56f),
     )
+    val inPreview = LocalInspectionMode.current
+    val reduceMotion = remember(inPreview) { if (inPreview) false else isSystemReduceMotionEnabled() }
     CompositionLocalProvider(
         LocalSemanticColors provides semantics,
         LocalScrollbarStyle provides scrollbarStyle,
+        LocalReduceMotion provides reduceMotion,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,

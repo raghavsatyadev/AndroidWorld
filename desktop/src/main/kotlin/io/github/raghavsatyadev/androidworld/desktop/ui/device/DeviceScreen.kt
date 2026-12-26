@@ -68,6 +68,7 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Area
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Section
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.rememberMissingTool
@@ -152,44 +153,47 @@ fun DeviceScreenContent(
   onReplayOnboarding: () -> Unit,
   onCommandCopied: () -> Unit = {},
 ) {
-  Column(
-    modifier =
-      Modifier.fillMaxSize()
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 24.dp, vertical = 16.dp),
-    horizontalAlignment = Alignment.Start,
-  ) {
+  val scrollState = rememberScrollState()
+  ScrollbarBox(scrollState, Modifier.fillMaxSize()) { contentModifier ->
     Column(
-      modifier = Modifier.widthIn(max = 960.dp).fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(20.dp),
+      modifier =
+        contentModifier
+          .verticalScroll(scrollState)
+          .padding(horizontal = 24.dp, vertical = 16.dp),
+      horizontalAlignment = Alignment.Start,
     ) {
-      ActiveDeviceHeroCard(
-        facts = facts,
-        deviceBar = deviceBar,
-        mcpStatus = mcpStatus,
-        missingAdb = missingAdb,
-        onFactsIntent = onFactsIntent,
-        onRefreshDevices = onRefreshDevices,
-        onPairWifi = onPairWifi,
-        onOpenMirror = onOpenMirror,
-        onScreenshot = onScreenshot,
-        onMcpAction = onMcpAction,
-        onReplayOnboarding = onReplayOnboarding,
-        onCommandCopied = onCommandCopied,
-      )
+      Column(
+        modifier = Modifier.widthIn(max = 960.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+      ) {
+        ActiveDeviceHeroCard(
+          facts = facts,
+          deviceBar = deviceBar,
+          mcpStatus = mcpStatus,
+          missingAdb = missingAdb,
+          onFactsIntent = onFactsIntent,
+          onRefreshDevices = onRefreshDevices,
+          onPairWifi = onPairWifi,
+          onOpenMirror = onOpenMirror,
+          onScreenshot = onScreenshot,
+          onMcpAction = onMcpAction,
+          onReplayOnboarding = onReplayOnboarding,
+          onCommandCopied = onCommandCopied,
+        )
 
-      if (facts !is DeviceFactsViewState.NoDevice) {
-        QuietForegroundStrip(
-          currentApp = currentApp,
-          onAction = onCurrentAppAction,
-          onOpenRemote = { onOpenAreaSection(Area.Device, Section.Remote) },
+        if (facts !is DeviceFactsViewState.NoDevice) {
+          QuietForegroundStrip(
+            currentApp = currentApp,
+            onAction = onCurrentAppAction,
+            onOpenRemote = { onOpenAreaSection(Area.Device, Section.Remote) },
+          )
+        }
+
+        QuickLaunchStrip(
+          onOpenAreaSection = onOpenAreaSection,
+          onReplayOnboarding = onReplayOnboarding,
         )
       }
-
-      QuickLaunchStrip(
-        onOpenAreaSection = onOpenAreaSection,
-        onReplayOnboarding = onReplayOnboarding,
-      )
     }
   }
 }

@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PushPin
@@ -37,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsIntent
 import io.github.raghavsatyadev.androidworld.core.application.apps.AppsRow
@@ -84,19 +86,26 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
             state.isLoading && state.rows.isEmpty() -> EmptyState("Reading packages…", loading = true)
             state.isFilteredEmpty -> EmptyState("No app matches “${state.query}”", Icons.Filled.Search)
             state.isGenuinelyEmpty -> EmptyState("No apps installed. Install an APK and it appears here.", Icons.Outlined.Apps)
-            else -> LazyColumn(
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                items(state.rows, key = { it.packageName }) { row ->
-                    Column(Modifier.animateItem()) {
-                        row.sectionHeader?.let {
-                            Text(
-                                it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-                            )
+            else -> {
+                val listState = rememberLazyListState()
+                ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
+                    LazyColumn(
+                        state = listState,
+                        modifier = contentModifier,
+                        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        items(state.rows, key = { it.packageName }) { row ->
+                            Column(Modifier.animateItem()) {
+                                row.sectionHeader?.let {
+                                    Text(
+                                        it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+                                    )
+                                }
+                                AppRow(row, onIntent)
+                            }
                         }
-                        AppRow(row, onIntent)
                     }
                 }
             }
@@ -108,7 +117,6 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
 private fun AppRow(row: AppsRow, onIntent: (AppsIntent) -> Unit) {
     ListItem(
         modifier = Modifier.sharedContainer(appContainerKey(row.packageName)).fillMaxWidth().clip(MaterialTheme.shapes.large)
-            .let { mod -> if (row.isSelected) mod else mod.desktopHover(MaterialTheme.shapes.large) }
             .selectable(selected = row.isSelected, role = Role.Tab) { onIntent(AppsIntent.SelectPackage(row.packageName)) },
         colors = ListItemDefaults.colors(
             containerColor = if (row.isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,

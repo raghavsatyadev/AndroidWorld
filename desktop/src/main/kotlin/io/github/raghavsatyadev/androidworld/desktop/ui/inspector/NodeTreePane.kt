@@ -36,7 +36,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -45,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutInspectorState
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 @Composable
@@ -111,7 +116,60 @@ fun NodeTreePane(
             Box(Modifier.fillMaxSize()) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown || state.rows.isEmpty()) return@onPreviewKeyEvent false
+                            val currentIndex = state.rows.indexOfFirst { it.node.id == state.selectedNodeId }
+                            when (event.key) {
+                                Key.DirectionDown -> {
+                                    val next = if (currentIndex < 0) 0 else (currentIndex + 1).coerceAtMost(state.rows.lastIndex)
+                                    onSelect(state.rows[next].node.id)
+                                    true
+                                }
+                                Key.DirectionUp -> {
+                                    val prev = if (currentIndex < 0) state.rows.lastIndex else (currentIndex - 1).coerceAtLeast(0)
+                                    onSelect(state.rows[prev].node.id)
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    if (currentIndex < 0) return@onPreviewKeyEvent false
+                                    val current = state.rows[currentIndex]
+                                    when {
+                                        current.hasChildren && !current.expanded -> {
+                                            onToggle(current.node.id)
+                                            true
+                                        }
+                                        current.hasChildren && current.expanded && currentIndex + 1 < state.rows.size -> {
+                                            onSelect(state.rows[currentIndex + 1].node.id)
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                }
+                                Key.DirectionLeft -> {
+                                    if (currentIndex < 0) return@onPreviewKeyEvent false
+                                    val current = state.rows[currentIndex]
+                                    when {
+                                        current.hasChildren && current.expanded -> {
+                                            onToggle(current.node.id)
+                                            true
+                                        }
+                                        current.depth > 0 -> {
+                                            val parent = (currentIndex - 1 downTo 0)
+                                                .firstOrNull { state.rows[it].depth == current.depth - 1 }
+                                            if (parent != null) {
+                                                onSelect(state.rows[parent].node.id)
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        }
+                                        else -> false
+                                    }
+                                }
+                                else -> false
+                            }
+                        },
                     contentPadding = PaddingValues(start = 6.dp, top = 4.dp, end = 14.dp, bottom = 4.dp),
                 ) {
                 items(state.rows, key = { it.node.id }) { row ->
@@ -122,7 +180,7 @@ fun NodeTreePane(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .clip(MaterialTheme.shapes.small)
-                            .let { mod -> if (selected) mod.background(rowBg) else mod.desktopHover(MaterialTheme.shapes.small) }
+                            .let { mod -> if (selected) mod.background(rowBg) else mod }
                             .selectable(selected = selected, role = Role.Tab) { onSelect(row.node.id) }
                             .padding(
                                 start = indentStep * row.depth,
@@ -136,6 +194,7 @@ fun NodeTreePane(
                             Box(
                                 modifier = Modifier.size(30.dp)
                                     .clip(CircleShape)
+                                    .focusProperties { canFocus = false }
                                     .clickable(
                                         role = Role.Button,
                                         onClickLabel = if (row.expanded) "Collapse" else "Expand",

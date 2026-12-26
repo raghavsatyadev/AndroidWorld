@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.CommandsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBrowserIntent
 import io.github.raghavsatyadev.androidworld.core.application.commands.CommandBrowserState
@@ -56,19 +58,23 @@ fun CommandsScreenContent(state: CommandBrowserState, onIntent: (CommandBrowserI
             EmptyState("No command matches \"${state.query}\".", icon = Icons.Filled.Search)
             return@Column
         }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(state.entries, key = { it.id }) { entry ->
-                CommandEntryCard(
-                    entry = entry,
-                    state = state,
-                    open = state.openId == entry.id,
-                    onIntent = onIntent,
-                    modifier = Modifier.widthIn(max = 960.dp).animateItem(),
-                )
+        val listState = rememberLazyListState()
+        ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
+            LazyColumn(
+                state = listState,
+                modifier = contentModifier,
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(state.entries, key = { it.id }) { entry ->
+                    CommandEntryCard(
+                        entry = entry,
+                        state = state,
+                        open = state.openId == entry.id,
+                        onIntent = onIntent,
+                        modifier = Modifier.widthIn(max = 960.dp).animateItem(),
+                    )
+                }
             }
         }
     }

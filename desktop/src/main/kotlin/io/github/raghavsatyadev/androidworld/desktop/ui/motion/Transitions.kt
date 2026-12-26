@@ -13,7 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
+import io.github.raghavsatyadev.appkit.motion.animationsEnabled
 
 /*
  * The app's transitions. Every duration and curve comes from the theme's M3 Expressive
@@ -29,31 +29,45 @@ private const val ENTER_SCALE = 0.94f
 
 /** Peer-to-peer switch: the old content fades out quickly, the new one fades and settles in. */
 @Composable
-@ReadOnlyComposable
 fun <S> fadeThrough(): AnimatedContentTransitionScope<S>.() -> ContentTransform {
     val motion = MaterialTheme.motionScheme
-    return { fadeThroughTransform(motion) }
+    val animate = animationsEnabled()
+    return { fadeThroughTransform(motion, animate) }
 }
 
-private fun fadeThroughTransform(motion: MotionScheme): ContentTransform =
-    ContentTransform(
-        targetContentEnter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = ENTER_SCALE),
-        initialContentExit = fadeOut(motion.fastEffectsSpec()),
-        sizeTransform = SizeTransform(clip = false),
-    )
+private fun fadeThroughTransform(motion: MotionScheme, animate: Boolean): ContentTransform =
+    if (animate) {
+        ContentTransform(
+            targetContentEnter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = ENTER_SCALE),
+            initialContentExit = fadeOut(motion.fastEffectsSpec()),
+            sizeTransform = SizeTransform(clip = false),
+        )
+    } else {
+        ContentTransform(
+            targetContentEnter = fadeIn(motion.fastEffectsSpec()),
+            initialContentExit = fadeOut(motion.fastEffectsSpec()),
+            sizeTransform = null,
+        )
+    }
 
-/** A block entering inside a screen: grows open and fades in. */
+/** A block entering inside a screen: grows open and fades in (plain fade under reduce motion). */
 @Composable
-@ReadOnlyComposable
 fun reveal(): EnterTransition {
     val motion = MaterialTheme.motionScheme
-    return expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec())
+    return if (animationsEnabled()) {
+        expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec())
+    } else {
+        fadeIn(motion.fastEffectsSpec())
+    }
 }
 
 /** The reverse of [reveal]. */
 @Composable
-@ReadOnlyComposable
 fun conceal(): ExitTransition {
     val motion = MaterialTheme.motionScheme
-    return shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
+    return if (animationsEnabled()) {
+        shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
+    } else {
+        fadeOut(motion.fastEffectsSpec())
+    }
 }

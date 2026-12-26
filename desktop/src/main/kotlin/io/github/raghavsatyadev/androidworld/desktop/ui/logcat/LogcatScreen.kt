@@ -2,12 +2,14 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.logcat
 
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
+import androidx.compose.foundation.HorizontalScrollbar
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,9 +61,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -216,23 +220,55 @@ fun LogcatScreenContent(
             } else if (rows.isEmpty()) {
                 EmptyState("Waiting for log lines…", loading = true)
             } else {
-                Box(Modifier.fillMaxSize()) {
+                val rowStyle = MonoCodeStyle.copy(fontSize = 12.sp, lineHeight = 16.sp)
+                val textMeasurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val measuredMax = remember(rows, state.wrap, rowStyle, density) {
+                    if (state.wrap || rows.isEmpty()) 0.dp
+                    else {
+                        val widestEntry = rows.maxByOrNull(::logEntryMaxLineLength)
+                        val widestLine = widestEntry?.let { formatLogEntry(it).lineSequence().maxByOrNull(String::length) }.orEmpty()
+                        val widthPx = textMeasurer.measure(widestLine, style = rowStyle, softWrap = false, maxLines = 1).size.width
+                        with(density) { widthPx.toDp() } + 24.dp
+                    }
+                }
+                BoxWithConstraints(Modifier.fillMaxSize()) {
                     SelectionContainer {
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxHeight()
                                 .nestedScroll(scrollAwayConnection)
-                                .let { if (!state.wrap) it.horizontalScroll(horizontalScrollState) else it },
-                            contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
+                                .let {
+                                    if (!state.wrap) {
+                                        it.horizontalScroll(horizontalScrollState)
+                                            .width(maxOf(maxWidth, measuredMax))
+                                    } else {
+                                        it.fillMaxWidth()
+                                    }
+                                },
+                            contentPadding = PaddingValues(
+                                start = 8.dp,
+                                top = 8.dp,
+                                end = 16.dp,
+                                bottom = if (!state.wrap) 16.dp else 8.dp,
+                            ),
                         ) {
                             items(rows, key = { it.sequence }) { LogRow(it, state.wrap) }
                         }
                     }
                     VerticalScrollbar(
                         adapter = rememberScrollbarAdapter(listState),
-                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                            .padding(end = 2.dp, top = 4.dp, bottom = if (!state.wrap) 14.dp else 4.dp),
                         interactionSource = scrollbarInteractionSource,
                     )
+                    if (!state.wrap) {
+                        HorizontalScrollbar(
+                            adapter = rememberScrollbarAdapter(horizontalScrollState),
+                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                                .padding(start = 4.dp, end = 14.dp, bottom = 2.dp),
+                        )
+                    }
                 }
             }
         }
@@ -365,24 +401,42 @@ private fun Toolbar(
     }
 }
 
+private fun logEntryMaxLineLength(item: SequencedLogcatEntry): Int = when (val e = item.entry) {
+    is LogcatEntry.Record -> {
+        val r = e.record
+        val headerLen = 29 + maxOf(5, r.pid.value.toString().length) + r.tag.value.length + 2 + r.message.value.length
+        val contMax = e.continuationLines.maxOfOrNull { it.length } ?: 0
+        maxOf(headerLen, contMax)
+    }
+    is LogcatEntry.DaemonMarker -> e.raw.length
+    is LogcatEntry.Malformed -> e.raw.length
+}
+
+private fun formatLogEntry(item: SequencedLogcatEntry): String = when (val e = item.entry) {
+    is LogcatEntry.Record -> {
+        val r = e.record
+        val t = r.timestamp
+        val time = "%02d-%02d %02d:%02d:%02d.%03d".format(t.month, t.day, t.hour, t.minute, t.second, t.millisecond)
+        buildString {
+            append(time).append("  ").append(r.pid.value.toString().padStart(5)).append(' ')
+            append(r.severity.name.first()).append("  ").append(r.tag.value).append(": ").append(r.message.value)
+            e.continuationLines.forEach { append('\n').append(it) }
+        }
+    }
+    is LogcatEntry.DaemonMarker -> e.raw
+    is LogcatEntry.Malformed -> e.raw
+}
+
 @Composable
 private fun LogRow(item: SequencedLogcatEntry, wrap: Boolean) {
     val style = MonoCodeStyle.copy(fontSize = 12.sp, lineHeight = 16.sp)
     val rowModifier = if (wrap) Modifier.fillMaxWidth() else Modifier
     when (val e = item.entry) {
         is LogcatEntry.Record -> {
-            val r = e.record
-            val t = r.timestamp
-            val time = "%02d-%02d %02d:%02d:%02d.%03d".format(t.month, t.day, t.hour, t.minute, t.second, t.millisecond)
-            val text = buildString {
-                append(time).append("  ").append(r.pid.value.toString().padStart(5)).append(' ')
-                append(r.severity.name.first()).append("  ").append(r.tag.value).append(": ").append(r.message.value)
-                e.continuationLines.forEach { append('\n').append(it) }
-            }
             Text(
-                text,
+                formatLogEntry(item),
                 style = style,
-                color = severityColor(r.severity),
+                color = severityColor(e.record.severity),
                 softWrap = wrap,
                 maxLines = if (wrap) Int.MAX_VALUE else 1 + e.continuationLines.size,
                 overflow = TextOverflow.Clip,

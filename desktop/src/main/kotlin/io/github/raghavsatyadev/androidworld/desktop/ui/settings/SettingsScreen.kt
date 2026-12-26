@@ -50,6 +50,7 @@ import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
@@ -312,48 +313,51 @@ fun SettingsScreenContent(
   nowMillis: Long = System.currentTimeMillis(),
   onDisconnectMcpSession: (String) -> Unit = {},
 ) {
-  Box(
-    Modifier.fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(horizontal = 24.dp, vertical = 16.dp),
-  ) {
-    Column(
-      Modifier.widthIn(max = 960.dp).fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
+  val scrollState = rememberScrollState()
+  ScrollbarBox(scrollState, Modifier.fillMaxSize()) { contentModifier ->
+    Box(
+      contentModifier
+        .verticalScroll(scrollState)
+        .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-      McpSettingsCardContent(
-        status = mcpState.status,
-        token = mcpState.token,
-        showToken = mcpState.showToken,
-        connectingClient = mcpState.connectingClient,
-        onAccessChange = onMcpAccessChange,
-        onToggleShowToken = onToggleShowMcpToken,
-        onCopyUrl = onCopyMcpUrl,
-        onCopyToken = onCopyMcpToken,
-        onRegenerateToken = onRegenerateMcpToken,
-        onConnectClient = onConnectMcpClient,
-        onCopyJson = onCopyMcpJson,
-        nowMillis = nowMillis,
-        onDisconnect = onDisconnectMcpSession,
-      )
-      ToolsCardContent(
-        state = toolsState,
-        onAdbChange = onAdbChange,
-        onScrcpyChange = onScrcpyChange,
-        onCaptureDirChange = onCaptureDirChange,
-        onBufferKbChange = onBufferKbChange,
-        onHelpTool = onHelpTool,
-        onSave = onSaveTools,
-      )
-      AppearanceCardContent(
-        copyScreenshots = copyScreenshots,
-        themeMode = themeMode,
-        onCopyScreenshotsChange = onCopyScreenshotsChange,
-        onThemeMode = onThemeMode,
-      )
-      SetupGuideCardContent(onReplayOnboarding = onReplayOnboarding)
-      SupportDiagnosticsCardContent()
-      AboutCard()
+      Column(
+        Modifier.widthIn(max = 960.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        McpSettingsCardContent(
+          status = mcpState.status,
+          token = mcpState.token,
+          showToken = mcpState.showToken,
+          connectingClient = mcpState.connectingClient,
+          onAccessChange = onMcpAccessChange,
+          onToggleShowToken = onToggleShowMcpToken,
+          onCopyUrl = onCopyMcpUrl,
+          onCopyToken = onCopyMcpToken,
+          onRegenerateToken = onRegenerateMcpToken,
+          onConnectClient = onConnectMcpClient,
+          onCopyJson = onCopyMcpJson,
+          nowMillis = nowMillis,
+          onDisconnect = onDisconnectMcpSession,
+        )
+        ToolsCardContent(
+          state = toolsState,
+          onAdbChange = onAdbChange,
+          onScrcpyChange = onScrcpyChange,
+          onCaptureDirChange = onCaptureDirChange,
+          onBufferKbChange = onBufferKbChange,
+          onHelpTool = onHelpTool,
+          onSave = onSaveTools,
+        )
+        AppearanceCardContent(
+          copyScreenshots = copyScreenshots,
+          themeMode = themeMode,
+          onCopyScreenshotsChange = onCopyScreenshotsChange,
+          onThemeMode = onThemeMode,
+        )
+        SetupGuideCardContent(onReplayOnboarding = onReplayOnboarding)
+        SupportDiagnosticsCardContent()
+        AboutCard()
+      }
     }
   }
 }
