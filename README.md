@@ -62,6 +62,8 @@ Download the latest release from **[GitHub Releases](https://github.com/raghavsa
 - **Linux:** `AndroidWorld-<version>-amd64.deb`.
 - **macOS:** build from source with JDK 21 (no DMG attached to releases yet).
 
+Tip: you can keep AndroidWorld updated automatically from GitHub Releases with [ReleaseDeck](https://github.com/raghavsatyadev/ReleaseDeck).
+
 Android SDK platform-tools (`adb`) must be on `PATH`. Google's [`android` CLI](https://developer.android.com/tools) (headless AVDs and system images) and [scrcpy](https://github.com/Genymobile/scrcpy) (screen mirroring and recording) are optional.
 
 To run from source on Windows, macOS, or Linux (requires **JDK 21** and `adb` on `PATH`):
@@ -126,6 +128,14 @@ See [FEATURES.md](FEATURES.md) for the full screen and MCP tool list.
 - Modules: `:domain`, `:application`, `:adapters-jvm`, and `:adapters-adb` form the device core (`io.github.raghavsatyadev.androidworld.core`), `:adapters-emulator` handles gRPC emulator frames, and `:desktop` is the Compose Desktop UI (`io.github.raghavsatyadev.androidworld.desktop`).
 
 </details>
+
+## Related Projects
+
+- [TestBench](https://github.com/raghavsatyadev/TestBench): YAML end-to-end test journeys powered by AndroidWorld.
+- [agent-workflow](https://github.com/raghavsatyadev/agent-workflow): ready-made AI coding skills, hooks, and rules.
+- [ADB Menu](https://github.com/raghavsatyadev/adb-menu): one-click ADB actions inside Android Studio and IntelliJ IDEA.
+- [WardenPlus](https://github.com/raghavsatyadev/WardenPlus): temporarily hides USB and wireless debugging when banking or UPI apps open.
+- [AppKit](https://github.com/raghavsatyadev/AppKit): shared Kotlin and Compose Multiplatform UI and infrastructure modules.
 
 ## Support
 
