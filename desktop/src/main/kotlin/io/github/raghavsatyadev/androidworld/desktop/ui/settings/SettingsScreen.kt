@@ -52,6 +52,8 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.appkit.components.EcosystemApps
+import io.github.raghavsatyadev.appkit.components.RelatedAppsSection
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeSwitchRow
@@ -357,6 +359,10 @@ fun SettingsScreenContent(
         SetupGuideCardContent(onReplayOnboarding = onReplayOnboarding)
         SupportDiagnosticsCardContent()
         AboutCard()
+        RelatedAppsSection(
+          apps = listOf(EcosystemApps.WardenPlus, EcosystemApps.ReleaseDeck),
+          onOpenApp = { openInBrowser(it.url) },
+        )
       }
     }
   }
