@@ -1,13 +1,19 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.files
 
 import io.github.raghavsatyadev.androidworld.core.application.files.LocalItem
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.dialogs.FileKitDialogParent
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
 import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.KeyboardFocusManager
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import java.io.File
-import javax.swing.JFileChooser
+import kotlinx.coroutines.runBlocking
 
 /** This computer's side of the file browser: pickers, drops and opening a folder. UI glue only. */
 internal object LocalFiles {
@@ -19,12 +25,14 @@ internal object LocalFiles {
     }
 
     fun chooseFolder(title: String, initial: String?): String? {
-        val chooser = JFileChooser(initial?.takeIf { File(it).isDirectory }).apply {
-            dialogTitle = title
-            fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-            isAcceptAllFileFilterUsed = false
+        val dir = initial?.let(::File)?.takeIf { it.isDirectory }
+        val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
+        val settings = FileKitDialogSettings(title = title, parent = owner?.let { FileKitDialogParent.awt(it) })
+        return runBlocking {
+            FileKit.openDirectoryPicker(directory = dir?.let(::PlatformFile), dialogSettings = settings)
+                ?.file
+                ?.absolutePath
         }
-        return if (chooser.showDialog(null, "Choose") == JFileChooser.APPROVE_OPTION) chooser.selectedFile.absolutePath else null
     }
 
     /** Files and folders dragged from the OS file manager, or empty for any other drop. */

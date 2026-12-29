@@ -35,6 +35,7 @@ dependencies {
     implementation(libs.jcodec)
     implementation(libs.zxing.core)
     implementation(appkit.jna.platform)
+    implementation(appkit.filekit.dialogs)
     implementation(appkit.bundles.appkit.diagnostics)
     implementation(appkit.bundles.appkit.theme)
     implementation(appkit.appkit.ui.components)
