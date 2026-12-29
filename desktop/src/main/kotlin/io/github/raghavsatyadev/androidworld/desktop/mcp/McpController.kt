@@ -149,16 +149,20 @@ class McpController(
     fun configSnippet(): String? = status.value.url?.let { mcpConfigSnippet(it, token()) }
 
     override suspend fun confirm(action: DestructiveAppAction, serial: DeviceSerial, packageName: String, agent: String): Boolean {
+        val verb = if (action == DestructiveAppAction.Uninstall) "uninstall" else "clear the data of"
+        return confirmAction("$verb $packageName on ${deviceLabel(serial)}", agent)
+    }
+
+    override suspend fun confirmAction(description: String, agent: String): Boolean {
         if (pendingConfirmations.incrementAndGet() > MAX_CONCURRENT_CONFIRMATIONS) {
             pendingConfirmations.decrementAndGet()
             return false
         }
         return try {
-            val verb = if (action == DestructiveAppAction.Uninstall) "uninstall" else "clear the data of"
             confirmations.ask(
                 ConfirmRequest(
                     title = "Allow $agent?",
-                    message = "$agent wants to $verb $packageName on ${deviceLabel(serial)}.",
+                    message = "$agent wants to $description.",
                     confirmLabel = "Allow",
                     note = "This can't be undone. Unanswered requests are refused after 60 s.",
                 ),

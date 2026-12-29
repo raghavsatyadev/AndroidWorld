@@ -184,11 +184,16 @@ class McpToolsTest {
             "list_permissions", "set_permission", "logcat",
             "read_preferences", "query_database",
             "release_ui_agent", "get_work_jobs", "get_last_crash",
+            "list_avds", "manage_avd", "list_system_images", "manage_system_image",
+            "list_files", "push_file", "pull_file", "run_shell", "install_apk",
+            "read_device_data", "system_info", "set_system_value", "deep_links", "open_deep_link",
+            "network_controls", "device_posture", "tv_remote", "wifi_pair", "recording_control",
         )
         tools.values.filter { it.readOnly }.map { it.name }.toSet() shouldBe setOf(
             "screenshot", "get_ui", "accessibility_audit", "list_devices", "get_device_state", "list_apps", "list_permissions", "logcat",
             "read_preferences", "query_database",
             "get_work_jobs", "get_last_crash",
+            "list_avds", "list_system_images", "list_files", "read_device_data", "system_info", "deep_links",
         )
         tools.getValue("manage_app").destructive shouldBe true
     }

@@ -36,6 +36,9 @@ enum class DestructiveAppAction { ClearData, Uninstall }
 /** Shows the tool window's confirmation naming the agent; false on Cancel or after 60 s without an answer. */
 fun interface McpConfirmation {
     suspend fun confirm(action: DestructiveAppAction, serial: DeviceSerial, packageName: String, agent: String): Boolean
+
+    /** The same for actions that aren't about one app; [description] completes "agent wants to …". Refused by default. */
+    suspend fun confirmAction(description: String, agent: String): Boolean = false
 }
 
 /** A failure the agent should read as the tool's answer (not a crash). */
@@ -61,6 +64,7 @@ class McpToolEnvironment(
     val confirmation: McpConfirmation,
     val uiAgent: DeviceUiAgent? = null,
     val deviceAutoSwitched: () -> Boolean = { false },
+    val features: McpFeatures = McpFeatures(),
 ) {
     /** Latest hierarchy per (session, device) whose refs were returned to the caller. */
     private val lastHierarchy = ConcurrentHashMap<SessionDeviceKey, UiHierarchy>()

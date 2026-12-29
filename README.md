@@ -88,7 +88,7 @@ To run only the headless local MCP server, pass `--args="--mcp"` to `:desktop:ru
     </td>
     <td width="50%">
       <strong>Local MCP Server for Coding Agents</strong><br>
-      Exposes 21 tools with <code>Off</code>, <code>Read only</code>, and <code>Full control</code> modes over a token-protected loopback HTTP server (<code>127.0.0.1</code>). One-click connect supports Claude Code, Antigravity, Cursor, VS Code, Gemini CLI, Codex, and Windsurf. Also runs headlessly with <code>--mcp</code>.
+      Exposes 40 tools with <code>Off</code>, <code>Read only</code>, and <code>Full control</code> modes over a token-protected loopback HTTP server (<code>127.0.0.1</code>). One-click connect supports Claude Code, Antigravity, Cursor, VS Code, Gemini CLI, Codex, and Windsurf. Also runs headlessly with <code>--mcp</code>.
     </td>
   </tr>
   <tr>

@@ -14,6 +14,14 @@ import io.github.raghavsatyadev.androidworld.desktop.platform.DesktopClipboard
 import io.github.raghavsatyadev.androidworld.desktop.platform.DesktopDispatchers
 import io.github.raghavsatyadev.androidworld.desktop.platform.DesktopImageClipboard
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.appdata.AdbAppDatabaseTransfer
+import io.github.raghavsatyadev.androidworld.core.adapters.adb.files.AdbPrivateFileReader
+import io.github.raghavsatyadev.androidworld.core.adapters.emulator.DiscoveryFileEndpointLocator
+import io.github.raghavsatyadev.androidworld.core.adapters.emulator.GrpcEmulatorConnector
+import io.github.raghavsatyadev.androidworld.core.application.deeplinks.DeviceDeepLinkUseCase
+import io.github.raghavsatyadev.androidworld.core.application.files.DeviceFileService
+import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.McpFeatures
+import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.McpEmulators
+import io.github.raghavsatyadev.androidworld.core.application.wifi.WifiPairingUseCase
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.binary.BinaryAdbTransport
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.device.AdbDeviceRepository
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.discovery.DefaultToolLocator
@@ -353,6 +361,18 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
             confirmation = controller,
             uiAgent = uiAgentHelper,
             deviceAutoSwitched = { selectedDevice.autoSwitched.value },
+            features = McpFeatures(
+                // A function reference: the feature modules are declared below and built on first use.
+                emulators = ::mcpEmulators,
+                files = DeviceFileService(adbTransport, AdbPrivateFileReader(adbTransport)),
+                deepLinks = DeviceDeepLinkUseCase(adbTransport, adapters.deepLinkMemory, System::currentTimeMillis),
+                wifiPairing = WifiPairingUseCase(adbTransport, deviceRepositoryImpl),
+                deviceRefresher = deviceRepositoryImpl,
+                recording = recordingSessionManager,
+                emulatorEndpoints = DiscoveryFileEndpointLocator(),
+                emulatorConnector = GrpcEmulatorConnector(),
+                scope = childScope(),
+            ),
         )
         controller.install(
             mcpTools(mcpEnv),
@@ -361,10 +381,12 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
         )
     }
 
+    private fun mcpEmulators(): McpEmulators = emulators.forMcp
+
     /** Feature areas, built on first use. */
     val apps by lazy { AppsModule(this) }
     val controls by lazy { DeviceControlsModule(this) }
-    val emulators by lazy { EmulatorsModule(this) }
+    val emulators: EmulatorsModule by lazy { EmulatorsModule(this) }
     val emulatorScreen by lazy { EmulatorScreenModule(this) }
     val commands by lazy { CommandsModule(this) }
     val files by lazy { FilesModule(this) }

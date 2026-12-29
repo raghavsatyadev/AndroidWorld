@@ -18,7 +18,7 @@ Standalone Compose Multiplatform desktop app (Material 3 Expressive) for managin
 | Emulators | More | AVD lifecycle management plus system image catalog and download via Google's `android` CLI |
 | Settings | Bottom | MCP server card (`Off`, `Read only`, `Full control`, masked token, active/idle session list with call log, 7 one-click agent buttons), tool paths and capture dir, theme toggle, replayable 5-step setup guide, opt-in diagnostics |
 
-## Local MCP server (21 tools)
+## Local MCP server (40 tools)
 
 Loopback HTTP server on `127.0.0.1` protected by a generated bearer token. Runs inside the GUI or headlessly with `--mcp` (hands off automatically when the GUI opens). One-click setup supports:
 
@@ -36,6 +36,12 @@ Loopback HTTP server on `127.0.0.1` protected by a generated bearer token. Runs 
 | Apps & data | `list_apps`, `open_app`, `manage_app`, `list_permissions`, `set_permission`, `logcat`, `read_preferences`, `query_database` |
 | Screen & input | `screenshot`, `get_ui`, `accessibility_audit`, `tap`, `swipe`, `type_text`, `press_key` |
 | Diagnostics & helper | `get_work_jobs`, `get_last_crash`, `release_ui_agent` |
+| Emulators & system images | `list_avds`, `manage_avd`, `list_system_images`, `manage_system_image` |
+| Files, shell & install | `list_files`, `push_file`, `pull_file`, `run_shell`, `install_apk` |
+| Device data & system | `read_device_data`, `system_info`, `set_system_value`, `deep_links`, `open_deep_link` |
+| Controls, network, TV & capture | `network_controls`, `device_posture`, `tv_remote`, `wifi_pair`, `recording_control` |
+
+Read only mode exposes the reading tools only. Deleting or wiping a virtual device and removing a system image ask in AndroidWorld first, like Clear data and Uninstall.
 
 ## Agent settings & diagnostics
 

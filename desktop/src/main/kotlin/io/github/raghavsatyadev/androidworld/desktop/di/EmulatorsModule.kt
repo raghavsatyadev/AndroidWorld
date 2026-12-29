@@ -4,8 +4,10 @@ import io.github.raghavsatyadev.androidworld.desktop.confirm.ConfirmRequest
 import io.github.raghavsatyadev.androidworld.desktop.tools.AndroidCliPath
 import io.github.raghavsatyadev.androidworld.core.application.device.SelectedDeviceIntent
 import io.github.raghavsatyadev.androidworld.core.application.emulator.AvdConfigSource
+import io.github.raghavsatyadev.androidworld.core.application.emulator.AvdWiper
 import io.github.raghavsatyadev.androidworld.core.application.emulator.EmulatorCli
 import io.github.raghavsatyadev.androidworld.core.application.emulator.EmulatorsViewModel
+import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.McpEmulators
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesCli
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesViewModel
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
@@ -38,10 +40,12 @@ class EmulatorsModule(private val core: AppGraph) {
         avdManager = { core.sdk.tool("cmdline-tools", "avdmanager")?.toString() },
     )
 
+    private val avdCli = EmulatorCli(core.processExecutor, executable = { AndroidCliPath.resolved }, configs = AvdFiles)
+
     val emulators = EmulatorsViewModel(
         scope = core.childScope(),
         dispatchers = core.dispatchers,
-        cli = EmulatorCli(core.processExecutor, executable = { AndroidCliPath.resolved }, configs = AvdFiles),
+        cli = avdCli,
         confirmRemoval = { avd ->
             core.confirmations.ask(
                 ConfirmRequest(
@@ -76,6 +80,20 @@ class EmulatorsModule(private val core: AppGraph) {
         },
         hostAbis = SystemImages.hostAbis(System.getProperty("os.arch").orEmpty()),
     )
+
+    /** The same use cases, for the MCP tools. */
+    val forMcp: McpEmulators = McpEmulators(
+        avds = avdCli,
+        wiper = AvdWiper(core.processExecutor) { emulatorBinary() },
+        imageCatalog = imagesCli,
+        images = systemImages,
+        imageUsers = AvdImageUsers,
+    )
+
+    private fun emulatorBinary(): String? {
+        val name = if (System.getProperty("os.name").startsWith("Windows")) "emulator.exe" else "emulator"
+        return core.sdk.root()?.resolve("emulator")?.resolve(name)?.toFile()?.takeIf { it.isFile }?.path
+    }
 
     init {
         emulators.state.map { state -> state.running.mapNotNull { it.serial }.toSet() }

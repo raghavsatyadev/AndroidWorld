@@ -232,7 +232,11 @@ class McpServerCore(
     private fun describe(name: String, arguments: JsonObject): String {
         val args = arguments.entries.filter { it.key != "serial" }.joinToString(", ") { (key, value) ->
             val text = (value as? JsonPrimitive)?.contentOrNull ?: value.toString()
-            if (key in setOf("x", "y", "ref", "text", "package", "key")) text.take(24) else "$key=${text.take(16)}"
+            when (key) {
+                "code" -> "code=******" // Wi-Fi pairing codes are never logged.
+                in setOf("x", "y", "ref", "text", "package", "key") -> text.take(24)
+                else -> "$key=${text.take(16)}"
+            }
         }
         return "$name($args)"
     }

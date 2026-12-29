@@ -4,7 +4,8 @@ import io.github.raghavsatyadev.androidworld.core.application.mcp.McpTool
 
 /** Every MCP tool, grouped See / Act / Device / Apps / Data / Diagnostics (design §11). */
 fun mcpTools(env: McpToolEnvironment): List<McpTool> =
-    screenAndInputTools(env) + deviceAppDataTools(env) + diagnosticsTools(env)
+    screenAndInputTools(env) + deviceAppDataTools(env) + diagnosticsTools(env) + emulatorAndImageTools(env) +
+        fileAndShellTools(env) + deviceDataAndSystemTools(env) + deviceControlsTools(env)
 
 /** Tool names and metadata only (Settings' "Exposed tools"), without a device or any use case behind them. */
 fun mcpCatalog(): List<McpTool> = mcpTools(catalogEnvironment)
