@@ -4,6 +4,7 @@ import io.github.raghavsatyadev.androidworld.core.application.deeplinks.DeviceDe
 import io.github.raghavsatyadev.androidworld.core.application.emulator.AvdWiper
 import io.github.raghavsatyadev.androidworld.core.application.emulator.EmulatorCli
 import io.github.raghavsatyadev.androidworld.core.application.files.DeviceFileService
+import io.github.raghavsatyadev.androidworld.core.application.mirroring.MirroringSessionManager
 import io.github.raghavsatyadev.androidworld.core.application.recording.RecordingSessionManager
 import io.github.raghavsatyadev.androidworld.core.application.sdk.ImageUsers
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesCli
@@ -35,6 +36,7 @@ data class McpFeatures(
     val wifiPairing: WifiPairingUseCase? = null,
     val deviceRefresher: DeviceListRefresher? = null,
     val recording: RecordingSessionManager? = null,
+    val mirroring: MirroringSessionManager? = null,
     val emulatorEndpoints: EmulatorEndpointLocator? = null,
     val emulatorConnector: EmulatorConnector? = null,
     /** Outlives a tool call, for AVD boots and wipes. */

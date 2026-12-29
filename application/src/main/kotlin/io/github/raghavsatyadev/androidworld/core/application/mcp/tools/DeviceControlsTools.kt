@@ -1,6 +1,8 @@
 package io.github.raghavsatyadev.androidworld.core.application.mcp.tools
 
+import io.github.raghavsatyadev.androidworld.core.application.layout.LayoutCapture
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpArgumentException
+import io.github.raghavsatyadev.androidworld.core.application.mcp.McpContent
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpTool
 import io.github.raghavsatyadev.androidworld.core.application.mcp.McpToolResult
 import io.github.raghavsatyadev.androidworld.core.application.mcp.optionalDouble
@@ -11,10 +13,14 @@ import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbDeviceRequest
 import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbOperation
 import io.github.raghavsatyadev.androidworld.core.domain.adb.AdbShellCommand
 import io.github.raghavsatyadev.androidworld.core.domain.adb.DeviceSerial
+import io.github.raghavsatyadev.androidworld.core.domain.adb.ShellToken
+import io.github.raghavsatyadev.androidworld.core.domain.capture.PngSize
 import io.github.raghavsatyadev.androidworld.core.domain.display.toggles.ScreenRotationCommand
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.screen.FoldPosture
 import io.github.raghavsatyadev.androidworld.core.domain.input.InputCommands
 import io.github.raghavsatyadev.androidworld.core.domain.input.SystemKey
+import io.github.raghavsatyadev.androidworld.core.domain.mirroring.MirroringSessionState
+import io.github.raghavsatyadev.androidworld.core.domain.mirroring.MirroringStartOutcome
 import io.github.raghavsatyadev.androidworld.core.domain.network.NetworkThrottle
 import io.github.raghavsatyadev.androidworld.core.domain.network.NetworkThrottleCommand
 import io.github.raghavsatyadev.androidworld.core.domain.network.NetworkThrottleRead
@@ -36,7 +42,12 @@ import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiEndpointResult
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiPairingCommands
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.WifiPairingStageResult
 import io.github.raghavsatyadev.androidworld.core.domain.wifi.parseConnectStageResult
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.raghavsatyadev.androidworld.core.domain.display.toggles.ScreenRotation as SettingRotation
@@ -272,4 +283,104 @@ fun deviceControlsTools(env: McpToolEnvironment): List<McpTool> = listOf(
             else -> throw McpArgumentException("action must be start, stop or status")
         }
     },
+    SimpleTool(
+        "mirror_device",
+        "Start, stop or check a scrcpy live screen-mirroring window for the device.",
+        readOnly = false,
+        inputSchema = schema(SERIAL, str("action", "What to do.", required = true, oneOf = listOf("start", "stop", "status"))),
+    ) { args, _ ->
+        val serial = env.device(args)
+        val mirror = env.features.mirroring.orUnavailable("Live screen mirroring")
+        val state = mirror.stateFor(serial)
+        when (args.requireString("action")) {
+            "status" -> state.value.describe()
+            "start" -> if (mirror.start(serial) == MirroringStartOutcome.Rejected) {
+                McpToolResult.error("Mirroring is already running on $serial.")
+            } else {
+                val started = withTimeoutOrNull(10.seconds) { state.first { it !is MirroringSessionState.Starting } }
+                (started ?: state.value).describe()
+            }
+            "stop" -> when (state.value) {
+                is MirroringSessionState.Idle, is MirroringSessionState.Exited, is MirroringSessionState.Error ->
+                    throw McpToolFailure("Mirroring is not running on $serial.")
+                else -> {
+                    mirror.stop(serial)
+                    val stopped = withTimeoutOrNull(10.seconds) {
+                        state.first { it is MirroringSessionState.Idle || it is MirroringSessionState.Exited || it is MirroringSessionState.Error }
+                    }
+                    (stopped ?: state.value).describe()
+                }
+            }
+            else -> throw McpArgumentException("action must be start, stop or status")
+        }
+    },
+    SimpleTool(
+        "full_page_screenshot",
+        "Capture a scrollable screen by taking screenshots and scrolling down up to max_pages (default 4, max 8) until the screen stops changing.",
+        readOnly = false,
+        inputSchema = schema(SERIAL, int("max_pages", "Maximum scroll pages to capture, 1–8. Default 4.")),
+    ) { args, _ ->
+        val serial = env.device(args)
+        val maxPages = (args.optionalDouble("max_pages") ?: 4.0).toInt().coerceIn(1, 8)
+        captureFullPage(env, serial, maxPages)
+    },
 )
+
+private fun MirroringSessionState.describe(): McpToolResult = when (this) {
+    is MirroringSessionState.Idle -> McpToolResult.text("Not mirroring.")
+    is MirroringSessionState.Starting -> McpToolResult.text("Starting scrcpy mirroring…")
+    is MirroringSessionState.Running -> McpToolResult.text("Mirroring live (scrcpy ${scrcpyVersion.raw}).")
+    is MirroringSessionState.Stopping -> McpToolResult.text("Stopping mirroring…")
+    is MirroringSessionState.Exited -> McpToolResult.text("Mirroring ended ($reason).")
+    is MirroringSessionState.Error -> McpToolResult.error("Mirroring failed: $error")
+}
+
+@OptIn(ExperimentalEncodingApi::class)
+private suspend fun captureFullPage(env: McpToolEnvironment, serial: DeviceSerial, maxPages: Int): McpToolResult {
+    val pages = mutableListOf<ByteArray>()
+    var screenW = 0
+    var screenH = 0
+    var densityDpi = 160
+    for (page in 0 until maxPages) {
+        val raw = when (val shot = env.layout.screen(serial)) {
+            is LayoutCapture.Captured -> shot.value.png
+            is LayoutCapture.Failed -> if (pages.isEmpty()) return McpToolResult.error(shot.reason) else break
+        }
+        if (pages.isNotEmpty() && raw.contentEquals(pages.last())) break
+        if (screenW == 0) {
+            val size = PngSize.of(raw)
+            if (size != null) {
+                screenW = size.first
+                screenH = size.second
+            }
+            densityDpi = readDensityDpi(env, serial)
+        }
+        pages += raw
+        if (page + 1 < maxPages && screenW > 0 && screenH > 0) {
+            val x = screenW / 2
+            val fromY = (screenH * 0.78).roundToInt()
+            val toY = (screenH * 0.22).roundToInt()
+            env.requireShell(InputCommands.swipe(serial, x, fromY, x, toY, 350), "full_page_screenshot swipe")
+            delay(450.milliseconds)
+        }
+    }
+    val scale = densityDpi / 160.0
+    val targetW = if (screenW > 0) (screenW / scale).roundToInt().coerceAtLeast(1) else 0
+    val targetH = if (screenH > 0) (screenH / scale).roundToInt().coerceAtLeast(1) else 0
+    val content = buildList<McpContent> {
+        add(McpContent.Text("Captured ${pages.size} scroll page(s) (${targetW}x${targetH} dp each)."))
+        pages.forEach { png ->
+            val scaled = if (targetW > 0 && targetH > 0) env.imageScaler.scale(png, targetW, targetH) ?: png else png
+            add(McpContent.Image(Base64.encode(scaled), "image/png"))
+        }
+    }
+    return McpToolResult(content)
+}
+
+private suspend fun readDensityDpi(env: McpToolEnvironment, serial: DeviceSerial): Int {
+    val out = env.transport.executeText(
+        AdbDeviceRequest(serial, AdbOperation.Shell(AdbShellCommand.of(ShellToken.Literal("wm"), ShellToken.Literal("density"))), 5.seconds),
+    ).stdout
+    val match = Regex("""(?:Override|Physical) density:\s*(\d+)""").findAll(out).lastOrNull()
+    return match?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(120, 960) ?: 160
+}

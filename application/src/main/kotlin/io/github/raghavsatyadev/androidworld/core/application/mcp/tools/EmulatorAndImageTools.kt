@@ -10,6 +10,7 @@ import io.github.raghavsatyadev.androidworld.core.application.mcp.optionalString
 import io.github.raghavsatyadev.androidworld.core.application.mcp.requireString
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesIntent
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
@@ -188,6 +189,84 @@ fun emulatorAndImageTools(env: McpToolEnvironment): List<McpTool> {
                     }
                 }
             }
+        },
+        SimpleTool(
+            "create_avd",
+            "Create a new Android Virtual Device from a profile (list_profiles=true to inspect profiles) or from an installed system image + name. " +
+                "Slow creations continue in the background; poll list_avds.",
+            readOnly = false,
+            inputSchema = schema(
+                bool("list_profiles", "Return available device profiles instead of creating an AVD."),
+                str("profile", "Device profile from list_profiles, e.g. pixel_9_pro."),
+                str("name", "AVD name when creating from an installed system image."),
+                str("image", "Installed system image path from list_system_images (used with name)."),
+                str("device", "Hardware device id when creating from an image. Default pixel_6."),
+            ),
+        ) { args, _ ->
+            val host = emulators()
+            if (args.optionalBoolean("list_profiles") == true) {
+                val profiles = host.avds.profiles()
+                return@SimpleTool McpToolResult.text(
+                    profiles.joinToString("\n").ifEmpty { "No profiles returned (is Google's android CLI installed?)." },
+                )
+            }
+            val name = args.optionalString("name")?.trim()?.takeIf { it.isNotEmpty() }
+            val image = args.optionalString("image")?.trim()?.takeIf { it.isNotEmpty() }
+            val profile = args.optionalString("profile")?.trim()?.takeIf { it.isNotEmpty() }
+            when {
+                name != null && image != null -> {
+                    val deviceId = args.optionalString("device")?.trim()?.takeIf { it.isNotEmpty() } ?: "pixel_6"
+                    val pkg = image.replace('/', ';')
+                    background(name, "Creating", "Created AVD $name.", keepNote = true) {
+                        host.imageCatalog.createAvd(name, pkg, deviceId)
+                    }
+                }
+                profile != null -> {
+                    background(profile, "Creating", "Created AVD for profile $profile.", keepNote = true) {
+                        host.avds.create(profile)
+                    }
+                }
+                else -> throw McpArgumentException("Pass list_profiles=true, profile, or both name and image.")
+            }
+        },
+        SimpleTool(
+            "set_emulator_camera",
+            "Set the back and/or front camera source on a stopped AVD (updates hw.camera.back / hw.camera.front in config.ini).",
+            readOnly = false,
+            inputSchema = schema(
+                str("name", "AVD name from list_avds.", required = true),
+                str("back", "Back camera source.", oneOf = listOf("emulated", "virtualscene", "webcam0", "none")),
+                str("front", "Front camera source.", oneOf = listOf("emulated", "virtualscene", "webcam0", "none")),
+            ),
+        ) { args, _ ->
+            val name = args.requireString("name")
+            val back = args.optionalString("back")
+            val front = args.optionalString("front")
+            if (back == null && front == null) throw McpArgumentException("Pass back, front, or both.")
+            val host = emulators()
+            val avd = host.avds.list()?.firstOrNull { it.id == name || it.name == name }
+                ?: throw McpToolFailure("No virtual device named $name. Call list_avds.")
+            if (avd.running) throw McpToolFailure("${avd.id} is running; stop it before changing camera config.")
+            val avdHome = System.getenv("ANDROID_AVD_HOME")?.let(::File)
+                ?: System.getenv("ANDROID_USER_HOME")?.let { File(it, "avd") }
+                ?: File(System.getProperty("user.home"), ".android/avd")
+            val ini = File(avdHome, "${avd.id}.ini")
+            val folder = ini.takeIf { it.isFile }?.readLines()?.firstOrNull { it.startsWith("path=") }
+                ?.substringAfter('=')?.trim()?.let(::File)?.takeIf { it.isDirectory }
+                ?: File(avdHome, "${avd.id}.avd")
+            val configFile = File(folder, "config.ini")
+            if (!configFile.isFile) throw McpToolFailure("config.ini not found for ${avd.id} at ${configFile.path}.")
+            val updates = buildMap {
+                if (back != null) put("hw.camera.back", back)
+                if (front != null) put("hw.camera.front", front)
+            }
+            val lines = configFile.readLines().toMutableList()
+            updates.forEach { (key, value) ->
+                val idx = lines.indexOfFirst { it.startsWith("$key=") || it.startsWith("$key =") }
+                if (idx >= 0) lines[idx] = "$key=$value" else lines += "$key=$value"
+            }
+            configFile.writeText(lines.joinToString("\n") + "\n")
+            McpToolResult.text("Updated ${avd.id} camera config: ${updates.entries.joinToString { "${it.key}=${it.value}" }}.")
         },
     )
 }

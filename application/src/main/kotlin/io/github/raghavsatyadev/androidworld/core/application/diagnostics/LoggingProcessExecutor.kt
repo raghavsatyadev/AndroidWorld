@@ -29,11 +29,12 @@ class LoggingProcessExecutor(
 
     override fun execute(request: ProcessRequest): Flow<ProcessEvent> = flow {
         val command = request.command
-        val shape = commandShapeKey(command.executable, command.arguments)
-        val display = (listOf(shape.substringBefore(' ')) + command.arguments).joinToString(" ")
+        val safeArgs = redactPairingCode(command.arguments)
+        val shape = commandShapeKey(command.executable, safeArgs)
+        val display = (listOf(shape.substringBefore(' ')) + safeArgs).joinToString(" ")
         val baseFields = buildMap<String, Any?> {
             put("command", display)
-            put("argv", (listOf(command.executable) + command.arguments).joinToString(" "))
+            put("argv", (listOf(command.executable) + safeArgs).joinToString(" "))
             if (command.environment.isNotEmpty()) {
                 put("env", command.environment.entries.joinToString(",") { "${it.key}=${it.value}" })
             }

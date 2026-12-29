@@ -122,11 +122,17 @@ class LoggingAdbTransport(
         .joinToString(" ")
 
     private fun describe(request: AdbRequest): String = when (request) {
-        is AdbServerRequest -> "server " + request.arguments.joinToString(" ")
+        is AdbServerRequest -> "server " + redactPairingCode(request.arguments).joinToString(" ")
         is AdbDeviceRequest -> "${request.serial} " + when (val operation = request.operation) {
             is AdbOperation.Shell -> "shell " + operation.command.render()
             is AdbOperation.Exec -> "exec " + operation.arguments.joinToString(" ")
             is AdbOperation.Host -> "host " + operation.arguments.joinToString(" ")
         }
     }
+}
+
+internal fun redactPairingCode(arguments: List<String>): List<String> {
+    val pairIndex = arguments.indexOf("pair")
+    if (pairIndex < 0 || pairIndex + 2 >= arguments.size) return arguments
+    return arguments.toMutableList().also { it[pairIndex + 2] = "<redacted>" }
 }

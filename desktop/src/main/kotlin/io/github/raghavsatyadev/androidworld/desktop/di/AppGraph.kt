@@ -19,6 +19,7 @@ import io.github.raghavsatyadev.androidworld.core.adapters.emulator.DiscoveryFil
 import io.github.raghavsatyadev.androidworld.core.adapters.emulator.GrpcEmulatorConnector
 import io.github.raghavsatyadev.androidworld.core.application.deeplinks.DeviceDeepLinkUseCase
 import io.github.raghavsatyadev.androidworld.core.application.files.DeviceFileService
+import io.github.raghavsatyadev.androidworld.core.application.mirroring.MirroringSessionManager
 import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.McpFeatures
 import io.github.raghavsatyadev.androidworld.core.application.mcp.tools.McpEmulators
 import io.github.raghavsatyadev.androidworld.core.application.wifi.WifiPairingUseCase
@@ -222,6 +223,13 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
         feedback = feedback,
     )
 
+    internal val mirroringSessionManager = MirroringSessionManager(
+        scope = childScope(),
+        dispatchers = dispatchers,
+        toolLocator = toolLocator,
+        processExecutor = processExecutor,
+    )
+
     internal val recordingSessionManager = RecordingSessionManager(
         scope = childScope(),
         dispatchers = dispatchers,
@@ -369,6 +377,7 @@ class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") 
                 wifiPairing = WifiPairingUseCase(adbTransport, deviceRepositoryImpl),
                 deviceRefresher = deviceRepositoryImpl,
                 recording = recordingSessionManager,
+                mirroring = mirroringSessionManager,
                 emulatorEndpoints = DiscoveryFileEndpointLocator(),
                 emulatorConnector = GrpcEmulatorConnector(),
                 scope = childScope(),
