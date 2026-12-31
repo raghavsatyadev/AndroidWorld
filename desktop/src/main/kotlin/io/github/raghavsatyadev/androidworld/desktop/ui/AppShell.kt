@@ -12,20 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.devicebar.DeviceBarIntent
@@ -52,7 +46,6 @@ import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ConfirmDialogHost
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
-import io.github.raghavsatyadev.androidworld.desktop.ui.components.luminousEnergyBorder
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.reveal
@@ -61,11 +54,27 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Location
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Section
 import io.github.raghavsatyadev.androidworld.desktop.ui.onboarding.AndroidWorldOnboarding
 import io.github.raghavsatyadev.androidworld.desktop.ui.pairing.WifiPairingDialogHost
-import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyCometPill
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyScaffold
+import io.github.raghavsatyadev.appkit.energy.EnergySnackbarHost
+import io.github.raghavsatyadev.appkit.energy.EnergyThemeToggleButton
+import io.github.raghavsatyadev.appkit.energy.StageLight
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
-import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun areaHue(area: Area): EnergyHue =
+  when (area) {
+    Area.Screen,
+    Area.Files,
+    Area.PersonalData -> EnergyHue.Aqua
+    Area.Emulators -> EnergyHue.Emerald
+    Area.Logcat -> EnergyHue.Gold
+    Area.Settings -> EnergyHue.Violet
+    else -> EnergyHue.Cobalt
+  }
+
 @Composable
 fun AppShell(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMode) -> Unit) {
   val location by graph.navigator.location.collectAsState()
@@ -83,7 +92,7 @@ fun AppShell(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMod
   Toasts(graph, snackbar)
 
   if (showOnboarding) {
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
       AndroidWorldOnboarding(
         graph = graph,
         themeMode = themeMode,
@@ -94,7 +103,7 @@ fun AppShell(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMod
           showOnboarding = false
         },
       )
-      SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+      EnergySnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
   } else {
     AppShellContent(
@@ -125,10 +134,9 @@ fun AppShell(graph: AppGraph, themeMode: AppThemeMode, onThemeMode: (AppThemeMod
 }
 
 /**
- * Stateless shell chrome: compact rail, top header with MCP status & device bar, section tabs, and
- * content area.
+ * Stateless Borealis shell chrome: smoked-glass rail, StageLight backdrop, top bar with MCP status
+ * & device picker, section chips, and content area.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppShellContent(
   location: Location,
@@ -142,79 +150,74 @@ fun AppShellContent(
   snackbar: SnackbarHostState = remember { SnackbarHostState() },
   content: @Composable () -> Unit,
 ) {
+  val stageHue = areaHue(location.area)
   Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     AppRail(location = location, mcpRunning = mcpStatus.running, onOpenArea = onOpenArea)
-    Scaffold(
-      containerColor = MaterialTheme.colorScheme.background,
-      snackbarHost = { SnackbarHost(snackbar) },
+    EnergyScaffold(
+      modifier = Modifier.weight(1f).fillMaxSize(),
+      snackbarHost = { EnergySnackbarHost(snackbar) },
       topBar = {
-        Surface(color = MaterialTheme.colorScheme.background) {
-          Column {
-            Row(
-              Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              AnimatedContent(
-                location.area,
-                transitionSpec = fadeThrough(),
-                modifier = Modifier.weight(1f),
-              ) { area ->
-                Text(area.label, style = MaterialTheme.typography.headlineSmall)
-              }
-              if (mcpStatus.running) {
-                val emerald = LocalSemanticColors.current.emerald
-                Surface(
-                  shape = CircleShape,
-                  color = emerald.container,
-                  contentColor = emerald.onContainer,
-                  modifier =
-                    Modifier.padding(end = 12.dp)
-                      .luminousEnergyBorder(
-                        active = mcpStatus.sessions.isNotEmpty(),
-                        shape = CircleShape,
-                        strokeWidth = 1.25.dp,
-                      ),
-                ) {
+        Column {
+          Row(
+            Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            AnimatedContent(
+              location.area,
+              transitionSpec = fadeThrough(),
+              modifier = Modifier.weight(1f),
+            ) { area ->
+              Text(
+                area.label,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
+            if (mcpStatus.running) {
+              val mcpLabel =
+                "MCP · ${mcpStatus.sessions.size} agent" +
+                  if (mcpStatus.sessions.size == 1) "" else "s"
+              if (mcpStatus.sessions.isNotEmpty()) {
+                EnergyCometPill(
+                  text = mcpLabel,
+                  hue = EnergyHue.Emerald,
+                  active = true,
+                  modifier = Modifier.padding(end = 4.dp),
+                )
+              } else {
+                EnergyBadge(hue = EnergyHue.Emerald, modifier = Modifier.padding(end = 4.dp)) {
                   Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                   ) {
-                    Icon(
-                      Icons.Outlined.Hub,
-                      "MCP on",
-                      tint = emerald.accent,
-                      modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                      "MCP · ${mcpStatus.sessions.size} agent" +
-                        if (mcpStatus.sessions.size == 1) "" else "s",
-                      style = MaterialTheme.typography.labelLarge,
-                      color = emerald.onContainer,
-                    )
+                    Icon(Icons.Outlined.Hub, "MCP on", modifier = Modifier.size(14.dp))
+                    Text(mcpLabel)
                   }
                 }
               }
-              DeviceBarContent(deviceBarState, onDeviceBarIntent)
-              ExpressiveThemeToggleButton(
-                mode = themeMode,
-                onModeChange = onThemeMode,
-                modifier = Modifier.padding(start = 8.dp),
-              )
             }
-            AnimatedVisibility(
-              location.area.sections.size > 1,
-              enter = reveal(),
-              exit = conceal(),
-            ) {
-              SectionTabs(location, onSelectSection)
-            }
+            DeviceBarContent(deviceBarState, onDeviceBarIntent)
+            EnergyThemeToggleButton(
+              mode = themeMode,
+              onModeChange = onThemeMode,
+              toLightLabel = "Switch to light mode",
+              toDarkLabel = "Switch to dark mode",
+            )
+          }
+          AnimatedVisibility(
+            location.area.sections.size > 1,
+            enter = reveal(),
+            exit = conceal(),
+          ) {
+            SectionTabs(location, stageHue, onSelectSection)
           }
         }
       },
     ) { padding ->
-      Box(Modifier.padding(padding).fillMaxSize()) {
-        content()
+      Box(Modifier.fillMaxSize()) {
+        StageLight(hue = { stageHue }, gain = { 0.28f })
+        Box(Modifier.padding(padding).fillMaxSize()) { content() }
       }
     }
   }
@@ -269,30 +272,23 @@ private fun AppShellPreview(dark: Boolean, location: Location) {
   }
 }
 
-/** Connected toggle buttons for an area's sections (M3E button group). */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Borealis glass chips for an area's sections. */
 @Composable
-private fun SectionTabs(location: Location, onSelect: (Section) -> Unit) {
+private fun SectionTabs(location: Location, hue: EnergyHue, onSelect: (Section) -> Unit) {
   val sections = location.area.sections
   Row(
     Modifier.horizontalScroll(rememberScrollState())
       .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    sections.forEachIndexed { index, section ->
-      ToggleButton(
-        checked = section == location.section,
-        onCheckedChange = { onSelect(section) },
-        shapes =
-          when (index) {
-            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-            sections.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-          },
+    sections.forEach { section ->
+      EnergyChip(
+        selected = section == location.section,
+        onClick = { onSelect(section) },
+        hue = hue,
+        label = { Text(section.label) },
         modifier = Modifier.semantics { role = Role.Tab },
-      ) {
-        Text(section.label)
-      }
+      )
     }
   }
 }

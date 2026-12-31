@@ -16,12 +16,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.github.raghavsatyadev.appkit.energy.EnergyDivider
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +100,7 @@ fun McpAgentsList(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(start = 10.dp),
                 )
-                TextButton(onClick = { showIdle = !showIdle }) { Text(if (showIdle) "Hide idle" else "Show idle") }
+                EnergyGhostButton(onClick = { showIdle = !showIdle }) { Text(if (showIdle) "Hide idle" else "Show idle") }
             }
             AnimatedVisibility(showIdle) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -121,9 +122,10 @@ private fun AgentRow(
     onToggle: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    GlassPanel(
         shape = MaterialTheme.shapes.medium,
+        hue = if (active) EnergyHue.Emerald else null,
+        glow = { if (active) 0.30f else 0f },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
@@ -155,7 +157,7 @@ private fun AgentRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                TextButton(onClick = onDisconnect) { Text("Disconnect") }
+                EnergyGhostButton(onClick = onDisconnect, hue = EnergyHue.Coral) { Text("Disconnect") }
                 Icon(
                     if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = if (expanded) "Hide call log" else "Show call log",
@@ -170,7 +172,7 @@ private fun AgentRow(
 @Composable
 private fun CallLog(calls: List<McpCallRecord>) {
     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
-        HorizontalDivider(Modifier.padding(bottom = 6.dp))
+        EnergyDivider(Modifier.padding(bottom = 6.dp))
         if (calls.isEmpty()) {
             Text("No calls yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -19,13 +19,13 @@ import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +50,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColor
  * Interactive inline ADB device selector rendered in Step 2 of onboarding whenever multiple
  * devices are detected, allowing the user to pick the exact target device by serial.
  */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingDeviceSelectorStage(
     deviceBar: DeviceBarViewState,
@@ -114,9 +114,10 @@ fun OnboardingDeviceSelectorStage(
                     duplicateModel -> "$baseName (${item.serial.value})"
                     else -> baseName
                 }
-                FilterChip(
+                EnergyChip(
                     selected = item.isSelected,
                     onClick = { onSelectDevice(item.serial) },
+                    hue = EnergyHue.Emerald,
                     leadingIcon = {
                         Icon(
                             imageVector = if (item.isSelected) Icons.Filled.Check else connectionIcon(item.connectionKind),
@@ -135,9 +136,10 @@ fun OnboardingDeviceSelectorStage(
             }
         }
 
-        Surface(
+        GlassPanel(
             shape = RoundedCornerShape(16.dp),
-            color = scheme.surface.copy(alpha = 0.9f),
+            hue = if (selected != null) EnergyHue.Emerald else null,
+            glow = { if (selected != null) 0.35f else 0f },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -175,7 +177,7 @@ fun OnboardingDeviceSelectorStage(
                     }
                 }
                 if (deviceBar.isRefreshing) {
-                    LoadingIndicator(Modifier.size(28.dp))
+                    EnergyOpenRing(hue = EnergyHue.Emerald, size = 24.dp)
                 }
             }
         }

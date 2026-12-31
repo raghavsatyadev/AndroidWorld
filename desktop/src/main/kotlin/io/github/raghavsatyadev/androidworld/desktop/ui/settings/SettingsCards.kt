@@ -7,11 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,8 +19,13 @@ import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
 import io.github.raghavsatyadev.androidworld.core.domain.settings.SettingsState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.EnergyThemeSwitchRow
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
-import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeSwitchRow
 
 @Composable
 internal fun ToolsCardContent(
@@ -36,7 +37,7 @@ internal fun ToolsCardContent(
   onHelpTool: (ToolId) -> Unit,
   onSave: () -> Unit,
 ) {
-  SectionCard(title = "Tools and capture") {
+  SectionCard(title = "Tools and capture", hue = EnergyHue.Violet) {
     Text(
       "Leave a path empty to find it from ANDROID_HOME, the default SDK folder or PATH.",
       style = MaterialTheme.typography.bodySmall,
@@ -62,30 +63,48 @@ internal fun ToolsCardContent(
     ) {
       onHelpTool(ToolId.Scrcpy)
     }
-    OutlinedTextField(
-      state.captureDir,
-      onCaptureDirChange,
-      label = { Text("Screenshot folder") },
-      isError = state.captureDirError != null,
-      supportingText = state.captureDirError?.let { err -> { Text(err) } },
-      singleLine = true,
-      modifier = Modifier.fillMaxWidth(),
-    )
-    OutlinedTextField(
-      state.bufferKb,
-      onBufferKbChange,
-      label = { Text("Logcat buffer (KB)") },
-      isError = state.bufferKbError != null,
-      supportingText = {
-        Text(
-          state.bufferKbError
-            ?: "Range: ${SettingsState.MIN_LOGCAT_BUFFER_SIZE_KB}–${SettingsState.MAX_LOGCAT_BUFFER_SIZE_KB} KB (in use: ${state.activeBufferKb} KB)",
-        )
-      },
-      singleLine = true,
-      modifier = Modifier.widthIn(max = 320.dp),
-    )
-    Button(onClick = onSave) { Text("Save") }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(
+        "Screenshot folder",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      EnergyTextField(
+        value = state.captureDir,
+        onValueChange = onCaptureDirChange,
+        placeholder = "Screenshot folder",
+        singleLine = true,
+        hue = if (state.captureDirError != null) EnergyHue.Coral else EnergyHue.Violet,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      state.captureDirError?.let {
+        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+      }
+    }
+    Column(Modifier.widthIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(
+        "Logcat buffer (KB)",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      EnergyTextField(
+        value = state.bufferKb,
+        onValueChange = onBufferKbChange,
+        placeholder = "1024",
+        singleLine = true,
+        hue = if (state.bufferKbError != null) EnergyHue.Coral else EnergyHue.Violet,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      Text(
+        state.bufferKbError
+          ?: "Range: ${SettingsState.MIN_LOGCAT_BUFFER_SIZE_KB}–${SettingsState.MAX_LOGCAT_BUFFER_SIZE_KB} KB (in use: ${state.activeBufferKb} KB)",
+        style = MaterialTheme.typography.labelSmall,
+        color =
+          if (state.bufferKbError != null) MaterialTheme.colorScheme.error
+          else MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    EnergyButton(onClick = onSave, hue = EnergyHue.Cobalt) { Text("Save") }
   }
 }
 
@@ -96,15 +115,21 @@ internal fun AppearanceCardContent(
   onCopyScreenshotsChange: (Boolean) -> Unit,
   onThemeMode: (AppThemeMode) -> Unit,
 ) {
-  SectionCard(title = "Appearance") {
-    ExpressiveThemeSwitchRow(mode = themeMode, onModeChange = onThemeMode)
+  SectionCard(title = "Appearance", hue = EnergyHue.Violet) {
+    EnergyThemeSwitchRow(
+      title = "Theme",
+      mode = themeMode,
+      onModeChange = onThemeMode,
+      lightLabel = "Light",
+      darkLabel = "Dark",
+    )
     SwitchRow("Copy screenshots to the clipboard", copyScreenshots, onCopyScreenshotsChange)
   }
 }
 
 @Composable
 internal fun SetupGuideCardContent(onReplayOnboarding: () -> Unit) {
-  SectionCard(title = "Setup & onboarding") {
+  SectionCard(title = "Setup & onboarding", hue = EnergyHue.Violet) {
     Row(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
@@ -116,7 +141,7 @@ internal fun SetupGuideCardContent(onReplayOnboarding: () -> Unit) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.weight(1f),
       )
-      FilledTonalButton(onClick = onReplayOnboarding) {
+      EnergySecondaryButton(onClick = onReplayOnboarding, hue = EnergyHue.Violet) {
         Text("Re-run setup guide")
       }
     }
@@ -125,21 +150,20 @@ internal fun SetupGuideCardContent(onReplayOnboarding: () -> Unit) {
 
 @Composable
 internal fun SupportDiagnosticsCardContent() {
-  SectionCard(title = "Support & diagnostics") {
-    DiagnosticsSettingsSection()
-  }
+  DiagnosticsSettingsSection()
 }
 
 @Composable
 internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
   Row(
-    modifier = Modifier.fillMaxWidth()
-      .clip(MaterialTheme.shapes.small)
-      .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-      .padding(vertical = 4.dp),
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(MaterialTheme.shapes.small)
+        .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+        .padding(vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(label, Modifier.weight(1f))
-    Switch(checked = checked, onCheckedChange = null)
+    EnergySwitch(checked = checked, onCheckedChange = onChange, hue = EnergyHue.Violet)
   }
 }

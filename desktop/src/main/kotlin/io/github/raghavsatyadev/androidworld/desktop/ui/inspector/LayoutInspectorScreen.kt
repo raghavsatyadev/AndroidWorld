@@ -15,13 +15,13 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -132,44 +132,47 @@ fun LayoutInspectorScreenContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Highlight issues", style = MaterialTheme.typography.labelLarge)
-                Switch(
+                EnergySwitch(
                     checked = state.highlightIssues,
-                    onCheckedChange = null,
+                    onCheckedChange = onHighlightIssuesChange,
+                    hue = EnergyHue.Coral,
                 )
             }
 
             StableBusySlot(busy = state.capturing, size = 32.dp, indicatorSize = 24.dp) {}
 
-            FilledTonalButton(
+            EnergySecondaryButton(
                 onClick = onRecapture,
                 enabled = state.deviceOnline && !state.capturing,
-                shapes = ButtonDefaults.shapes(),
+                hue = EnergyHue.Aqua,
             ) {
                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Spacer(Modifier.width(8.dp))
                 Text("Refresh")
             }
         }
 
         state.error?.let { err ->
-            Surface(
+            GlassPanel(
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                hue = EnergyHue.Coral,
+                glow = { 0.45f },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = err,
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
         }
 
         if (state.deviceGone) {
-            Surface(
+            GlassPanel(
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                hue = EnergyHue.Gold,
+                glow = { 0.25f },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
@@ -187,9 +190,8 @@ fun LayoutInspectorScreenContent(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
+                GlassPanel(
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.weight(0.36f).fillMaxHeight(),
                 ) {
                     InspectorScreenshot(
@@ -199,9 +201,8 @@ fun LayoutInspectorScreenContent(
                         modifier = Modifier.fillMaxSize().padding(12.dp),
                     )
                 }
-                Surface(
+                GlassPanel(
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.weight(0.32f).fillMaxHeight(),
                 ) {
                     NodeTreePane(

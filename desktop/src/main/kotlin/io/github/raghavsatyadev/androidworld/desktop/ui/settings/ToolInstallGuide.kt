@@ -17,12 +17,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.github.raghavsatyadev.appkit.energy.EnergyDialog
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -119,8 +121,9 @@ fun ToolInstallGuideDialog(graph: AppGraph, tool: ToolId, onDismiss: () -> Unit)
 @Composable
 fun ToolInstallGuideDialog(tool: ToolId, onCommandCopied: () -> Unit, onDismiss: () -> Unit) {
     val guide = guideFor(tool)
-    AlertDialog(
+    EnergyDialog(
         onDismissRequest = onDismiss,
+        hue = EnergyHue.Cobalt,
         title = { Text(guide.title) },
         text = {
             Column(
@@ -136,7 +139,7 @@ fun ToolInstallGuideDialog(tool: ToolId, onCommandCopied: () -> Unit, onDismiss:
                 CommandRow(guide.apt, onCommandCopied)
                 guide.aptNote?.let { Hint(it) }
                 GuideHeading("Or download it")
-                TextButton(onClick = { openInBrowser(guide.downloadUrl) }) {
+                EnergyGhostButton(onClick = { openInBrowser(guide.downloadUrl) }) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp))
                     Text(guide.downloadLabel, Modifier.padding(start = 8.dp))
                 }
@@ -153,7 +156,7 @@ fun ToolInstallGuideDialog(tool: ToolId, onCommandCopied: () -> Unit, onDismiss:
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { EnergyGhostButton(onClick = onDismiss) { Text("Close") } },
     )
 }
 
@@ -169,18 +172,18 @@ private fun Hint(text: String) {
 
 @Composable
 private fun CommandRow(command: String, onCommandCopied: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            .padding(start = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SelectionContainer(Modifier.weight(1f)) {
-            Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
-        }
-        IconTooltip("Copy command") {
-            IconButton(onClick = { copyText(command); onCommandCopied() }) {
-                Icon(Icons.Filled.ContentCopy, "Copy command", Modifier.size(18.dp))
+    GlassPanel(shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SelectionContainer(Modifier.weight(1f)) {
+                Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+            }
+            IconTooltip("Copy command") {
+                EnergyIconButton(onClick = { copyText(command); onCommandCopied() }, hue = EnergyHue.Cobalt) {
+                    Icon(Icons.Filled.ContentCopy, "Copy command", Modifier.size(18.dp))
+                }
             }
         }
     }
@@ -196,7 +199,7 @@ fun HowToInstallLink(graph: AppGraph, tool: ToolId) {
 @Composable
 fun HowToInstallLink(tool: ToolId, onCommandCopied: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text("How to install ${tool.name.lowercase()}") }
+    EnergyGhostButton(onClick = { open = true }) { Text("How to install ${tool.name.lowercase()}") }
     if (open) ToolInstallGuideDialog(tool = tool, onCommandCopied = onCommandCopied) { open = false }
 }
 

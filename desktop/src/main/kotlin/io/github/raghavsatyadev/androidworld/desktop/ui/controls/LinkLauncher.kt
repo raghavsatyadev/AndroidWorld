@@ -2,25 +2,32 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.controls
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyCheckbox
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.di.DeviceControlsModule
@@ -123,39 +129,50 @@ private fun LinkLauncherScreenPreview(dark: Boolean) {
 @Composable
 private fun LinkForm(state: DeepLinkLauncherState, onIntent: (DeepLinkLauncherIntent) -> Unit) {
     val open = { onIntent(DeepLinkLauncherIntent.Open) }
-    OutlinedTextField(
-        state.uri, { onIntent(DeepLinkLauncherIntent.EditUri(it)) },
-        label = { Text("Link") },
-        placeholder = { Text("myapp://screen/42 or https://example.com/path") },
-        isError = state.uri.isNotBlank() && !state.uriValid,
-        supportingText = if (state.uri.isNotBlank() && !state.uriValid) ({ Text("A link needs a scheme, like https:// or myapp://") }) else null,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { open() }),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            state.packageName, { onIntent(DeepLinkLauncherIntent.EditPackage(it)) },
-            label = { Text("Only in app (optional)") },
-            placeholder = { Text("com.example.app") },
+    val uriError = state.uri.isNotBlank() && !state.uriValid
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        EnergyTextField(
+            value = state.uri,
+            onValueChange = { onIntent(DeepLinkLauncherIntent.EditUri(it)) },
+            placeholder = "myapp://screen/42 or https://example.com/path",
             singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            hue = if (uriError) EnergyHue.Coral else EnergyHue.Cobalt,
+            modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter) && state.canOpen) {
+                    open()
+                    true
+                } else false
+            },
+        )
+        if (uriError) {
+            Text("A link needs a scheme, like https:// or myapp://", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        EnergyTextField(
+            value = state.packageName,
+            onValueChange = { onIntent(DeepLinkLauncherIntent.EditPackage(it)) },
+            placeholder = "Only in app (optional, e.g. com.example.app)",
+            singleLine = true,
+            hue = EnergyHue.Cobalt,
             modifier = Modifier.width(320.dp),
         )
         Row(
             Modifier.clip(MaterialTheme.shapes.small)
                 .toggleable(value = state.coldStart, role = Role.Checkbox) { onIntent(DeepLinkLauncherIntent.SetColdStart(it)) }
-                .heightIn(min = 48.dp)
-                .padding(end = 12.dp),
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Checkbox(state.coldStart, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
+            EnergyCheckbox(checked = state.coldStart, onCheckedChange = { onIntent(DeepLinkLauncherIntent.SetColdStart(it)) }, hue = EnergyHue.Cobalt)
             Text("Cold start (stop the app first)")
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-            Button(onClick = open, enabled = state.canOpen) {
-                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.padding(end = 8.dp))
+            EnergyButton(onClick = open, enabled = state.canOpen, hue = EnergyHue.Cobalt) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(if (state.launch.busy) "Opening…" else "Open on device")
             }
         }
@@ -188,24 +205,24 @@ private fun CommandPreview(
     copy: (String, String) -> Unit,
 ) {
     if (state.preview.isBlank()) return
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    GlassPanel(
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 state.preview,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                modifier = Modifier.weight(1f).padding(vertical = 6.dp),
             )
-            TextButton(onClick = { onIntent(DeepLinkLauncherIntent.SetCommandExpanded(!state.commandExpanded)) }) {
+            EnergyGhostButton(onClick = { onIntent(DeepLinkLauncherIntent.SetCommandExpanded(!state.commandExpanded)) }) {
                 Text(if (state.commandExpanded) "One line" else "Expand")
             }
             AnimatedVisibility(state.terminalCommand.isNotBlank(), enter = reveal(), exit = conceal()) {
-                TextButton(onClick = { copy(state.terminalCommand, "Command copied") }) {
-                    Icon(Icons.Filled.ContentCopy, null, Modifier.padding(end = 8.dp))
+                EnergyGhostButton(onClick = { copy(state.terminalCommand, "Command copied") }) {
+                    Icon(Icons.Filled.ContentCopy, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text("Copy")
                 }
             }

@@ -23,14 +23,9 @@ import androidx.compose.material.icons.outlined.ScreenShare
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -63,8 +58,8 @@ import io.github.raghavsatyadev.androidworld.core.domain.foreground.PackageDetai
 import io.github.raghavsatyadev.androidworld.core.domain.foreground.ProcessInfo
 import io.github.raghavsatyadev.androidworld.core.domain.packages.AppInfo
 import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
-import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.mcp.McpStatus
+import io.github.raghavsatyadev.androidworld.desktop.platform.copyTextSafely
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
@@ -73,15 +68,15 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Area
 import io.github.raghavsatyadev.androidworld.desktop.ui.nav.Section
 import io.github.raghavsatyadev.androidworld.desktop.ui.settings.rememberMissingTool
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergySectionHeader
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import kotlin.time.Duration.Companion.minutes
 
 @Composable
-fun DeviceScreen(
-  graph: AppGraph,
-  onReplayOnboarding: () -> Unit,
-) {
+fun DeviceScreen(graph: AppGraph, onReplayOnboarding: () -> Unit) {
   val facts by graph.deviceFacts.state.collectAsState()
   val bar by graph.deviceBar.state.collectAsState()
   val mcpStatus by graph.mcp.status.collectAsState()
@@ -119,7 +114,9 @@ fun DeviceScreen(
         }
       } else {
         val snippet = graph.mcp.configSnippet()
-        if (snippet != null && copyTextSafely(snippet) { graph.toast(it, FeedbackSeverity.Error) }) {
+        if (
+          snippet != null && copyTextSafely(snippet) { graph.toast(it, FeedbackSeverity.Error) }
+        ) {
           graph.toast("MCP JSON snippet copied", FeedbackSeverity.Success)
         }
       }
@@ -157,9 +154,7 @@ fun DeviceScreenContent(
   ScrollbarBox(scrollState, Modifier.fillMaxSize()) { contentModifier ->
     Column(
       modifier =
-        contentModifier
-          .verticalScroll(scrollState)
-          .padding(horizontal = 24.dp, vertical = 16.dp),
+        contentModifier.verticalScroll(scrollState).padding(horizontal = 24.dp, vertical = 16.dp),
       horizontalAlignment = Alignment.Start,
     ) {
       Column(
@@ -198,7 +193,6 @@ fun DeviceScreenContent(
   }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun QuietForegroundStrip(
   currentApp: CurrentAppViewState,
@@ -206,11 +200,7 @@ private fun QuietForegroundStrip(
   onOpenRemote: () -> Unit,
 ) {
   val display = currentApp.display
-  Surface(
-    shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
-    modifier = Modifier.fillMaxWidth(),
-  ) {
+  GlassPanel(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -235,13 +225,13 @@ private fun QuietForegroundStrip(
               overflow = TextOverflow.Ellipsis,
             )
           }
-          FilledTonalButton(
+          EnergySecondaryButton(
             onClick = {
               val act = if (display.killed) CurrentAppAction.Launch else CurrentAppAction.Restart
               onAction(act, display.app.packageName)
             },
             enabled = currentApp.busy == null,
-            shapes = ButtonDefaults.shapes(),
+            hue = EnergyHue.Cobalt,
           ) {
             Icon(
               if (display.killed) Icons.Rounded.PlayArrow else Icons.Rounded.RestartAlt,
@@ -274,7 +264,7 @@ private fun QuietForegroundStrip(
           }
         }
       }
-      TextButton(onClick = onOpenRemote, shapes = ButtonDefaults.shapes()) {
+      EnergyGhostButton(onClick = onOpenRemote) {
         Text("Remote & Controls")
         Spacer(Modifier.width(4.dp))
         Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(16.dp))
@@ -283,7 +273,7 @@ private fun QuietForegroundStrip(
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickLaunchStrip(
   onOpenAreaSection: (Area, Section) -> Unit,
@@ -295,12 +285,8 @@ private fun QuickLaunchStrip(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-      Text(
-        text = "Quick workspace jumps",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      TextButton(onClick = onReplayOnboarding, shapes = ButtonDefaults.shapes()) {
+      EnergySectionHeader(title = "Quick workspace jumps", hue = EnergyHue.Cobalt)
+      EnergyGhostButton(onClick = onReplayOnboarding) {
         Icon(Icons.Outlined.Checklist, null, Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text("Setup guide")
@@ -312,34 +298,30 @@ private fun QuickLaunchStrip(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      QuickJumpPill("Screen Mirror", Icons.Outlined.ScreenShare) {
+      QuickJumpPill("Screen Mirror", Icons.Outlined.ScreenShare, EnergyHue.Aqua) {
         onOpenAreaSection(Area.Screen, Section.Share)
       }
-      QuickJumpPill("Live Logcat", Icons.AutoMirrored.Outlined.Notes) {
+      QuickJumpPill("Live Logcat", Icons.AutoMirrored.Outlined.Notes, EnergyHue.Gold) {
         onOpenAreaSection(Area.Logcat, Section.Logcat)
       }
-      QuickJumpPill("Installed Apps", Icons.Outlined.Apps) {
+      QuickJumpPill("Installed Apps", Icons.Outlined.Apps, EnergyHue.Cobalt) {
         onOpenAreaSection(Area.Apps, Section.Installed)
       }
-      QuickJumpPill("Remote & Controls", Icons.Outlined.Tune) {
+      QuickJumpPill("Remote & Controls", Icons.Outlined.Tune, EnergyHue.Emerald) {
         onOpenAreaSection(Area.Device, Section.Remote)
       }
     }
   }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun QuickJumpPill(label: String, icon: ImageVector, onClick: () -> Unit) {
-  FilledTonalButton(
-    onClick = onClick,
-    shapes = ButtonDefaults.shapes(),
-    colors =
-      ButtonDefaults.filledTonalButtonColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-      ),
-  ) {
+private fun QuickJumpPill(
+  label: String,
+  icon: ImageVector,
+  hue: EnergyHue,
+  onClick: () -> Unit,
+) {
+  EnergySecondaryButton(onClick = onClick, hue = hue) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
     Text(label)

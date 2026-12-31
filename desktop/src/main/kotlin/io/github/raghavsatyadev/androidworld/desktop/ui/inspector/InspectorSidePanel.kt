@@ -17,8 +17,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySectionHeader
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,18 +46,14 @@ fun InspectorSidePanel(
         modifier = modifier.fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Surface(
+        GlassPanel(
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.weight(0.56f).fillMaxWidth(),
         ) {
             Column(Modifier.fillMaxSize()) {
-                Text(
-                    text = "Properties",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
-                )
+                Box(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)) {
+                    EnergySectionHeader(title = "Properties", hue = EnergyHue.Aqua)
+                }
                 val selectedNode = state.selectedNode
                 if (selectedNode == null) {
                     Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -76,15 +75,16 @@ fun InspectorSidePanel(
                             ) {
                                 if (state.selectedFindings.isNotEmpty()) {
                                     items(state.selectedFindings) { finding ->
-                                        Surface(
+                                        GlassPanel(
                                             shape = MaterialTheme.shapes.small,
-                                            color = MaterialTheme.colorScheme.errorContainer,
-                                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                            hue = EnergyHue.Coral,
+                                            glow = { 0.45f },
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Text(
                                                 text = finding.message,
                                                 style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             )
                                         }
@@ -123,9 +123,10 @@ fun InspectorSidePanel(
         }
 
         val findings = state.capture?.findings.orEmpty()
-        Surface(
+        GlassPanel(
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            hue = if (findings.isNotEmpty()) EnergyHue.Coral else null,
+            glow = { if (findings.isNotEmpty()) 0.25f else 0f },
             modifier = Modifier.weight(0.44f).fillMaxWidth(),
         ) {
             Column(Modifier.fillMaxSize()) {
@@ -134,10 +135,9 @@ fun InspectorSidePanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = "Accessibility audit",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                    EnergySectionHeader(
+                        title = "Accessibility audit",
+                        hue = if (findings.isEmpty()) EnergyHue.Emerald else EnergyHue.Coral,
                     )
                     Text(
                         text = "${findings.size} ${if (findings.size == 1) "issue" else "issues"}",
@@ -174,9 +174,10 @@ fun InspectorSidePanel(
                                     if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
                                     else MaterialTheme.colorScheme.onSurfaceVariant
 
-                                Surface(
+                                GlassPanel(
                                     shape = MaterialTheme.shapes.medium,
-                                    color = rowBg,
+                                    hue = if (isSelected) EnergyHue.Coral else null,
+                                    glow = { if (isSelected) 0.45f else 0f },
                                     modifier = Modifier.fillMaxWidth()
                                         .clip(MaterialTheme.shapes.medium)
                                         .let { mod -> if (isSelected) mod else mod.desktopHover(MaterialTheme.shapes.medium) }
@@ -190,16 +191,9 @@ fun InspectorSidePanel(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.errorContainer,
-                                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                            ) {
+                                            EnergyBadge(hue = EnergyHue.Coral) {
                                                 Text(
                                                     text = kindLabel(finding.kind),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                                     maxLines = 1,
                                                 )
                                             }
@@ -209,7 +203,7 @@ fun InspectorSidePanel(
                                                     fontFamily = AppMonoFontFamily,
                                                     fontFeatureSettings = "tnum",
                                                 ),
-                                                color = secondaryInk,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -217,7 +211,7 @@ fun InspectorSidePanel(
                                         Text(
                                             text = finding.message,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = primaryInk,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }

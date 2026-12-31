@@ -28,9 +28,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySectionHeader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -94,22 +96,16 @@ fun NodeTreePane(
             modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "Hierarchy",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Box(Modifier.weight(1f)) {
+                EnergySectionHeader(title = "Hierarchy", hue = EnergyHue.Aqua)
+            }
             IconTooltip("Expand all") {
-                IconButton(onClick = onExpandAll) {
+                EnergyIconButton(onClick = onExpandAll, hue = EnergyHue.Aqua) {
                     Icon(Icons.Filled.UnfoldMore, contentDescription = "Expand all")
                 }
             }
             IconTooltip("Collapse all") {
-                IconButton(onClick = onCollapseAll) {
+                EnergyIconButton(onClick = onCollapseAll, hue = EnergyHue.Aqua) {
                     Icon(Icons.Filled.UnfoldLess, contentDescription = "Collapse all")
                 }
             }

@@ -6,16 +6,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -119,33 +122,48 @@ private fun LocaleCard(state: LocaleViewState, onIntent: (LocaleIntent) -> Unit)
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = { onIntent(LocaleIntent.Reset) }, enabled = !busy && current?.overridden == true) {
+            EnergySecondaryButton(onClick = { onIntent(LocaleIntent.Reset) }, enabled = !busy && current?.overridden == true, hue = EnergyHue.Cobalt) {
                 Text("Reset to ${current?.original ?: "original"}")
             }
         }
-        OutlinedTextField(
-            state.query, { onIntent(LocaleIntent.Search(it)) },
-            label = { Text("Search languages and regions") },
+        EnergyTextField(
+            value = state.query,
+            onValueChange = { onIntent(LocaleIntent.Search(it)) },
+            placeholder = "Search languages and regions",
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            hue = EnergyHue.Cobalt,
+            modifier = Modifier.fillMaxWidth(),
         )
         Caption(if (state.searching) "Matches" else "Test locales: these catch truncation and right-to-left bugs.")
         AnimatedContent(state.rows, transitionSpec = fadeThrough(), contentKey = { rows -> rows.map { it.tag } }) { rows ->
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (rows.isEmpty()) Caption("No language matches “${state.query}”.")
                 rows.forEach { row ->
                     val isCurrent = current?.current.equals(row.tag, ignoreCase = true)
-                    ListItem(
-                        headlineContent = { Text(row.tag, fontFamily = FontFamily.Monospace) },
-                        supportingContent = { Text(row.explanation) },
-                        trailingContent = {
-                            if (isCurrent) Text("Current", color = MaterialTheme.colorScheme.primary)
-                        },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.selectable(selected = isCurrent, enabled = !busy, role = Role.RadioButton) {
-                            onIntent(LocaleIntent.Apply(row.tag))
-                        },
-                    )
+                    GlassPanel(
+                        shape = MaterialTheme.shapes.medium,
+                        hue = if (isCurrent) EnergyHue.Cobalt else null,
+                        glow = { if (isCurrent) 0.40f else 0f },
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .desktopHover(MaterialTheme.shapes.medium)
+                            .selectable(selected = isCurrent, enabled = !busy, role = Role.RadioButton) {
+                                onIntent(LocaleIntent.Apply(row.tag))
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(row.tag, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleSmall)
+                                Text(row.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (isCurrent) EnergyBadge(hue = EnergyHue.Cobalt) { Text("Current") }
+                        }
+                    }
                 }
             }
         }
@@ -175,19 +193,32 @@ private fun LocationCard(state: LocationViewState, onIntent: (LocationIntent) ->
         var latitude by rememberSaveable { mutableStateOf("") }
         var longitude by rememberSaveable { mutableStateOf("") }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            OutlinedTextField(
-                latitude, { latitude = it }, label = { Text("Latitude") }, singleLine = true,
-                isError = state.latitudeError != null, supportingText = state.latitudeError?.let { { Text(it) } },
-                modifier = Modifier.width(200.dp),
-            )
-            OutlinedTextField(
-                longitude, { longitude = it }, label = { Text("Longitude") }, singleLine = true,
-                isError = state.longitudeError != null, supportingText = state.longitudeError?.let { { Text(it) } },
-                modifier = Modifier.width(200.dp),
-            )
-            FilledTonalButton(
+            Column(Modifier.width(200.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                EnergyTextField(
+                    value = latitude,
+                    onValueChange = { latitude = it },
+                    placeholder = "Latitude",
+                    singleLine = true,
+                    hue = if (state.latitudeError != null) EnergyHue.Coral else EnergyHue.Cobalt,
+                    modifier = Modifier.width(200.dp),
+                )
+                state.latitudeError?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+            }
+            Column(Modifier.width(200.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                EnergyTextField(
+                    value = longitude,
+                    onValueChange = { longitude = it },
+                    placeholder = "Longitude",
+                    singleLine = true,
+                    hue = if (state.longitudeError != null) EnergyHue.Coral else EnergyHue.Cobalt,
+                    modifier = Modifier.width(200.dp),
+                )
+                state.longitudeError?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+            }
+            EnergySecondaryButton(
                 onClick = { onIntent(LocationIntent.Custom(latitude, longitude)) },
                 enabled = !state.applying && latitude.isNotBlank() && longitude.isNotBlank(),
+                hue = EnergyHue.Cobalt,
             ) { Text("Set") }
         }
     }

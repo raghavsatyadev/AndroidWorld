@@ -16,11 +16,14 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.RotateRight
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -170,33 +173,34 @@ fun EmulatorScreenContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconTooltip("Back") {
-                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.BACK)) }) {
+                EnergyIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.BACK)) }, hue = EnergyHue.Aqua) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                 }
             }
             IconTooltip("Home") {
-                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.HOME)) }) {
+                EnergyIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.HOME)) }, hue = EnergyHue.Aqua) {
                     Icon(Icons.Filled.Home, "Home")
                 }
             }
             IconTooltip("Recent apps") {
-                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.RECENTS)) }) {
+                EnergyIconButton(onClick = { onIntent(EmulatorScreenIntent.Key(EmulatorKeys.RECENTS)) }, hue = EnergyHue.Aqua) {
                     Icon(Icons.Filled.Apps, "Recent apps")
                 }
             }
             IconTooltip("Rotate left") {
-                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateLeft) }) {
+                EnergyIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateLeft) }, hue = EnergyHue.Aqua) {
                     Icon(Icons.Filled.RotateLeft, "Rotate left")
                 }
             }
             IconTooltip("Rotate right") {
-                FilledTonalIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateRight) }) {
+                EnergyIconButton(onClick = { onIntent(EmulatorScreenIntent.RotateRight) }, hue = EnergyHue.Aqua) {
                     Icon(Icons.Filled.RotateRight, "Rotate right")
                 }
             }
-            FilterChip(
+            EnergyChip(
                 selected = showFrame,
                 onClick = onToggleFrame,
+                hue = EnergyHue.Aqua,
                 label = { Text("Frame") },
             )
             when (val status = state.status) {
@@ -224,9 +228,10 @@ fun EmulatorScreenContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 for (posture in hw.postures) {
-                    FilterChip(
+                    EnergyChip(
                         selected = state.posture == posture,
                         onClick = { onIntent(EmulatorScreenIntent.SetPosture(posture)) },
+                        hue = EnergyHue.Aqua,
                         label = { Text(posture.label) },
                     )
                 }
@@ -252,9 +257,8 @@ fun EmulatorScreenContent(
                         onUnsupportedChar = onUnsupportedChar,
                     )
                     if (failed != null) {
-                        androidx.compose.material3.Surface(
-                            color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
-                            modifier = Modifier.fillMaxSize(),
+                        Box(
+                            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f)),
                         ) {
                             Column(
                                 Modifier.fillMaxSize().padding(24.dp),
@@ -262,7 +266,7 @@ fun EmulatorScreenContent(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(failed.message, color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyLarge)
-                                androidx.compose.material3.Button(onClick = { onIntent(EmulatorScreenIntent.Start(serial)) }) {
+                                EnergyButton(onClick = { onIntent(EmulatorScreenIntent.Start(serial)) }, hue = EnergyHue.Aqua) {
                                     Text("Retry")
                                 }
                             }
@@ -279,7 +283,7 @@ fun EmulatorScreenContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(failed.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
-                    androidx.compose.material3.Button(onClick = { onIntent(EmulatorScreenIntent.Start(serial)) }) {
+                    EnergyButton(onClick = { onIntent(EmulatorScreenIntent.Start(serial)) }, hue = EnergyHue.Aqua) {
                         Text("Retry")
                     }
                 }

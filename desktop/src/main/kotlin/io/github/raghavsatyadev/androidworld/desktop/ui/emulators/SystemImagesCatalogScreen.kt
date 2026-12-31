@@ -20,14 +20,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -213,7 +213,7 @@ fun SystemImagesCatalogScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    LoadingIndicator(Modifier.size(32.dp))
+                    EnergyOpenRing(hue = EnergyHue.Emerald, size = 26.dp)
                     Caption("Reading system images from the android CLI…")
                 }
             }
@@ -228,13 +228,13 @@ fun SystemImagesCatalogScreen(
                         Caption("Showing ABIs for this computer (${state.hostAbis.joinToString()}). Turn on All ABIs to see the rest.")
                     }
                     if (hasActiveFilters) {
-                        OutlinedButton(onClick = {
+                        EnergySecondaryButton(onClick = {
                             query = ""
                             statusFilter = CatalogStatusFilter.All
                             serviceFilter = null
                             targetFilter = null
                             abiFilter = null
-                        }) {
+                        }, hue = EnergyHue.Emerald) {
                             Text("Show all images")
                         }
                     }
@@ -257,17 +257,19 @@ fun SystemImagesCatalogScreen(
                         ) {
                             if (image.installed) {
                                 IconTooltip("Delete system image") {
-                                    IconButton(
+                                    EnergyIconButton(
                                         onClick = { onIntent(SystemImagesIntent.Remove(image)) },
                                         enabled = state.task == null,
+                                        hue = EnergyHue.Coral,
                                     ) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                                        Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             } else {
-                                FilledTonalButton(
+                                EnergySecondaryButton(
                                     onClick = { onIntent(SystemImagesIntent.Install(image)) },
                                     enabled = state.task == null,
+                                    hue = EnergyHue.Emerald,
                                 ) {
                                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
@@ -297,7 +299,7 @@ private fun CatalogHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         IconTooltip("Back to Emulators (Esc)") {
-            IconButton(onClick = onBack) {
+            EnergyIconButton(onClick = onBack, hue = EnergyHue.Emerald) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
         }
@@ -326,7 +328,7 @@ private fun CatalogHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("All ABIs", style = MaterialTheme.typography.labelLarge)
-                Switch(checked = showAllAbis, onCheckedChange = null)
+                EnergySwitch(checked = showAllAbis, onCheckedChange = onToggleAllAbis, hue = EnergyHue.Emerald)
             }
             RefreshButton(onClick = onRefresh)
         }

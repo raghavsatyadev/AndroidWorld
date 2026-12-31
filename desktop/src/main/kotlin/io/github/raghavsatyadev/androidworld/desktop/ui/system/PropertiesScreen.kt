@@ -13,11 +13,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,9 +62,9 @@ fun PropertiesScreenContent(state: PropertiesState, onIntent: (PropertiesIntent)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SysSearchField(state.query, "Search names and values", Modifier.weight(1f)) { onIntent(PropertiesIntent.Filter(it)) }
             StableBusySlot(busy = state.writing || state.loading) { RefreshButton { onIntent(PropertiesIntent.Load) } }
-            FilledTonalButton(onClick = { editing = PropEdit(null, "") }) {
-                Icon(Icons.Filled.Add, null)
-                Text("New", Modifier.padding(start = 8.dp))
+            EnergySecondaryButton(onClick = { editing = PropEdit(null, "") }, hue = EnergyHue.Cobalt) {
+                Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
+                Text("New", Modifier.padding(start = 6.dp))
             }
         }
         val shell = when (state.root) {

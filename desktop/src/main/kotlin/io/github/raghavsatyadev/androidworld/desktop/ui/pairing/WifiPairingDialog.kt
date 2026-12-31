@@ -2,14 +2,15 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.pairing
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.github.raghavsatyadev.appkit.energy.EnergyDialog
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySegmentedRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -97,11 +98,12 @@ fun WifiPairingDialogContent(
     onPair: (pairingEndpoint: String, code: String, connectEndpoint: String) -> Unit,
     onClose: () -> Unit,
 ) {
-    AlertDialog(
+    EnergyDialog(
         onDismissRequest = onClose,
+        hue = EnergyHue.Aqua,
         title = { Text("Pair device over Wi-Fi") },
         confirmButton = {
-            TextButton(onClick = onClose) {
+            EnergyGhostButton(onClick = onClose) {
                 Text("Close")
             }
         },
@@ -113,18 +115,13 @@ fun WifiPairingDialogContent(
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                PrimaryTabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { onSelectTab(0) },
-                        text = { Text("QR code") },
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { onSelectTab(1) },
-                        text = { Text("Pairing code") },
-                    )
-                }
+                EnergySegmentedRow(
+                    options = listOf("QR code", "Pairing code"),
+                    selectedIndex = selectedTab,
+                    onSelect = onSelectTab,
+                    hue = EnergyHue.Aqua,
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 if (selectedTab == 0) {
                     QrTabContent(step = step, discovery = discovery, onStartQr = onStartQr, onConnectManual = onConnectManual)

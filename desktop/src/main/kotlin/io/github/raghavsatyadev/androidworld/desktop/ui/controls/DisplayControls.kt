@@ -3,7 +3,8 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.controls
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -181,7 +182,7 @@ private fun RotationCard(field: QuickToggleFieldState<ScreenRotation>, onIntent:
 @Composable
 internal fun RefreshButton(onClick: () -> Unit) {
     Hint("Read again from the device") {
-        IconButton(onClick = onClick) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
+        EnergyIconButton(onClick = onClick, hue = EnergyHue.Cobalt) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
     }
 }
 

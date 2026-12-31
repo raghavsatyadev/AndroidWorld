@@ -16,9 +16,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -147,14 +150,14 @@ private fun FilesScreenPreview(dark: Boolean) {
 
 @Composable
 private fun Breadcrumbs(state: FileBrowserState, onIntent: (FileBrowserIntent) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { onIntent(FileBrowserIntent.Up) }, enabled = state.canGoUp) {
-            androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Up")
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        EnergyIconButton(onClick = { onIntent(FileBrowserIntent.Up) }, enabled = state.canGoUp, hue = EnergyHue.Aqua) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Up")
         }
         state.crumbs.forEachIndexed { index, crumb ->
             if (index > 1) Text("/", color = MaterialTheme.colorScheme.onSurfaceVariant)
             val last = index == state.crumbs.lastIndex
-            TextButton(onClick = { onIntent(FileBrowserIntent.Open(crumb.path)) }, enabled = !last) {
+            EnergyGhostButton(onClick = { onIntent(FileBrowserIntent.Open(crumb.path)) }, enabled = !last) {
                 Text(crumb.label, style = if (last) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
             }
         }

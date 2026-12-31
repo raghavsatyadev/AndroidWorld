@@ -20,11 +20,12 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyCheckbox
+import io.github.raghavsatyadev.appkit.energy.EnergyDivider
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,9 +95,10 @@ internal fun FileList(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Checkbox(
+                        EnergyCheckbox(
                             checked = isSelected,
                             onCheckedChange = { onSelect(entry.name, true) },
+                            hue = EnergyHue.Aqua,
                             modifier = Modifier.semantics { contentDescription = "Select ${entry.name}" },
                         )
                         Icon(iconFor(entry), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
@@ -111,7 +113,7 @@ internal fun FileList(
                             Meta("${entry.owner}:${entry.group}", 150)
                         }
                     }
-                    HorizontalDivider()
+                    EnergyDivider()
                 }
             }
         }

@@ -1,23 +1,26 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.controls
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lan
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -134,52 +137,71 @@ private fun ProxyCard(state: ProxyViewState, onIntent: (ProxyIntent) -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            if (state.isBusy) LoadingIndicator(Modifier.size(24.dp))
-            OutlinedButton(
+            if (state.isBusy) EnergyOpenRing(hue = EnergyHue.Cobalt, size = 22.dp)
+            EnergySecondaryButton(
                 onClick = { onIntent(ProxyIntent.Reset) },
                 enabled = !busy && state.readState != null && state.readState != ProxyReadState.Disabled,
+                hue = EnergyHue.Coral,
             ) { Text("Turn off") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            OutlinedTextField(
-                state.hostInput, { onIntent(ProxyIntent.EditHost(it)) }, label = { Text("Host") }, singleLine = true,
-                isError = state.hostError != null, supportingText = state.hostError?.let { { Text(it) } },
-                modifier = Modifier.width(280.dp),
-            )
-            OutlinedTextField(
-                state.portInput, { onIntent(ProxyIntent.EditPort(it)) }, label = { Text("Port") }, singleLine = true,
-                isError = state.portError != null, supportingText = state.portError?.let { { Text(it) } },
-                modifier = Modifier.width(120.dp),
-            )
-            Button(
+            Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                EnergyTextField(
+                    value = state.hostInput,
+                    onValueChange = { onIntent(ProxyIntent.EditHost(it)) },
+                    placeholder = "Host",
+                    singleLine = true,
+                    hue = if (state.hostError != null) EnergyHue.Coral else EnergyHue.Cobalt,
+                    modifier = Modifier.width(280.dp),
+                )
+                state.hostError?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+            }
+            Column(Modifier.width(120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                EnergyTextField(
+                    value = state.portInput,
+                    onValueChange = { onIntent(ProxyIntent.EditPort(it)) },
+                    placeholder = "Port",
+                    singleLine = true,
+                    hue = if (state.portError != null) EnergyHue.Coral else EnergyHue.Cobalt,
+                    modifier = Modifier.width(120.dp),
+                )
+                state.portError?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+            }
+            EnergyButton(
                 onClick = { onIntent(ProxyIntent.Enable(state.hostInput, state.portInput)) },
                 enabled = !busy && state.canSubmit,
+                hue = EnergyHue.Cobalt,
             ) { Text("Use proxy") }
         }
-        TextButton(onClick = { onIntent(ProxyIntent.UseComputerIp) }, enabled = !state.isResolvingIp) {
-            Icon(Icons.Filled.Computer, null, Modifier.padding(end = 8.dp))
+        EnergyGhostButton(onClick = { onIntent(ProxyIntent.UseComputerIp) }, enabled = !state.isResolvingIp) {
+            Icon(Icons.Filled.Computer, null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
             Text(if (state.isResolvingIp) "Finding this computer's IP…" else "Use this computer's IP")
         }
         if (state.ipChoices.isNotEmpty()) {
             Caption("This computer has several networks. Pick the one the device can reach:")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.ipChoices.forEach { candidate ->
-                    AssistChip(
+                    EnergyChip(
+                        selected = false,
                         onClick = { onIntent(ProxyIntent.EditHost(candidate.ipv4Address)) },
+                        hue = EnergyHue.Aqua,
                         label = { Text("${candidate.displayName} · ${candidate.ipv4Address}") },
-                        leadingIcon = { Icon(Icons.Filled.Lan, null) },
+                        leadingIcon = { Icon(Icons.Filled.Lan, null, Modifier.size(16.dp)) },
                     )
                 }
             }
         }
         if (state.recents.isNotEmpty()) {
             Caption("Recent")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.recents.forEach { endpoint ->
-                    AssistChip(
+                    EnergyChip(
+                        selected = false,
                         onClick = { onIntent(ProxyIntent.SelectRecent(endpoint)) },
+                        hue = EnergyHue.Cobalt,
                         label = { Text(endpoint.render()) },
-                        leadingIcon = { Icon(Icons.Filled.History, null) },
+                        leadingIcon = { Icon(Icons.Filled.History, null, Modifier.size(16.dp)) },
                     )
                 }
             }

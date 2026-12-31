@@ -19,12 +19,14 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Shop
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,9 +65,10 @@ internal fun SystemImageRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val isHostAbi = hostAbis.isEmpty() || image.abi in hostAbis
-    Surface(
-        color = colors.surfaceContainerLow,
+    GlassPanel(
         shape = MaterialTheme.shapes.large,
+        hue = if (showInstalledBadge && image.installed) EnergyHue.Emerald else null,
+        glow = { if (showInstalledBadge && image.installed) 0.25f else 0f },
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -187,11 +190,9 @@ internal fun ImageBadge(
     icon: ImageVector? = null,
     mono: Boolean = false,
 ) {
-    Surface(
-        color = containerColor,
-        contentColor = contentColor,
-        shape = MaterialTheme.shapes.small,
-    ) {
+    @Suppress("UNUSED_VARIABLE") val ignoredContainer = containerColor
+    @Suppress("UNUSED_VARIABLE") val ignoredContent = contentColor
+    GlassPanel(shape = MaterialTheme.shapes.small) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -201,6 +202,7 @@ internal fun ImageBadge(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.width(5.dp))
             }
@@ -209,6 +211,7 @@ internal fun ImageBadge(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
                 fontFamily = if (mono) FontFamily.Monospace else null,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -233,9 +236,10 @@ internal fun ImageRunningTaskRow(task: ImageTask?, onCancel: () -> Unit) {
         val elapsedSec = maxOf(0L, (now - start) / 1000)
         val elapsedStr = "%d:%02d".format(elapsedSec / 60, elapsedSec % 60)
 
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        GlassPanel(
             shape = MaterialTheme.shapes.large,
+            hue = EnergyHue.Emerald,
+            glow = { 0.35f },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -245,7 +249,7 @@ internal fun ImageRunningTaskRow(task: ImageTask?, onCancel: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                LoadingIndicator(Modifier.size(24.dp))
+                EnergyOpenRing(hue = EnergyHue.Emerald, size = 22.dp)
                 val text = when {
                     current.cancelling ->
                         "Cancelling ${current.image.osVersionLabel} (${current.image.apiLabel}, ${current.image.abi})…"
@@ -261,7 +265,7 @@ internal fun ImageRunningTaskRow(task: ImageTask?, onCancel: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 if (current.kind == ImageTaskKind.Installing) {
-                    OutlinedButton(onClick = onCancel, enabled = !current.cancelling) {
+                    EnergySecondaryButton(onClick = onCancel, enabled = !current.cancelling, hue = EnergyHue.Coral) {
                         Text(if (current.cancelling) "Cancelling…" else "Cancel")
                     }
                 }
@@ -274,18 +278,22 @@ internal fun ImageRunningTaskRow(task: ImageTask?, onCancel: () -> Unit) {
 internal fun ImageMessageBanner(message: ImageMessage?, onDismiss: () -> Unit) {
     AnimatedVisibility(message != null, enter = reveal(), exit = conceal()) {
         val shown = message ?: return@AnimatedVisibility
-        val colors = MaterialTheme.colorScheme
-        Surface(
-            color = if (shown.isError) colors.errorContainer else colors.secondaryContainer,
-            contentColor = if (shown.isError) colors.onErrorContainer else colors.onSecondaryContainer,
+        val hue = if (shown.isError) EnergyHue.Coral else EnergyHue.Emerald
+        GlassPanel(
             shape = MaterialTheme.shapes.large,
+            hue = hue,
+            glow = { 0.45f },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (shown.isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle, null)
+            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (shown.isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle,
+                    null,
+                    tint = if (shown.isError) MaterialTheme.colorScheme.error else EnergyHue.Emerald.darkInk,
+                )
                 Text(shown.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                 IconTooltip("Dismiss") {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Dismiss") }
+                    EnergyIconButton(onClick = onDismiss, hue = hue) { Icon(Icons.Filled.Close, "Dismiss") }
                 }
             }
         }

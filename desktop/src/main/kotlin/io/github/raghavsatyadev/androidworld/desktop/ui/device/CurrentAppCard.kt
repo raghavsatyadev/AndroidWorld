@@ -1,7 +1,5 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.device
 
-import io.github.raghavsatyadev.appkit.components.IconTooltip
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,18 +18,9 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -53,182 +42,205 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.AppIconImage
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlot
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
+import io.github.raghavsatyadev.appkit.components.IconTooltip
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyDialog
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 
 @Composable
 fun CurrentAppCard(graph: AppGraph) {
-    val vm = graph.currentApp
-    val state by vm.state.collectAsState()
-    DisposableEffect(vm) {
-        vm.setVisible(true)
-        vm.setWindowFocused(true)
-        onDispose { vm.setVisible(false) }
-    }
-    CurrentAppCardContent(
-        state = state,
-        onRefresh = vm::refreshNow,
-        onAction = vm::perform,
-    )
+  val vm = graph.currentApp
+  val state by vm.state.collectAsState()
+  DisposableEffect(vm) {
+    vm.setVisible(true)
+    vm.setWindowFocused(true)
+    onDispose { vm.setVisible(false) }
+  }
+  CurrentAppCardContent(state = state, onRefresh = vm::refreshNow, onAction = vm::perform)
 }
 
-/** Stateless Current App card with flat tonal metadata pills, 1 dominant CTA, and confirmation dialog. */
+/** Stateless Current App card with Borealis metadata badges, 1 dominant CTA, and dialog. */
 @Composable
 fun CurrentAppCardContent(
-    state: CurrentAppViewState,
-    onRefresh: () -> Unit,
-    onAction: (CurrentAppAction, String) -> Unit,
+  state: CurrentAppViewState,
+  onRefresh: () -> Unit,
+  onAction: (CurrentAppAction, String) -> Unit,
 ) {
-    var confirm by remember { mutableStateOf<Pair<CurrentAppAction, String>?>(null) }
+  var confirm by remember { mutableStateOf<Pair<CurrentAppAction, String>?>(null) }
 
-    SectionCard(
-        title = "Foreground app",
-        trailing = {
-            StableBusySlot(busy = state.refreshing || state.busy != null) {
-                IconTooltip("Refresh current app") {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Outlined.Refresh, "Refresh current app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        },
-    ) {
-        when (val display = state.display) {
-            CurrentAppDisplay.Reading -> LoadingIndicator(Modifier.size(44.dp))
-            CurrentAppDisplay.Locked -> Text("The device screen is locked.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            is CurrentAppDisplay.Error -> Text(display.reason, color = MaterialTheme.colorScheme.error)
-            is CurrentAppDisplay.Home -> Text(
-                "Launcher home" + (display.lastApp?.let { " · last app $it" } ?: ""),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            is CurrentAppDisplay.App -> AppDetails(display, state, onAction = { action ->
-                val pkg = display.app.packageName
-                if (action == CurrentAppAction.ClearData || action == CurrentAppAction.Uninstall) confirm = action to pkg
-                else onAction(action, pkg)
-            })
+  SectionCard(
+    title = "Foreground app",
+    trailing = {
+      StableBusySlot(busy = state.refreshing || state.busy != null) {
+        IconTooltip("Refresh current app") {
+          EnergyIconButton(onClick = onRefresh, hue = EnergyHue.Cobalt) {
+            Icon(Icons.Outlined.Refresh, "Refresh current app")
+          }
         }
-    }
-
-    confirm?.let { (action, pkg) ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text(if (action == CurrentAppAction.Uninstall) "Uninstall $pkg?" else "Clear data of $pkg?") },
-            text = { Text("This action cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = { onAction(action, pkg); confirm = null }) {
-                    Text(
-                        if (action == CurrentAppAction.Uninstall) "Uninstall" else "Clear data",
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun AppDetails(display: CurrentAppDisplay.App, state: CurrentAppViewState, onAction: (CurrentAppAction) -> Unit) {
-    val info = display.snapshot.info
-    val details = display.snapshot.details
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        AppIconImage(info?.icon)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                info?.label ?: display.app.packageName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                display.app.packageName,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                display.app.activity.substringAfterLast('/'),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        details?.versionName?.let { TonalMetaPill("v$it" + (details.versionCode?.let { c -> " ($c)" } ?: "")) }
-        details?.targetSdk?.let { TonalMetaPill("target $it") }
-        details?.minSdk?.let { TonalMetaPill("min $it") }
-        if (details?.debuggable == true) TonalMetaPill("debuggable", highlight = true)
-        if (details?.system == true) TonalMetaPill("system")
-        display.snapshot.process?.let { p -> TonalMetaPill(if (display.killed) "killed" else "pid ${p.pid}", mono = true) }
-    }
-    val busy = state.busy != null
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-            onClick = { onAction(if (display.killed) CurrentAppAction.Launch else CurrentAppAction.Restart) },
-            enabled = !busy,
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.widthIn(min = 116.dp),
-        ) {
-            Icon(if (display.killed) Icons.Rounded.PlayArrow else Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(if (display.killed) "Launch" else "Restart")
-        }
-        SecondaryAction("Force stop", Icons.Rounded.Stop, !busy && !display.killed) { onAction(CurrentAppAction.Kill) }
-        SecondaryAction("Process death", Icons.Rounded.Stop, !busy && !display.killed) { onAction(CurrentAppAction.ProcessDeath) }
-        SecondaryAction("Reset permissions", Icons.Rounded.RestartAlt, !busy) { onAction(CurrentAppAction.ResetPermissions) }
-        DangerAction("Clear data", Icons.Outlined.DeleteSweep, !busy) { onAction(CurrentAppAction.ClearData) }
-        DangerAction("Uninstall", Icons.Outlined.Delete, !busy && details?.system != true) { onAction(CurrentAppAction.Uninstall) }
-    }
-}
-
-@Composable
-private fun TonalMetaPill(text: String, highlight: Boolean = false, mono: Boolean = false) {
-    Surface(
-        shape = CircleShape,
-        color = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (highlight) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
+      }
+    },
+  ) {
+    when (val display = state.display) {
+      CurrentAppDisplay.Reading -> EnergyOpenRing(hue = EnergyHue.Cobalt, size = 40.dp)
+      CurrentAppDisplay.Locked ->
+        Text("The device screen is locked.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+      is CurrentAppDisplay.Error -> Text(display.reason, color = MaterialTheme.colorScheme.error)
+      is CurrentAppDisplay.Home ->
         Text(
-            text = text,
-            style = if (mono) {
-                MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily)
-            } else {
-                MaterialTheme.typography.labelMedium
-            },
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+          "Launcher home" + (display.lastApp?.let { " · last app $it" } ?: ""),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      is CurrentAppDisplay.App ->
+        AppDetails(
+          display,
+          state,
+          onAction = { action ->
+            val pkg = display.app.packageName
+            if (action == CurrentAppAction.ClearData || action == CurrentAppAction.Uninstall)
+              confirm = action to pkg
+            else onAction(action, pkg)
+          },
         )
     }
+  }
+
+  confirm?.let { (action, pkg) ->
+    EnergyDialog(
+      onDismissRequest = { confirm = null },
+      hue = EnergyHue.Coral,
+      title = {
+        Text(if (action == CurrentAppAction.Uninstall) "Uninstall $pkg?" else "Clear data of $pkg?")
+      },
+      text = { Text("This action cannot be undone.") },
+      confirmButton = {
+        EnergyButton(
+          onClick = {
+            onAction(action, pkg)
+            confirm = null
+          },
+          hue = EnergyHue.Coral,
+        ) {
+          Text(if (action == CurrentAppAction.Uninstall) "Uninstall" else "Clear data")
+        }
+      },
+      dismissButton = { EnergyGhostButton(onClick = { confirm = null }) { Text("Cancel") } },
+    )
+  }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppDetails(
+  display: CurrentAppDisplay.App,
+  state: CurrentAppViewState,
+  onAction: (CurrentAppAction) -> Unit,
+) {
+  val info = display.snapshot.info
+  val details = display.snapshot.details
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    AppIconImage(info?.icon)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(
+        info?.label ?: display.app.packageName,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        display.app.packageName,
+        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        display.app.activity.substringAfterLast('/'),
+        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    details?.versionName?.let {
+      MetaPill("v$it" + (details.versionCode?.let { c -> " ($c)" } ?: ""))
+    }
+    details?.targetSdk?.let { MetaPill("target $it") }
+    details?.minSdk?.let { MetaPill("min $it") }
+    if (details?.debuggable == true) MetaPill("debuggable", highlight = true)
+    if (details?.system == true) MetaPill("system")
+    display.snapshot.process?.let { p ->
+      MetaPill(if (display.killed) "killed" else "pid ${p.pid}", mono = true)
+    }
+  }
+  val busy = state.busy != null
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    EnergyButton(
+      onClick = { onAction(if (display.killed) CurrentAppAction.Launch else CurrentAppAction.Restart) },
+      enabled = !busy,
+      hue = EnergyHue.Cobalt,
+      modifier = Modifier.widthIn(min = 116.dp),
+    ) {
+      Icon(if (display.killed) Icons.Rounded.PlayArrow else Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
+      Spacer(Modifier.width(6.dp))
+      Text(if (display.killed) "Launch" else "Restart")
+    }
+    SecondaryAction("Force stop", Icons.Rounded.Stop, !busy && !display.killed) {
+      onAction(CurrentAppAction.Kill)
+    }
+    SecondaryAction("Process death", Icons.Rounded.Stop, !busy && !display.killed) {
+      onAction(CurrentAppAction.ProcessDeath)
+    }
+    SecondaryAction("Reset permissions", Icons.Rounded.RestartAlt, !busy) {
+      onAction(CurrentAppAction.ResetPermissions)
+    }
+    DangerAction("Clear data", Icons.Outlined.DeleteSweep, !busy) {
+      onAction(CurrentAppAction.ClearData)
+    }
+    DangerAction("Uninstall", Icons.Outlined.Delete, !busy && details?.system != true) {
+      onAction(CurrentAppAction.Uninstall)
+    }
+  }
+}
+
+@Composable
+private fun MetaPill(text: String, highlight: Boolean = false, mono: Boolean = false) {
+  if (highlight) {
+    EnergyBadge(hue = EnergyHue.Emerald) { Text(text) }
+  } else {
+    GlassPanel(shape = CircleShape) {
+      Text(
+        text = text,
+        style =
+          if (mono) MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily)
+          else MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+      )
+    }
+  }
+}
+
 @Composable
 private fun SecondaryAction(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) =
-    FilledTonalButton(
-        onClick = onClick,
-        enabled = enabled,
-        shapes = ButtonDefaults.shapes(),
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Icon(icon, null, Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label)
-    }
+  EnergySecondaryButton(onClick = onClick, enabled = enabled, hue = EnergyHue.Cobalt) {
+    Icon(icon, null, Modifier.size(16.dp))
+    Spacer(Modifier.width(6.dp))
+    Text(label)
+  }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DangerAction(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) =
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        shapes = ButtonDefaults.shapes(),
-    ) {
-        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = MaterialTheme.colorScheme.error)
-    }
+  EnergyGhostButton(onClick = onClick, enabled = enabled, hue = EnergyHue.Coral) {
+    Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+    Spacer(Modifier.width(6.dp))
+    Text(label, color = MaterialTheme.colorScheme.error)
+  }

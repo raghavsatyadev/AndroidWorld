@@ -19,12 +19,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -121,21 +122,21 @@ private fun sampleCommandsState(): CommandBrowserState {
 private fun BrowserHeader(state: CommandBrowserState, onIntent: (CommandBrowserIntent) -> Unit) {
     Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 960.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OutlinedTextField(
+            EnergyTextField(
                 value = state.query,
                 onValueChange = { onIntent(CommandBrowserIntent.Search(it)) },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Search commands") },
+                placeholder = "Search commands",
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
                     if (state.query.isNotEmpty()) {
                         IconTooltip("Clear search") {
-                            IconButton(onClick = { onIntent(CommandBrowserIntent.Search("")) }) { Icon(Icons.Filled.Close, "Clear search") }
+                            EnergyIconButton(onClick = { onIntent(CommandBrowserIntent.Search("")) }, hue = EnergyHue.Cobalt) { Icon(Icons.Filled.Close, "Clear search") }
                         }
                     }
                 },
                 singleLine = true,
-                shape = MaterialTheme.shapes.extraLarge,
+                hue = EnergyHue.Cobalt,
             )
             TargetDevice(state.serial)
         }
@@ -143,15 +144,17 @@ private fun BrowserHeader(state: CommandBrowserState, onIntent: (CommandBrowserI
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(
+            EnergyChip(
                 selected = state.category == null,
                 onClick = { onIntent(CommandBrowserIntent.FilterCategory(null)) },
+                hue = EnergyHue.Cobalt,
                 label = { Text("All") },
             )
             state.categories.forEach { category ->
-                FilterChip(
+                EnergyChip(
                     selected = state.category == category,
                     onClick = { onIntent(CommandBrowserIntent.FilterCategory(if (state.category == category) null else category)) },
+                    hue = EnergyHue.Cobalt,
                     label = { Text(category.label) },
                 )
             }

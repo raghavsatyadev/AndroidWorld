@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,8 +90,8 @@ internal fun FieldSwitch(
             description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             FieldError(field)
         }
-        StableBusySlot(busy = busy, size = 32.dp, indicatorSize = 24.dp) {}
-        Switch(checked = checked, onCheckedChange = null, enabled = interactive)
+        StableBusySlot(busy = busy, size = 32.dp, indicatorSize = 22.dp) {}
+        EnergySwitch(checked = checked, onCheckedChange = onChange, enabled = interactive, hue = EnergyHue.Cobalt)
     }
 }
 
@@ -127,20 +127,17 @@ internal fun <T> ChoiceGroup(
     enabled: Boolean = true,
 ) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEachIndexed { index, option ->
-            ToggleButton(
-                checked = option == selected,
-                onCheckedChange = { if (option != selected) onSelect(option) },
+        options.forEach { option ->
+            EnergyChip(
+                selected = option == selected,
+                onClick = { if (option != selected) onSelect(option) },
                 enabled = enabled,
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-            ) { Text(label(option)) }
+                hue = EnergyHue.Cobalt,
+                label = { Text(label(option)) },
+            )
         }
     }
 }

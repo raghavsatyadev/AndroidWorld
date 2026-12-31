@@ -29,15 +29,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,7 +78,7 @@ fun DumpsysScreenContent(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit)
     }
     Row(Modifier.fillMaxSize()) {
         ServiceList(state, onIntent, Modifier.width(280.dp).fillMaxHeight())
-        VerticalDivider()
+        Box(Modifier.fillMaxHeight().width(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)))
         DumpPane(state, onIntent, Modifier.weight(1f).fillMaxHeight())
     }
 }
@@ -145,10 +146,11 @@ private fun ServiceList(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit, 
             LazyColumn(state = listState, modifier = contentModifier, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                 items(state.shownServices, key = { it }) { service ->
                     val selected = service == state.service
-                    Surface(
+                    GlassPanel(
                         shape = MaterialTheme.shapes.extraLarge,
-                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth().animateItem(),
+                        hue = if (selected) EnergyHue.Cobalt else null,
+                        glow = { if (selected) 0.40f else 0f },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).animateItem(),
                     ) {
                         Text(
                             service,
@@ -175,8 +177,8 @@ private fun DumpPane(state: DumpsysState, onIntent: (DumpsysIntent) -> Unit, mod
                 modifier = Modifier.weight(1f),
             )
             if (state.dumping) {
-                LoadingIndicator(Modifier.size(32.dp))
-                OutlinedButton(onClick = { onIntent(DumpsysIntent.Cancel) }) { Text("Cancel") }
+                EnergyOpenRing(hue = EnergyHue.Cobalt, size = 26.dp)
+                EnergySecondaryButton(onClick = { onIntent(DumpsysIntent.Cancel) }, hue = EnergyHue.Coral) { Text("Cancel") }
             } else if (state.lines.isNotEmpty()) {
                 Text("${state.visible.size} of ${countLabel(state.lines.size, "line")}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -212,7 +214,7 @@ internal fun DumpLines(lines: List<String>, visible: List<Int>, service: String?
         }
     }
     LaunchedEffect(service, search) { list.scrollToItem(0) }
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize()) {
+    GlassPanel(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxSize()) {
         ScrollbarBox(list, Modifier.fillMaxSize()) { contentModifier ->
             BoxWithConstraints(contentModifier) {
                 SelectionContainer {
@@ -243,18 +245,18 @@ internal fun DumpLines(lines: List<String>, visible: List<Int>, service: String?
 
 @Composable
 private fun SearchField(value: String, placeholder: String, modifier: Modifier, onValue: (String) -> Unit) {
-    OutlinedTextField(
+    EnergyTextField(
         value = value,
         onValueChange = onValue,
         modifier = modifier,
-        placeholder = { Text(placeholder) },
+        placeholder = placeholder,
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {
             if (value.isNotEmpty()) {
-                IconTooltip("Clear") { IconButton(onClick = { onValue("") }) { Icon(Icons.Filled.Close, "Clear") } }
+                IconTooltip("Clear") { EnergyIconButton(onClick = { onValue("") }, hue = EnergyHue.Cobalt) { Icon(Icons.Filled.Close, "Clear") } }
             }
         },
         singleLine = true,
-        shape = MaterialTheme.shapes.extraLarge,
+        hue = EnergyHue.Cobalt,
     )
 }

@@ -10,12 +10,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,7 +67,7 @@ fun SystemImagesCardContent(
         "System images",
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onBrowseCatalog) {
+                EnergySecondaryButton(onClick = onBrowseCatalog, hue = EnergyHue.Emerald) {
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     val availableCount = state.downloadable.size
@@ -80,7 +81,7 @@ fun SystemImagesCardContent(
         ImageRunningTaskRow(state.task) { onIntent(SystemImagesIntent.Cancel) }
         if (state.loading && !state.loaded) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LoadingIndicator(Modifier.size(32.dp))
+                EnergyOpenRing(hue = EnergyHue.Emerald, size = 26.dp)
                 Caption("Reading system images from the android CLI…")
             }
         } else {
@@ -113,11 +114,12 @@ private fun InstalledSection(
                         hostAbis = hostAbis,
                     ) {
                         IconTooltip("Delete system image") {
-                            IconButton(
+                            EnergyIconButton(
                                 onClick = { onRemove(image) },
                                 enabled = !taskRunning,
+                                hue = EnergyHue.Coral,
                             ) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                                Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }

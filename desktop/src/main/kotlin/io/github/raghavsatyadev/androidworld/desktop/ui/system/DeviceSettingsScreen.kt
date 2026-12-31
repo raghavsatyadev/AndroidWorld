@@ -13,11 +13,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,9 +65,9 @@ fun DeviceSettingsScreenContent(state: DeviceSettingsState, onIntent: (DeviceSet
             ChoiceGroup(SettingsNamespace.entries, state.namespace, { it.label }, { onIntent(DeviceSettingsIntent.SelectNamespace(it)) })
             SysSearchField(state.query, "Search keys and values", Modifier.weight(1f)) { onIntent(DeviceSettingsIntent.Filter(it)) }
             StableBusySlot(busy = state.writing || state.loading) { RefreshButton { onIntent(DeviceSettingsIntent.Load) } }
-            FilledTonalButton(onClick = { editing = SettingEdit(null, "") }) {
-                Icon(Icons.Filled.Add, null)
-                Text("New", Modifier.padding(start = 8.dp))
+            EnergySecondaryButton(onClick = { editing = SettingEdit(null, "") }, hue = EnergyHue.Cobalt) {
+                Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
+                Text("New", Modifier.padding(start = 6.dp))
             }
         }
         Text(

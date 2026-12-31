@@ -36,15 +36,16 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VerticalAlignBottom
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -186,10 +187,9 @@ fun LogcatScreenContent(
             follow = state.follow,
             unseen = state.unseen.unseenCount.toInt(),
         )
-        Surface(
-            Modifier.fillMaxSize(),
+        GlassPanel(
+            modifier = Modifier.fillMaxSize(),
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             val hasFilter = state.query.isNotBlank() || state.minSeverity != null || state.packageFilterOn
             if (!state.isDeviceEligible) {
@@ -210,7 +210,7 @@ fun LogcatScreenContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (hasFilter) {
-                        TextButton(onClick = {
+                        EnergyGhostButton(onClick = {
                             if (state.query.isNotBlank()) onIntent(LogcatControlsIntent.SetQuery(""))
                             if (state.minSeverity != null) onIntent(LogcatControlsIntent.SetMinSeverity(null))
                             if (state.packageFilterOn) onIntent(LogcatControlsIntent.TogglePackageFilter)
@@ -346,13 +346,13 @@ private fun Toolbar(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedTextField(
+        EnergyTextField(
             value = query,
             onValueChange = { onIntent(LogcatControlsIntent.SetQuery(it)) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            placeholder = { Text("Filter text, tag:, level:", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = "Filter text, tag:, level:",
             singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
+            hue = EnergyHue.Gold,
             modifier = Modifier.widthIn(min = 240.dp, max = 360.dp),
         )
         listOf(LogSeverity.VERBOSE, LogSeverity.DEBUG, LogSeverity.INFO, LogSeverity.WARN, LogSeverity.ERROR).forEach { level ->
@@ -363,39 +363,48 @@ private fun Toolbar(
                 LogSeverity.WARN -> "Warning and above"
                 LogSeverity.ERROR, LogSeverity.ASSERT -> "Error and above"
             }
-            FilterChip(
+            val levelHue = when (level) {
+                LogSeverity.ERROR, LogSeverity.ASSERT -> EnergyHue.Coral
+                LogSeverity.WARN -> EnergyHue.Gold
+                LogSeverity.INFO -> EnergyHue.Emerald
+                LogSeverity.DEBUG -> EnergyHue.Aqua
+                LogSeverity.VERBOSE -> EnergyHue.Cobalt
+            }
+            EnergyChip(
                 selected = (min ?: LogSeverity.VERBOSE) == level,
                 onClick = { onIntent(LogcatControlsIntent.SetMinSeverity(if (level == LogSeverity.VERBOSE) null else level)) },
+                hue = levelHue,
                 label = { Text(level.name.first().toString()) },
                 modifier = Modifier.semantics { contentDescription = levelName },
             )
         }
-        FilterChip(
+        EnergyChip(
             selected = packageOn,
             onClick = { onIntent(LogcatControlsIntent.TogglePackageFilter) },
+            hue = EnergyHue.Gold,
             leadingIcon = { Icon(Icons.Filled.FilterAlt, null) },
             label = { Text(packageLabel ?: "All apps", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             IconTooltip("Wrap lines") {
-                IconToggleButton(checked = wrap, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleWrap) }) {
-                    Icon(Icons.AutoMirrored.Filled.WrapText, "Wrap lines")
+                EnergyIconButton(onClick = { onIntent(LogcatControlsIntent.ToggleWrap) }, hue = if (wrap) EnergyHue.Gold else EnergyHue.Cobalt) {
+                    Icon(Icons.AutoMirrored.Filled.WrapText, "Wrap lines", tint = if (wrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             val pauseLabel = if (paused) "Resume" else "Pause"
             IconTooltip(pauseLabel) {
-                IconToggleButton(checked = paused, onCheckedChange = { onIntent(LogcatControlsIntent.TogglePause) }) {
-                    Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, pauseLabel)
+                EnergyIconButton(onClick = { onIntent(LogcatControlsIntent.TogglePause) }, hue = if (paused) EnergyHue.Gold else EnergyHue.Cobalt) {
+                    Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, pauseLabel, tint = if (paused) EnergyHue.Gold.darkInk else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconTooltip("Follow") {
-                IconToggleButton(checked = follow, onCheckedChange = { onIntent(LogcatControlsIntent.ToggleFollow) }) {
-                    Icon(Icons.Filled.VerticalAlignBottom, "Follow")
+                EnergyIconButton(onClick = { onIntent(LogcatControlsIntent.ToggleFollow) }, hue = if (follow) EnergyHue.Emerald else EnergyHue.Cobalt) {
+                    Icon(Icons.Filled.VerticalAlignBottom, "Follow", tint = if (follow) EnergyHue.Emerald.darkInk else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (unseen > 0) Text("$unseen new", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (unseen > 0) EnergyBadge(hue = EnergyHue.Gold) { Text("$unseen new") }
             IconTooltip("Clear") {
-                IconButton(onClick = { onIntent(LogcatControlsIntent.ClearLocal) }) { Icon(Icons.Filled.ClearAll, "Clear") }
+                EnergyIconButton(onClick = { onIntent(LogcatControlsIntent.ClearLocal) }, hue = EnergyHue.Coral) { Icon(Icons.Filled.ClearAll, "Clear") }
             }
         }
     }

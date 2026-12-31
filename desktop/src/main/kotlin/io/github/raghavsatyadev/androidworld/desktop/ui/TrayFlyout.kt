@@ -24,11 +24,11 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -246,14 +246,15 @@ fun TrayFlyoutContent(
     onQuit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    GlassPanel(
         modifier = modifier.width(FlyoutMenuWidth),
         shape = FlyoutOuterShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        shadowElevation = 6.dp,
-        tonalElevation = 0.dp,
+        hue = when {
+            recordingActive -> EnergyHue.Coral
+            mcpStatus.running -> EnergyHue.Emerald
+            else -> null
+        },
+        glow = { if (recordingActive || mcpStatus.running) 0.35f else 0f },
     ) {
         Column(Modifier.padding(4.dp)) {
             if (recordingActive) {
@@ -333,7 +334,6 @@ private fun TrayFlyoutDarkPreview() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FlyoutMenuItem(
     label: String,

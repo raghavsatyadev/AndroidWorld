@@ -18,12 +18,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,7 +62,7 @@ fun ServicesScreenContent(state: ServicesState, onIntent: (ServicesIntent) -> Un
     }
     Row(Modifier.fillMaxSize()) {
         ServiceColumn(state, onIntent, Modifier.width(340.dp).fillMaxHeight())
-        VerticalDivider()
+        Box(Modifier.fillMaxHeight().width(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)))
         ServiceDump(state, onIntent, Modifier.weight(1f).fillMaxHeight())
     }
 }
@@ -136,10 +137,11 @@ private fun ServiceColumn(state: ServicesState, onIntent: (ServicesIntent) -> Un
 
 @Composable
 private fun ServiceItem(row: ServiceRow, selected: Boolean, onClick: () -> Unit) {
-    Surface(
+    GlassPanel(
         shape = MaterialTheme.shapes.extraLarge,
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
+        hue = if (selected) EnergyHue.Cobalt else null,
+        glow = { if (selected) 0.40f else 0f },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
     ) {
         Column(Modifier.clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()) {
             Text(
@@ -168,8 +170,8 @@ private fun ServiceDump(state: ServicesState, onIntent: (ServicesIntent) -> Unit
                 modifier = Modifier.weight(1f),
             )
             if (state.dumping) {
-                LoadingIndicator(Modifier.size(32.dp))
-                OutlinedButton(onClick = { onIntent(ServicesIntent.Cancel) }) { Text("Cancel") }
+                EnergyOpenRing(hue = EnergyHue.Cobalt, size = 26.dp)
+                EnergySecondaryButton(onClick = { onIntent(ServicesIntent.Cancel) }, hue = EnergyHue.Coral) { Text("Cancel") }
             } else if (state.lines.isNotEmpty()) {
                 Text("${state.visible.size} of ${countLabel(state.lines.size, "line")}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

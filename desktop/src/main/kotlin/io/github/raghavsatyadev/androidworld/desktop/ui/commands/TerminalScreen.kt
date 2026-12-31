@@ -24,12 +24,13 @@ import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -84,16 +85,16 @@ fun TerminalScreenContent(state: TerminalState, onIntent: (TerminalIntent) -> Un
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("adb shell on ${state.serial}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (state.status == TerminalStatus.Starting || state.status == TerminalStatus.Running) {
-                LoadingIndicator(Modifier.size(28.dp))
+                EnergyOpenRing(hue = EnergyHue.Cobalt, size = 24.dp)
             }
             state.lastExitCode?.takeIf { it != 0 }?.let {
                 Text("exit $it", color = MaterialTheme.colorScheme.error, style = MonoCodeStyle)
             }
             Hint("Clear the scrollback") {
-                IconButton(onClick = { onIntent(TerminalIntent.Clear) }) { Icon(Icons.Filled.ClearAll, "Clear") }
+                EnergyIconButton(onClick = { onIntent(TerminalIntent.Clear) }, hue = EnergyHue.Cobalt) { Icon(Icons.Filled.ClearAll, "Clear") }
             }
             Hint("End the shell and anything it runs, then open a new one (resets the directory)") {
-                IconButton(onClick = { onIntent(TerminalIntent.Restart) }) { Icon(Icons.Filled.RestartAlt, "Restart shell") }
+                EnergyIconButton(onClick = { onIntent(TerminalIntent.Restart) }, hue = EnergyHue.Gold) { Icon(Icons.Filled.RestartAlt, "Restart shell") }
             }
         }
         Scrollback(state.lines, Modifier.weight(1f))
@@ -174,7 +175,7 @@ private fun Scrollback(lines: List<TerminalLine>, modifier: Modifier) {
     LaunchedEffect(lines.size, lastLineIdentity) {
         if (stickyBottom && lines.isNotEmpty()) list.scrollToItem(lines.lastIndex)
     }
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+    GlassPanel(shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
         ScrollbarBox(list, Modifier.fillMaxSize()) { contentModifier ->
             BoxWithConstraints(contentModifier) {
                 SelectionContainer {
@@ -209,15 +210,22 @@ private fun Scrollback(lines: List<TerminalLine>, modifier: Modifier) {
 private fun InputLine(state: TerminalState, onIntent: (TerminalIntent) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(state.canSubmit) { if (state.canSubmit) focus.requestFocus() }
-    OutlinedTextField(
+    EnergyTextField(
         value = state.input,
         onValueChange = { onIntent(TerminalIntent.EditInput(it.replace("\n", ""))) },
         enabled = state.canSubmit,
         singleLine = true,
-        prefix = { Text(if (state.status == TerminalStatus.Running) "stdin> " else "${state.prompt} ", fontFamily = AppMonoFontFamily) },
-        placeholder = { if (state.status == TerminalStatus.Ended) Text("The shell ended. Press Restart.") },
+        leadingIcon = {
+            Text(
+                if (state.status == TerminalStatus.Running) "stdin>" else state.prompt,
+                fontFamily = AppMonoFontFamily,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        },
+        placeholder = if (state.status == TerminalStatus.Ended) "The shell ended. Press Restart." else "Enter shell command…",
         textStyle = MonoCodeStyle,
-        shape = MaterialTheme.shapes.large,
+        hue = EnergyHue.Cobalt,
         modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (event.key) {

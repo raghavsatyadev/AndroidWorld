@@ -37,6 +37,7 @@ dependencies {
     implementation(appkit.jna.platform)
     implementation(appkit.filekit.dialogs)
     implementation(appkit.bundles.appkit.diagnostics)
+    implementation(appkit.bundles.appkit.energy)
     implementation(appkit.bundles.appkit.theme)
     implementation(appkit.appkit.ui.components)
     implementation(appkit.appkit.ui.motion)

@@ -16,14 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +39,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 
 /** Side panel of the agents step: one button per known agent, and the settings to copy. */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun McpOnboardingInteractiveStage(
   mcpStatus: McpStatus,
@@ -89,9 +88,10 @@ fun McpOnboardingInteractiveStage(
       }
     }
 
-    Surface(
+    GlassPanel(
       shape = RoundedCornerShape(16.dp),
-      color = scheme.surface.copy(alpha = 0.9f),
+      hue = if (mcpStatus.running) EnergyHue.Emerald else null,
+      glow = { if (mcpStatus.running) 0.30f else 0f },
       modifier = Modifier.fillMaxWidth(),
     ) {
       Text(
@@ -112,16 +112,16 @@ fun McpOnboardingInteractiveStage(
     ) {
       listOf(McpClient.ClaudeCode, McpClient.Antigravity, McpClient.Codex, McpClient.Cursor)
         .forEach { client ->
-          FilledTonalButton(
+          EnergySecondaryButton(
             onClick = { onConnectClient(client) },
             enabled = mcpStatus.running && connectingClient == null,
-            shapes = ButtonDefaults.shapes(),
+            hue = EnergyHue.Emerald,
           ) {
             Text(client.displayName, maxLines = 1)
           }
         }
       if (connectingClient != null) {
-        LoadingIndicator(Modifier.size(28.dp))
+        EnergyOpenRing(hue = EnergyHue.Emerald, size = 24.dp)
       }
     }
   }

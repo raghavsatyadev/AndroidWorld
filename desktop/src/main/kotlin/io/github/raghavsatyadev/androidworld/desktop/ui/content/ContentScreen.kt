@@ -28,15 +28,15 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyDivider
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -93,7 +93,7 @@ fun ContentScreenContent(state: ContentViewerState, exported: String?, onIntent:
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SearchField(state.search, "Search ${state.table.noun}", Modifier.weight(1f)) { onIntent(ContentViewerIntent.Search(it)) }
             StableBusySlot(busy = state.loading) { RefreshButton { onIntent(ContentViewerIntent.Refresh) } }
-            OutlinedButton(onClick = onExport, enabled = state.visible.isNotEmpty()) {
+            EnergySecondaryButton(onClick = onExport, enabled = state.visible.isNotEmpty(), hue = EnergyHue.Aqua) {
                 Icon(Icons.Filled.FileDownload, null, Modifier.size(18.dp))
                 Text("Export CSV", Modifier.padding(start = 8.dp))
             }
@@ -182,12 +182,12 @@ private fun Table(state: ContentViewerState) {
     val list = rememberLazyListState()
     LaunchedEffect(state.table, state.search) { list.scrollToItem(0) }
     val headers = state.data.headers
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize()) {
+    GlassPanel(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxSize()) {
         val across = rememberScrollState()
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.padding(end = 14.dp, bottom = 12.dp).horizontalScroll(across).padding(top = 8.dp)) {
                 TableRow(headers, headers, header = true)
-                HorizontalDivider(Modifier.width(headers.sumOf { columnWidth(it).value.toDouble() }.toFloat().dp + 24.dp))
+                EnergyDivider(Modifier.width(headers.sumOf { columnWidth(it).value.toDouble() }.toFloat().dp + 24.dp))
                 SelectionContainer {
                     LazyColumn(state = list, contentPadding = PaddingValues(bottom = 8.dp)) {
                         items(state.visible) { index -> TableRow(headers, state.data.rows[index], header = false) }
@@ -224,18 +224,18 @@ private fun TableRow(headers: List<String>, cells: List<String>, header: Boolean
 
 @Composable
 private fun SearchField(value: String, placeholder: String, modifier: Modifier, onValue: (String) -> Unit) {
-    OutlinedTextField(
+    EnergyTextField(
         value = value,
         onValueChange = onValue,
         modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(placeholder) },
+        placeholder = placeholder,
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {
             if (value.isNotEmpty()) {
-                IconTooltip("Clear") { IconButton(onClick = { onValue("") }) { Icon(Icons.Filled.Close, "Clear") } }
+                IconTooltip("Clear") { EnergyIconButton(onClick = { onValue("") }, hue = EnergyHue.Aqua) { Icon(Icons.Filled.Close, "Clear") } }
             }
         },
         singleLine = true,
-        shape = MaterialTheme.shapes.extraLarge,
+        hue = EnergyHue.Aqua,
     )
 }

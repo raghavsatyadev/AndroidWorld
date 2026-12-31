@@ -19,15 +19,18 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -155,7 +158,7 @@ private fun EmulatorsOverview(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text("Without a window", style = MaterialTheme.typography.labelLarge)
-                        Switch(checked = state.headless, onCheckedChange = null)
+                        EnergySwitch(checked = state.headless, onCheckedChange = { onIntent(EmulatorsIntent.SetHeadless(it)) }, hue = EnergyHue.Emerald)
                     }
                     RefreshButton { onIntent(EmulatorsIntent.Refresh) }
                 }
@@ -238,7 +241,7 @@ private fun EmulatorsScreenPreview(dark: Boolean) {
 private fun AvdList(state: EmulatorsState, selected: String?, onIntent: (EmulatorsIntent) -> Unit, onUseAvd: (Avd) -> Unit) {
     when {
         state.loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LoadingIndicator(Modifier.size(32.dp))
+            EnergyOpenRing(hue = EnergyHue.Emerald, size = 26.dp)
             Caption("Reading virtual devices…")
         }
         state.avds.isEmpty() -> Caption("No virtual devices yet. Create one below.")
@@ -276,7 +279,7 @@ private fun CreateCard(state: EmulatorsState, installed: List<SystemImage>, onIn
             if (profilesError != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(profilesError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    androidx.compose.material3.TextButton(onClick = { onIntent(EmulatorsIntent.RetryProfiles) }) { Text("Retry") }
+                    EnergyGhostButton(onClick = { onIntent(EmulatorsIntent.RetryProfiles) }) { Text("Retry") }
                 }
             } else {
                 Caption("Reading the device shapes the android CLI offers…")
@@ -284,11 +287,12 @@ private fun CreateCard(state: EmulatorsState, installed: List<SystemImage>, onIn
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.profiles.forEach { option ->
-                    FilterChip(
+                    EnergyChip(
                         selected = option == (creating ?: profile),
                         onClick = { profile = option },
+                        hue = EnergyHue.Emerald,
                         label = { Text(profileLabel(option)) },
-                        leadingIcon = { Icon(formFactorIcon(profileFormFactor(option)), null, Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(formFactorIcon(profileFormFactor(option)), null, Modifier.size(16.dp)) },
                         enabled = creating == null,
                     )
                 }
@@ -297,16 +301,18 @@ private fun CreateCard(state: EmulatorsState, installed: List<SystemImage>, onIn
         if (installed.isNotEmpty()) {
             Caption("System image")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+                EnergyChip(
                     selected = selectedImage == null,
                     onClick = { image = null },
+                    hue = EnergyHue.Emerald,
                     label = { Text("Pick for me") },
                     enabled = creating == null,
                 )
                 installed.forEach { item ->
-                    FilterChip(
+                    EnergyChip(
                         selected = selectedImage == item,
                         onClick = { image = item },
+                        hue = EnergyHue.Emerald,
                         label = { Text("${item.osVersionLabel} (${item.apiLabel}) · ${item.services.label} · ${item.abi}") },
                         enabled = creating == null,
                     )
@@ -314,15 +320,19 @@ private fun CreateCard(state: EmulatorsState, installed: List<SystemImage>, onIn
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { profile?.let { onIntent(EmulatorsIntent.Create(it, selectedImage)) } }, enabled = profile != null && creating == null) {
-                Icon(Icons.Filled.Add, null, Modifier.padding(end = 8.dp))
+            EnergyButton(
+                onClick = { profile?.let { onIntent(EmulatorsIntent.Create(it, selectedImage)) } },
+                enabled = profile != null && creating == null,
+                hue = EnergyHue.Emerald,
+            ) {
+                Icon(Icons.Filled.Add, null, Modifier.padding(end = 8.dp).size(18.dp))
                 Text("Create")
             }
             AnimatedVisibility(creating != null, enter = reveal(), exit = conceal()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LoadingIndicator(Modifier.size(24.dp))
+                    EnergyOpenRing(hue = EnergyHue.Emerald, size = 22.dp)
                     Caption("Creating a ${profileLabel(creating.orEmpty()).lowercase()} (may download a system image)…")
-                    androidx.compose.material3.OutlinedButton(onClick = { onIntent(EmulatorsIntent.CancelCreate) }) {
+                    EnergySecondaryButton(onClick = { onIntent(EmulatorsIntent.CancelCreate) }, hue = EnergyHue.Coral) {
                         Text("Cancel")
                     }
                 }
@@ -336,18 +346,22 @@ private fun CreateCard(state: EmulatorsState, installed: List<SystemImage>, onIn
 private fun MessageBanner(message: EmulatorMessage?, onDismiss: () -> Unit) {
     AnimatedVisibility(message != null, enter = reveal(), exit = conceal()) {
         val shown = message ?: return@AnimatedVisibility
-        val colors = MaterialTheme.colorScheme
-        Surface(
-            color = if (shown.isError) colors.errorContainer else colors.secondaryContainer,
-            contentColor = if (shown.isError) colors.onErrorContainer else colors.onSecondaryContainer,
+        val hue = if (shown.isError) EnergyHue.Coral else EnergyHue.Emerald
+        GlassPanel(
             shape = MaterialTheme.shapes.large,
+            hue = hue,
+            glow = { 0.45f },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (shown.isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle, null)
+            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (shown.isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle,
+                    null,
+                    tint = if (shown.isError) MaterialTheme.colorScheme.error else EnergyHue.Emerald.darkInk,
+                )
                 Text(shown.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                 IconTooltip("Dismiss") {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Dismiss") }
+                    EnergyIconButton(onClick = onDismiss, hue = hue) { Icon(Icons.Filled.Close, "Dismiss") }
                 }
             }
         }

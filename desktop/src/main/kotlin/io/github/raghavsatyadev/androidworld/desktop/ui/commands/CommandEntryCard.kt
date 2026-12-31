@@ -20,16 +20,17 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
@@ -64,12 +65,11 @@ internal fun CommandEntryCard(
     onIntent: (CommandBrowserIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    GlassPanel(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        hue = if (open) EnergyHue.Cobalt else null,
+        glow = { if (open) 0.30f else 0f },
     ) {
         Column {
             EntryHeader(entry, open) { onIntent(CommandBrowserIntent.Open(if (open) null else entry.id)) }
@@ -106,19 +106,12 @@ private fun EntryHeader(entry: CommandEntry, open: Boolean, onToggle: () -> Unit
 
 @Composable
 private fun RiskBadge(risk: CommandRisk) {
-    val (label, container, content) = when (risk) {
-        CommandRisk.Read -> Triple("Read", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-        CommandRisk.Reversible -> Triple("Changes", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
-        CommandRisk.Destructive -> Triple("Asks first", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+    val (label, hue) = when (risk) {
+        CommandRisk.Read -> "Read" to EnergyHue.Emerald
+        CommandRisk.Reversible -> "Changes" to EnergyHue.Gold
+        CommandRisk.Destructive -> "Asks first" to EnergyHue.Coral
     }
-    Surface(shape = CircleShape, color = container, contentColor = content) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
+    EnergyBadge(hue = hue) { Text(label) }
 }
 
 @Composable
@@ -159,16 +152,17 @@ private fun CurrentValueRow(current: CurrentValue?, canRead: Boolean, onRefresh:
         Text("Now", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         AnimatedContent(current, Modifier.weight(1f), transitionSpec = fadeThrough(), label = "current") { value ->
             when (value) {
-                CurrentValue.Reading -> LoadingIndicator(Modifier.size(24.dp))
+                CurrentValue.Reading -> EnergyOpenRing(hue = EnergyHue.Cobalt, size = 22.dp)
                 is CurrentValue.Known -> SelectionContainer { Text(value.text, style = MonoCodeStyle) }
                 is CurrentValue.Unknown -> Text(value.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 null -> Text(if (canRead) "Not read yet" else "Fill in the fields to read it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Hint("Read again from the device") {
-            IconButton(
+            EnergyIconButton(
                 onClick = onRefresh,
                 enabled = canRead && current != CurrentValue.Reading,
+                hue = EnergyHue.Cobalt,
             ) { Icon(Icons.Outlined.Refresh, "Read again") }
         }
     }
@@ -177,7 +171,7 @@ private fun CurrentValueRow(current: CurrentValue?, canRead: Boolean, onRefresh:
 /** The exact command line that Run sends, with placeholders for fields still empty. */
 @Composable
 private fun CommandLine(line: String) {
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+    GlassPanel(shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         SelectionContainer {
             Text(
                 "$ adb shell $line",
@@ -191,24 +185,20 @@ private fun CommandLine(line: String) {
 @Composable
 private fun RunRow(entry: CommandEntry, state: CommandBrowserState, run: CommandRun?, onIntent: (CommandBrowserIntent) -> Unit) {
     val running = run?.running == true
+    val runHue = if (entry.risk == CommandRisk.Destructive) EnergyHue.Coral else EnergyHue.Cobalt
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(
+        EnergyButton(
             onClick = { onIntent(CommandBrowserIntent.Run(entry.id)) },
             enabled = state.canRun(entry),
-            colors = if (entry.risk == CommandRisk.Destructive) {
-                ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
-            } else {
-                ButtonDefaults.buttonColors()
-            },
-            shapes = ButtonDefaults.shapes(),
+            hue = runHue,
         ) {
-            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
-            Text("Run", Modifier.padding(start = ButtonDefaults.IconSpacing))
+            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+            Text("Run", Modifier.padding(start = 6.dp))
         }
         AnimatedVisibility(running, enter = reveal(), exit = conceal()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LoadingIndicator(Modifier.size(32.dp))
-                OutlinedButton(onClick = { onIntent(CommandBrowserIntent.Cancel(entry.id)) }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                EnergyOpenRing(hue = runHue, size = 26.dp)
+                EnergySecondaryButton(onClick = { onIntent(CommandBrowserIntent.Cancel(entry.id)) }, hue = EnergyHue.Coral) { Text("Cancel") }
             }
         }
         if (state.serial == null) Text("Pick a device first", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -217,13 +207,17 @@ private fun RunRow(entry: CommandEntry, state: CommandBrowserState, run: Command
 
 @Composable
 private fun RunOutput(run: CommandRun, onClear: () -> Unit) {
-    val containerColor = if (run.failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh
     val statusColor = when {
-        run.failed -> MaterialTheme.colorScheme.onErrorContainer
+        run.failed -> MaterialTheme.colorScheme.error
         run.exitCode == 0 -> LocalSemanticColors.current.emerald.accent
         else -> MaterialTheme.colorScheme.onSurface
     }
-    Surface(shape = MaterialTheme.shapes.medium, color = containerColor, modifier = Modifier.fillMaxWidth()) {
+    GlassPanel(
+        shape = MaterialTheme.shapes.medium,
+        hue = if (run.failed) EnergyHue.Coral else null,
+        glow = { if (run.failed) 0.40f else 0f },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val status = when {
@@ -232,7 +226,7 @@ private fun RunOutput(run: CommandRun, onClear: () -> Unit) {
                     else -> "Done"
                 }
                 Text(status, style = MaterialTheme.typography.labelLarge, color = statusColor, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClear) { Text("Clear") }
+                EnergyGhostButton(onClick = onClear) { Text("Clear") }
             }
             SelectionContainer {
                 Text(

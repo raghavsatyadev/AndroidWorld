@@ -23,17 +23,16 @@ import androidx.compose.material.icons.filled.Shop
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergySegmentedRow
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,18 +85,13 @@ internal fun CatalogFilterBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SingleChoiceSegmentedButtonRow {
-                CatalogStatusFilter.entries.forEachIndexed { index, status ->
-                    SegmentedButton(
-                        selected = statusFilter == status,
-                        onClick = { onStatusFilter(status) },
-                        shape = SegmentedButtonDefaults.itemShape(index, CatalogStatusFilter.entries.size),
-                        icon = {},
-                        label = { Text(status.label) },
-                    )
-                }
-            }
-            OutlinedTextField(
+            EnergySegmentedRow(
+                options = CatalogStatusFilter.entries.map { it.label },
+                selectedIndex = CatalogStatusFilter.entries.indexOf(statusFilter),
+                onSelect = { onStatusFilter(CatalogStatusFilter.entries[it]) },
+                hue = EnergyHue.Emerald,
+            )
+            EnergyTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
@@ -105,13 +99,14 @@ internal fun CatalogFilterBar(
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconTooltip("Clear search") {
-                            IconButton(onClick = { onQuery("") }) {
+                            EnergyIconButton(onClick = { onQuery("") }, hue = EnergyHue.Emerald) {
                                 Icon(Icons.Filled.Close, contentDescription = "Clear")
                             }
                         }
                     }
                 },
-                placeholder = { Text("Search Android version, API (e.g. 38), Wear OS, arm64…") },
+                placeholder = "Search Android version, API (e.g. 38), Wear OS, arm64…",
+                hue = EnergyHue.Emerald,
                 modifier = Modifier.weight(1f),
             )
             CatalogSortButton(sortBy = sortBy, onSortBy = onSortBy)
@@ -134,9 +129,10 @@ internal fun CatalogFilterBar(
                     SystemImageServices.PlayServices -> "Play Services" to Icons.Filled.Extension
                     SystemImageServices.None -> "AOSP only" to Icons.Filled.Android
                 }
-                FilterChip(
+                EnergyChip(
                     selected = serviceFilter == tier,
                     onClick = { onServiceFilter(if (serviceFilter == tier) null else tier) },
+                    hue = EnergyHue.Emerald,
                     leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     label = { Text(shortLabel) },
                 )
@@ -170,7 +166,7 @@ internal fun CatalogFilterBar(
                 )
             }
             if (hasActiveFilters) {
-                TextButton(onClick = onReset) {
+                EnergyGhostButton(onClick = onReset) {
                     Text("Reset")
                 }
             }
@@ -182,7 +178,7 @@ internal fun CatalogFilterBar(
 private fun CatalogSortButton(sortBy: CatalogSort, onSortBy: (CatalogSort) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }) {
+        EnergySecondaryButton(onClick = { expanded = true }, hue = EnergyHue.Emerald) {
             Icon(Icons.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(sortBy.label)
@@ -213,11 +209,16 @@ private fun <T> CatalogDropdownChip(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        FilterChip(
+        EnergyChip(
             selected = selected,
             onClick = { expanded = true },
-            label = { Text(label) },
-            trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            hue = EnergyHue.Emerald,
+            label = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(label)
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            },
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->

@@ -3,13 +3,17 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.controls
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.core.application.display.density.DensityIntent
@@ -121,15 +124,22 @@ private fun <T : Any> CustomValueRow(
     val value = parse(text.trim())
     val apply = { value?.let(onApply); Unit }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            text, { text = it }, label = { Text(label) }, singleLine = true, enabled = enabled,
-            isError = text.isNotBlank() && value == null,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { apply() }),
-            modifier = Modifier.width(240.dp),
+        EnergyTextField(
+            value = text,
+            onValueChange = { text = it },
+            placeholder = label,
+            singleLine = true,
+            enabled = enabled,
+            hue = if (text.isNotBlank() && value == null) EnergyHue.Coral else EnergyHue.Cobalt,
+            modifier = Modifier.width(240.dp).onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
+                    apply()
+                    true
+                } else false
+            },
         )
-        FilledTonalButton(onClick = apply, enabled = enabled && value != null) { Text("Apply") }
-        OutlinedButton(onClick = onReset, enabled = resetEnabled) { Text("Reset") }
+        EnergySecondaryButton(onClick = apply, enabled = enabled && value != null, hue = EnergyHue.Cobalt) { Text("Apply") }
+        EnergyGhostButton(onClick = onReset, enabled = resetEnabled) { Text("Reset") }
     }
 }
 

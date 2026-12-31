@@ -23,13 +23,14 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -281,26 +282,26 @@ fun MirrorScreenContent(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             if (running) {
-                OutlinedButton(onClick = onToggleShare) {
-                    Icon(Icons.Filled.Stop, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                EnergySecondaryButton(onClick = onToggleShare, hue = EnergyHue.Coral) {
+                    Icon(Icons.Filled.Stop, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text("Stop sharing")
                 }
             } else {
-                Button(onClick = onToggleShare) {
-                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                EnergyButton(onClick = onToggleShare, hue = EnergyHue.Aqua) {
+                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text("Share screen")
                 }
             }
             IconTooltip("Back") {
-                FilledTonalIconButton(onClick = { onKey(AndroidKey.BACK) }, enabled = running) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                EnergyIconButton(onClick = { onKey(AndroidKey.BACK) }, enabled = running, hue = EnergyHue.Aqua) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
             }
             IconTooltip("Home") {
-                FilledTonalIconButton(onClick = { onKey(AndroidKey.HOME) }, enabled = running) { Icon(Icons.Filled.Home, "Home") }
+                EnergyIconButton(onClick = { onKey(AndroidKey.HOME) }, enabled = running, hue = EnergyHue.Aqua) { Icon(Icons.Filled.Home, "Home") }
             }
             IconTooltip("Recent apps") {
-                FilledTonalIconButton(onClick = { onKey(AndroidKey.APP_SWITCH) }, enabled = running) { Icon(Icons.Filled.Apps, "Recent apps") }
+                EnergyIconButton(onClick = { onKey(AndroidKey.APP_SWITCH) }, enabled = running, hue = EnergyHue.Aqua) { Icon(Icons.Filled.Apps, "Recent apps") }
             }
             RecordingControlsContent(recordingState, onRecordingIntent)
         }
@@ -312,7 +313,7 @@ fun MirrorScreenContent(
                     Text(headline, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f, fill = false))
                 }
                 if (hasDetails && error != null) {
-                    androidx.compose.material3.TextButton(onClick = { onCopyError(error) }) { Text("Copy details") }
+                    EnergyGhostButton(onClick = { onCopyError(error) }) { Text("Copy details") }
                 }
                 missingTool?.let { HowToInstallLink(it, onCommandCopied = onCommandCopied) }
             }
