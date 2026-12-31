@@ -3,7 +3,7 @@
 
 [versions]
 kotest = "6.3.0"
-ddmlib = "32.7.0-alpha01"
+ddmlib = "32.7.0-alpha02"
 r8 = "9.7.0-alpha04"
 sqlite-jdbc = "3.55.0.0"
 grpc = "1.86.0"
