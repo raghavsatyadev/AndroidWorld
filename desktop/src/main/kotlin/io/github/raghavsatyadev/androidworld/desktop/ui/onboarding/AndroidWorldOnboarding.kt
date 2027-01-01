@@ -32,8 +32,8 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingFlowLabels
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingFlowScaffold
 import io.github.raghavsatyadev.appkit.onboarding.rememberOnboardingFlowState
+import io.github.raghavsatyadev.appkit.energy.EnergyThemeToggleButton
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
-import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import kotlinx.coroutines.Dispatchers
@@ -227,7 +227,12 @@ fun AndroidWorldOnboardingContent(
       ),
     onSkip = onComplete,
     topBarTrailing = {
-      ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeMode)
+      EnergyThemeToggleButton(
+        mode = themeMode,
+        onModeChange = onThemeMode,
+        toLightLabel = "Switch to light theme",
+        toDarkLabel = "Switch to dark theme",
+      )
     },
   )
 }

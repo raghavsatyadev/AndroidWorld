@@ -201,8 +201,8 @@ fun AppShellContent(
             EnergyThemeToggleButton(
               mode = themeMode,
               onModeChange = onThemeMode,
-              toLightLabel = "Switch to light mode",
-              toDarkLabel = "Switch to dark mode",
+              toLightLabel = "Switch to light theme",
+              toDarkLabel = "Switch to dark theme",
             )
           }
           AnimatedVisibility(
