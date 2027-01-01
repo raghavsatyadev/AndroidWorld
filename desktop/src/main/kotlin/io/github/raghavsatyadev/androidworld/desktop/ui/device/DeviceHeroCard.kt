@@ -96,23 +96,13 @@ internal fun ActiveDeviceHeroCard(
       missingAdb -> EnergyHue.Coral
       else -> EnergyHue.Cobalt
     }
-  val auroraTime = remember { mutableFloatStateOf(0f) }
-
   GlassPanel(
     shape = MaterialTheme.shapes.extraLarge,
     hue = heroHue,
-    glow = { if (isOnline) 0.55f else 0.30f },
+    glow = { if (isOnline) 0.50f else 0.28f },
     modifier = Modifier.fillMaxWidth(),
   ) {
-    Box(
-      Modifier.fillMaxWidth()
-        .aurora(
-          hue = { heroHue },
-          shape = AuroraShape.HORIZON,
-          time = auroraTime,
-          gain = { if (isOnline) 0.45f else 0.25f },
-        )
-    ) {
+    Box(Modifier.fillMaxWidth()) {
       Column(
         modifier = Modifier.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
