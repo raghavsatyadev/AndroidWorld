@@ -181,6 +181,7 @@ private fun SqlBox(result: SqlResult?, onIntent: (AppDetailsIntent) -> Unit) {
         onValueChange = { sql = it },
         placeholder = "SQL",
         singleLine = false,
+        minLines = 2,
         maxLines = 4,
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
         hue = EnergyHue.Cobalt,
@@ -351,7 +352,7 @@ private fun CellDialog(initial: CellEdit, onDismiss: () -> Unit, onDone: (CellEd
         ) {
           EnergyCheckbox(
             checked = edit.isNull,
-            onCheckedChange = { edit = edit.copy(isNull = it) },
+            onCheckedChange = null,
             hue = EnergyHue.Cobalt,
           )
           Text("NULL")

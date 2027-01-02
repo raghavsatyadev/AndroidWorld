@@ -1,6 +1,9 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.apps
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -12,8 +15,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.awtTransferable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.application.appdetails.AppDetailsIntent
@@ -33,15 +43,18 @@ import io.github.raghavsatyadev.androidworld.core.domain.appdata.PermissionState
 import io.github.raghavsatyadev.androidworld.desktop.di.AppsModule
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
+import io.github.raghavsatyadev.androidworld.desktop.ui.files.LocalFiles
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.ContainerSwitch
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.sharedContainer
 import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import java.io.File
+import kotlinx.coroutines.launch
 
 private val TWO_PANE_MIN = 840.dp
 private val LIST_PANE_WIDTH = 380.dp
 
-/** List–detail for installed apps. */
+/** List–detail for installed apps, with native APK picker and `.apk` drag-and-drop install. */
 @Composable
 fun AppsScreen(apps: AppsModule) {
   val list by apps.list.state.collectAsState()
@@ -49,6 +62,7 @@ fun AppsScreen(apps: AppsModule) {
   val lifecycle by apps.lifecycle.state.collectAsState()
   val clear by apps.clearData.state.collectAsState()
   val uninstall by apps.uninstall.state.collectAsState()
+  val installingApk by apps.installingApk.collectAsState()
   val actions =
     remember(lifecycle.actionsEnabled, clear.actionEnabled, uninstall.actionEnabled) {
       AppActions(
@@ -68,10 +82,13 @@ fun AppsScreen(apps: AppsModule) {
     actions = actions,
     onListIntent = apps.list::handle,
     onDetailsIntent = apps.details::handle,
+    installingApk = installingApk,
+    onInstallApks = apps::installApks,
   )
 }
 
 /** Stateless installed-apps list-detail workspace. */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun AppsScreenContent(
   list: AppsViewState,
@@ -79,15 +96,57 @@ fun AppsScreenContent(
   actions: AppActions,
   onListIntent: (AppsIntent) -> Unit,
   onDetailsIntent: (AppDetailsIntent) -> Unit,
+  installingApk: Boolean = false,
+  onInstallApks: (List<File>) -> Unit = {},
 ) {
-  BoxWithConstraints(Modifier.fillMaxSize()) {
+  val scope = rememberCoroutineScope()
+  var droppingApk by remember { mutableStateOf(false) }
+  val pickAndInstall: () -> Unit = {
+    scope.launch {
+      val picked = LocalFiles.chooseApks()
+      if (picked.isNotEmpty()) onInstallApks(picked)
+    }
+  }
+  val dropTarget =
+    remember(onInstallApks) {
+      object : DragAndDropTarget {
+        override fun onEntered(event: DragAndDropEvent) {
+          droppingApk = true
+        }
+
+        override fun onExited(event: DragAndDropEvent) {
+          droppingApk = false
+        }
+
+        override fun onEnded(event: DragAndDropEvent) {
+          droppingApk = false
+        }
+
+        override fun onDrop(event: DragAndDropEvent): Boolean {
+          droppingApk = false
+          val apks = LocalFiles.droppedApks(event.awtTransferable)
+          if (apks.isNotEmpty()) onInstallApks(apks)
+          return apks.isNotEmpty()
+        }
+      }
+    }
+  BoxWithConstraints(
+    Modifier.fillMaxSize()
+      .dragAndDropTarget(
+        shouldStartDragAndDrop = { list.hasDevice && !installingApk },
+        target = dropTarget,
+      )
+      .then(if (droppingApk) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
+  ) {
     val twoPane = maxWidth >= TWO_PANE_MIN
     if (twoPane) {
       Row(Modifier.fillMaxSize()) {
         AppListPane(
-          list,
-          onListIntent,
-          Modifier.width(LIST_PANE_WIDTH).fillMaxHeight().padding(top = 8.dp),
+          state = list,
+          onIntent = onListIntent,
+          modifier = Modifier.width(LIST_PANE_WIDTH).fillMaxHeight().padding(top = 8.dp),
+          installingApk = installingApk,
+          onInstallApk = pickAndInstall,
         )
         GlassPanel(
           shape = MaterialTheme.shapes.extraLarge,
@@ -114,7 +173,13 @@ fun AppsScreenContent(
             )
           }
         } else {
-          AppListPane(list, onListIntent, Modifier.fillMaxSize().padding(top = 8.dp))
+          AppListPane(
+            state = list,
+            onIntent = onListIntent,
+            modifier = Modifier.fillMaxSize().padding(top = 8.dp),
+            installingApk = installingApk,
+            onInstallApk = pickAndInstall,
+          )
         }
       }
     }

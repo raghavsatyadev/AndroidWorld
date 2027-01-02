@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +50,6 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.settings.HowToInstallLin
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import io.github.raghavsatyadev.appkit.components.IconTooltip
-import io.github.raghavsatyadev.appkit.energy.AuroraShape
 import io.github.raghavsatyadev.appkit.energy.EnergyBadge
 import io.github.raghavsatyadev.appkit.energy.EnergyButton
 import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
@@ -60,7 +58,6 @@ import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
 import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import io.github.raghavsatyadev.appkit.energy.GlassPanel
-import io.github.raghavsatyadev.appkit.energy.aurora
 
 /** Active device Borealis hero card with aurora, inline spec chips, and primary actions. */
 @OptIn(ExperimentalLayoutApi::class)

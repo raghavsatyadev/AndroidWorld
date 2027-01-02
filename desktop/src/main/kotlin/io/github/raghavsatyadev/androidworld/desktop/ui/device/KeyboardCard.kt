@@ -77,6 +77,7 @@ fun KeyboardCardContent(state: RemoteControlViewState, onIntent: (RemoteControlI
       onValueChange = { text = it },
       placeholder = "Text to send",
       singleLine = false,
+      minLines = 3,
       maxLines = 4,
       hue = EnergyHue.Cobalt,
       modifier =

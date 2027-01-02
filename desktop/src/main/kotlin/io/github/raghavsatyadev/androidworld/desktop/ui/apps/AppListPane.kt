@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,11 +14,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.PushPin
@@ -41,10 +44,12 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.sharedContainer
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.appkit.energy.EnergyChip
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import io.github.raghavsatyadev.appkit.energy.EnergySectionHeader
 import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import io.github.raghavsatyadev.appkit.energy.FourPointSparkIcon
@@ -53,9 +58,19 @@ import io.github.raghavsatyadev.appkit.energy.filamentPill
 
 /** Searchable installed-app list with the app's signature four-colour search pill. */
 @Composable
-fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: Modifier = Modifier) {
+fun AppListPane(
+  state: AppsViewState,
+  onIntent: (AppsIntent) -> Unit,
+  modifier: Modifier = Modifier,
+  installingApk: Boolean = false,
+  onInstallApk: () -> Unit = {},
+) {
   Column(modifier) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).filamentPill(continuous = true)) {
+    Box(
+      Modifier.fillMaxWidth()
+        .padding(horizontal = 16.dp)
+        .filamentPill(continuous = state.query.isNotEmpty())
+    ) {
       EnergyTextField(
         value = state.query,
         onValueChange = { onIntent(AppsIntent.SetQuery(it)) },
@@ -73,29 +88,49 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
         },
         singleLine = true,
         hue = EnergyHue.Cobalt,
+        shape = CircleShape,
+        bordered = false,
       )
     }
     Row(
-      Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+      Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       EnergyChip(
         selected = state.showSystemPackages,
         onClick = { onIntent(AppsIntent.ToggleSystemPackages) },
         hue = EnergyHue.Cobalt,
-        label = { Text("System apps") },
+        label = { Text("System apps", maxLines = 1) },
       )
-      Text(
-        "${state.rows.size} ${if (state.rows.size == 1) "app" else "apps"}",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.weight(1f).padding(start = 12.dp),
-      )
+      EnergySecondaryButton(
+        onClick = onInstallApk,
+        enabled = state.hasDevice && !installingApk,
+        hue = EnergyHue.Cobalt,
+      ) {
+        Icon(Icons.Filled.Upload, null, Modifier.size(16.dp))
+        Text(
+          if (installingApk) "Installing…" else "Install APK…",
+          maxLines = 1,
+          modifier = Modifier.padding(start = 6.dp),
+        )
+      }
+      Spacer(Modifier.weight(1f))
       Hint("Refresh") {
         EnergyIconButton(onClick = { onIntent(AppsIntent.Refresh) }, hue = EnergyHue.Cobalt) {
           Icon(Icons.Filled.Refresh, "Refresh")
         }
       }
+    }
+    if (state.hasDevice && !state.isLoading && state.errorMessage == null && state.rows.isNotEmpty()) {
+      Text(
+        "${state.rows.size} ${if (state.rows.size == 1) "app" else "apps"} · Drop an APK to install",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, bottom = 6.dp),
+      )
     }
     when {
       !state.hasDevice -> EmptyState("Connect a device to see its apps", Icons.Outlined.Apps)
@@ -104,7 +139,29 @@ fun AppListPane(state: AppsViewState, onIntent: (AppsIntent) -> Unit, modifier: 
       state.isLoading && state.rows.isEmpty() -> EmptyState("Reading packages…", loading = true)
       state.isFilteredEmpty -> EmptyState("No app matches “${state.query}”", Icons.Filled.Search)
       state.isGenuinelyEmpty ->
-        EmptyState("No apps installed. Install an APK and it appears here.", Icons.Outlined.Apps)
+        Column(
+          Modifier.fillMaxSize(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.Center,
+        ) {
+          EmptyState(
+            "No apps installed. Install an APK and it appears here.",
+            Icons.Outlined.Apps,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+          )
+          EnergySecondaryButton(
+            onClick = onInstallApk,
+            enabled = !installingApk,
+            hue = EnergyHue.Cobalt,
+            modifier = Modifier.padding(top = 12.dp),
+          ) {
+            Icon(Icons.Filled.Upload, null, Modifier.size(16.dp))
+            Text(
+              if (installingApk) "Installing…" else "Install APK…",
+              modifier = Modifier.padding(start = 6.dp),
+            )
+          }
+        }
       else -> {
         val listState = rememberLazyListState()
         ScrollbarBox(listState, Modifier.fillMaxSize()) { contentModifier ->
@@ -174,7 +231,7 @@ private fun AppRow(row: AppsRow, onIntent: (AppsIntent) -> Unit) {
             Icon(
               Icons.Outlined.BugReport,
               "Debuggable",
-              tint = EnergyHue.Emerald.darkInk,
+              tint = LocalSemanticColors.current.emerald.accent,
               modifier = Modifier.size(18.dp),
             )
           }

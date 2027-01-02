@@ -34,8 +34,6 @@ import io.github.raghavsatyadev.appkit.onboarding.OnboardingFlowScaffold
 import io.github.raghavsatyadev.appkit.onboarding.rememberOnboardingFlowState
 import io.github.raghavsatyadev.appkit.energy.EnergyThemeToggleButton
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

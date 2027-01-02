@@ -280,18 +280,17 @@ private fun QuickLaunchStrip(
   onReplayOnboarding: () -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      EnergySectionHeader(title = "Quick workspace jumps", hue = EnergyHue.Cobalt)
-      EnergyGhostButton(onClick = onReplayOnboarding) {
-        Icon(Icons.Outlined.Checklist, null, Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text("Setup guide")
-      }
-    }
+    EnergySectionHeader(
+      title = "Quick workspace jumps",
+      hue = EnergyHue.Cobalt,
+      trailing = {
+        EnergyGhostButton(onClick = onReplayOnboarding) {
+          Icon(Icons.Outlined.Checklist, null, Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Setup guide")
+        }
+      },
+    )
 
     FlowRow(
       modifier = Modifier.fillMaxWidth(),

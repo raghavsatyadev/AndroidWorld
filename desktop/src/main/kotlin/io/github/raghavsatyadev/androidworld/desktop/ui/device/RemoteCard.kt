@@ -249,81 +249,82 @@ private fun DpadCluster(
 ) {
   ConstraintLayout(modifier = modifier.size(DpadSize)) {
     val (up, left, ok, right, down) = createRefs()
-    IconTooltip(
-      "Up",
-      modifier =
-        Modifier.constrainAs(up) {
-          bottom.linkTo(ok.top, DpadGap)
-          centerHorizontallyTo(ok)
-        },
+    Box(
+      Modifier.constrainAs(up) {
+        bottom.linkTo(ok.top, DpadGap)
+        centerHorizontallyTo(ok)
+      }
     ) {
-      EnergyIconButton(
-        onClick = { onPress(SystemKey.Up) },
-        enabled = enabled,
-        hue = EnergyHue.Cobalt,
-        modifier = Modifier.size(DpadCell),
-      ) {
-        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Up")
+      IconTooltip("Up") {
+        EnergyIconButton(
+          onClick = { onPress(SystemKey.Up) },
+          enabled = enabled,
+          hue = EnergyHue.Cobalt,
+          modifier = Modifier.size(DpadCell),
+        ) {
+          Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Up")
+        }
       }
     }
-    IconTooltip(
-      "Left",
-      modifier =
-        Modifier.constrainAs(left) {
-          end.linkTo(ok.start, DpadGap)
-          centerVerticallyTo(ok)
-        },
+    Box(
+      Modifier.constrainAs(left) {
+        end.linkTo(ok.start, DpadGap)
+        centerVerticallyTo(ok)
+      }
     ) {
-      EnergyIconButton(
-        onClick = { onPress(SystemKey.Left) },
-        enabled = enabled,
-        hue = EnergyHue.Cobalt,
-        modifier = Modifier.size(DpadCell),
-      ) {
-        Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = "Left")
+      IconTooltip("Left") {
+        EnergyIconButton(
+          onClick = { onPress(SystemKey.Left) },
+          enabled = enabled,
+          hue = EnergyHue.Cobalt,
+          modifier = Modifier.size(DpadCell),
+        ) {
+          Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = "Left")
+        }
       }
     }
     Box(Modifier.constrainAs(ok) { centerTo(parent) }.size(DpadCell)) {
       EnergyKey(
-        onClick = { if (enabled) onPress(SystemKey.DpadCenter) },
+        onClick = { onPress(SystemKey.DpadCenter) },
+        enabled = enabled,
         hue = EnergyHue.Cobalt,
         modifier = Modifier.size(DpadCell),
       ) {
         Text("OK", style = MaterialTheme.typography.labelLarge)
       }
     }
-    IconTooltip(
-      "Right",
-      modifier =
-        Modifier.constrainAs(right) {
-          start.linkTo(ok.end, DpadGap)
-          centerVerticallyTo(ok)
-        },
+    Box(
+      Modifier.constrainAs(right) {
+        start.linkTo(ok.end, DpadGap)
+        centerVerticallyTo(ok)
+      }
     ) {
-      EnergyIconButton(
-        onClick = { onPress(SystemKey.Right) },
-        enabled = enabled,
-        hue = EnergyHue.Cobalt,
-        modifier = Modifier.size(DpadCell),
-      ) {
-        Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = "Right")
+      IconTooltip("Right") {
+        EnergyIconButton(
+          onClick = { onPress(SystemKey.Right) },
+          enabled = enabled,
+          hue = EnergyHue.Cobalt,
+          modifier = Modifier.size(DpadCell),
+        ) {
+          Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = "Right")
+        }
       }
     }
-    IconTooltip(
-      "Down",
-      modifier =
-        Modifier.constrainAs(down) {
-          top.linkTo(ok.bottom, DpadGap)
-          centerHorizontallyTo(ok)
-        },
+    Box(
+      Modifier.constrainAs(down) {
+        top.linkTo(ok.bottom, DpadGap)
+        centerHorizontallyTo(ok)
+      }
     ) {
-      EnergyIconButton(
-        onClick = { onPress(SystemKey.Down) },
-        enabled = enabled,
-        hue = EnergyHue.Cobalt,
-        modifier = Modifier.size(DpadCell),
-      ) {
-        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Down")
+      IconTooltip("Down") {
+        EnergyIconButton(
+          onClick = { onPress(SystemKey.Down) },
+          enabled = enabled,
+          hue = EnergyHue.Cobalt,
+          modifier = Modifier.size(DpadCell),
+        ) {
+          Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Down")
+        }
       }
     }
   }

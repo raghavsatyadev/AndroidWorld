@@ -130,21 +130,20 @@ fun InspectorSidePanel(
             modifier = Modifier.weight(0.44f).fillMaxWidth(),
         ) {
             Column(Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    EnergySectionHeader(
-                        title = "Accessibility audit",
-                        hue = if (findings.isEmpty()) EnergyHue.Emerald else EnergyHue.Coral,
-                    )
-                    Text(
-                        text = "${findings.size} ${if (findings.size == 1) "issue" else "issues"}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (findings.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                    )
-                }
+                EnergySectionHeader(
+                    title = "Accessibility audit",
+                    hue = if (findings.isEmpty()) EnergyHue.Emerald else EnergyHue.Coral,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
+                    trailing = {
+                        Text(
+                            text = "${findings.size} ${if (findings.size == 1) "issue" else "issues"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (findings.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    },
+                )
                 if (findings.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                         Text(
@@ -164,16 +163,6 @@ fun InspectorSidePanel(
                         ) {
                             items(findings) { finding ->
                                 val isSelected = finding.node.id == state.selectedNodeId
-                                val rowBg =
-                                    if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh
-                                val primaryInk =
-                                    if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                                    else MaterialTheme.colorScheme.onSurface
-                                val secondaryInk =
-                                    if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-
                                 GlassPanel(
                                     shape = MaterialTheme.shapes.medium,
                                     hue = if (isSelected) EnergyHue.Coral else null,

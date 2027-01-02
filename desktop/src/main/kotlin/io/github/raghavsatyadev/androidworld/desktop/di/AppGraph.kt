@@ -13,6 +13,7 @@ import io.github.raghavsatyadev.androidworld.desktop.persistence.StoreAdapters
 import io.github.raghavsatyadev.androidworld.desktop.platform.DesktopClipboard
 import io.github.raghavsatyadev.androidworld.desktop.platform.DesktopDispatchers
 import io.github.raghavsatyadev.androidworld.desktop.platform.DesktopImageClipboard
+import io.github.raghavsatyadev.androidworld.desktop.resolveAppVersion
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.appdata.AdbAppDatabaseTransfer
 import io.github.raghavsatyadev.androidworld.core.adapters.adb.files.AdbPrivateFileReader
 import io.github.raghavsatyadev.androidworld.core.adapters.emulator.DiscoveryFileEndpointLocator
@@ -112,7 +113,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The app's composition root: the core backend wired for a standalone desktop app (binary adb only,
  * no IDE). Trimmed to the Wave 1 features.
  */
-class AppGraph(val store: AppStore = AppStore(), val version: String = "0.1.0") {
+class AppGraph(val store: AppStore = AppStore(), val version: String = resolveAppVersion()) {
     internal val dispatchers = DesktopDispatchers
     private val rootScope = CoroutineScope(SupervisorJob() + dispatchers.default)
 

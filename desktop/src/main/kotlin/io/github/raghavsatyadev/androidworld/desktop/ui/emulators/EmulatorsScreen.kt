@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.emulators
 
 import androidx.compose.foundation.layout.Box
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.animation.AnimatedVisibility
@@ -158,7 +159,7 @@ private fun EmulatorsOverview(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text("Without a window", style = MaterialTheme.typography.labelLarge)
-                        EnergySwitch(checked = state.headless, onCheckedChange = { onIntent(EmulatorsIntent.SetHeadless(it)) }, hue = EnergyHue.Emerald)
+                        EnergySwitch(checked = state.headless, onCheckedChange = null, hue = EnergyHue.Emerald)
                     }
                     RefreshButton { onIntent(EmulatorsIntent.Refresh) }
                 }
@@ -357,7 +358,7 @@ private fun MessageBanner(message: EmulatorMessage?, onDismiss: () -> Unit) {
                 Icon(
                     if (shown.isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle,
                     null,
-                    tint = if (shown.isError) MaterialTheme.colorScheme.error else EnergyHue.Emerald.darkInk,
+                    tint = if (shown.isError) MaterialTheme.colorScheme.error else LocalSemanticColors.current.emerald.accent,
                 )
                 Text(shown.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                 IconTooltip("Dismiss") {

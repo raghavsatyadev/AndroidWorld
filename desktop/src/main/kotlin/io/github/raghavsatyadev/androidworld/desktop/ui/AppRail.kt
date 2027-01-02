@@ -291,21 +291,40 @@ private fun RailDestinationItem(
 
 @Composable
 private fun RailMoreToolsToggle(expandedRail: Boolean, showMoreTools: Boolean, onToggle: () -> Unit) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val hovered by interactionSource.collectIsHoveredAsState()
+  val focused by interactionSource.collectIsFocusedAsState()
+  val scheme = MaterialTheme.colorScheme
+  val bg =
+    when {
+      focused -> scheme.onSurface.copy(alpha = 0.12f)
+      hovered -> scheme.onSurface.copy(alpha = 0.08f)
+      else -> Color.Transparent
+    }
+  val focusBorder = if (focused) Modifier.border(2.dp, scheme.primary, CircleShape) else Modifier
   val icon = if (showMoreTools) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore
   val label = if (showMoreTools) "Fewer tools" else "More tools"
-  val tint = MaterialTheme.colorScheme.onSurfaceVariant
+  val tint = scheme.onSurfaceVariant
   if (expandedRail) {
     Row(
       modifier =
         Modifier.fillMaxWidth()
           .height(36.dp)
-          .desktopHover(CircleShape)
-          .clickable(onClick = onToggle)
+          .clip(CircleShape)
+          .background(bg, CircleShape)
+          .then(focusBorder)
+          .hoverable(interactionSource)
+          .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            role = Role.Button,
+            onClick = onToggle,
+          )
           .padding(horizontal = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = tint)
+      Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = tint)
       Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
     }
   } else {
@@ -313,12 +332,20 @@ private fun RailMoreToolsToggle(expandedRail: Boolean, showMoreTools: Boolean, o
       modifier =
         Modifier.fillMaxWidth()
           .height(44.dp)
-          .desktopHover(CircleShape)
-          .clickable(onClick = onToggle),
+          .clip(CircleShape)
+          .background(bg, CircleShape)
+          .then(focusBorder)
+          .hoverable(interactionSource)
+          .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            role = Role.Button,
+            onClick = onToggle,
+          ),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center,
     ) {
-      Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = tint)
+      Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = tint)
       Text(
         if (showMoreTools) "Less" else "More",
         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),

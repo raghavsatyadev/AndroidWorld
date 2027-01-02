@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,7 @@ import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import kotlinx.coroutines.launch
 
 private sealed interface NameDialog {
   data object NewFolder : NameDialog
@@ -66,6 +68,7 @@ private sealed interface NameDialog {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FilesToolbar(state: FileBrowserState, onIntent: (FileBrowserIntent) -> Unit) {
+  val scope = rememberCoroutineScope()
   var dialog by remember { mutableStateOf<NameDialog?>(null) }
   val idle = state.idle
   val selection = state.selectedEntries
@@ -93,12 +96,16 @@ internal fun FilesToolbar(state: FileBrowserState, onIntent: (FileBrowserIntent)
     RefreshButton { onIntent(FileBrowserIntent.Refresh) }
     Action("New folder", Icons.Filled.CreateNewFolder, idle) { dialog = NameDialog.NewFolder }
     Action("Push files…", Icons.Filled.Upload, idle) {
-      LocalFiles.chooseFiles().takeIf { it.isNotEmpty() }?.let { onIntent(FileBrowserIntent.Push(it)) }
+      scope.launch {
+        LocalFiles.chooseFiles().takeIf { it.isNotEmpty() }?.let { onIntent(FileBrowserIntent.Push(it)) }
+      }
     }
     if (state.scope == FileScope.Device) {
       Action("Push folder…", Icons.Filled.Upload, idle) {
-        LocalFiles.chooseFolder("Push a folder to the device", null)?.let {
-          onIntent(FileBrowserIntent.Push(listOf(LocalItem(it, isDirectory = true))))
+        scope.launch {
+          LocalFiles.chooseFolder("Push a folder to the device", null)?.let {
+            onIntent(FileBrowserIntent.Push(listOf(LocalItem(it, isDirectory = true))))
+          }
         }
       }
     }
@@ -168,6 +175,7 @@ private fun Action(
 /** Where pulls go, with a picker and a shortcut to open it. */
 @Composable
 internal fun PullFolderRow(state: FileBrowserState, onIntent: (FileBrowserIntent) -> Unit) {
+  val scope = rememberCoroutineScope()
   Row(
     Modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
@@ -184,8 +192,10 @@ internal fun PullFolderRow(state: FileBrowserState, onIntent: (FileBrowserIntent
     )
     EnergyGhostButton(
       onClick = {
-        LocalFiles.chooseFolder("Pull files into", state.pullFolder)?.let {
-          onIntent(FileBrowserIntent.SetPullFolder(it))
+        scope.launch {
+          LocalFiles.chooseFolder("Pull files into", state.pullFolder)?.let {
+            onIntent(FileBrowserIntent.SetPullFolder(it))
+          }
         }
       },
     ) {

@@ -56,7 +56,6 @@ internal fun buildAndroidWorldOnboardingSteps(
 private fun featuresStep() =
   OnboardingStep.WalkthroughStep(
     id = "features",
-    eyebrow = "Welcome",
     title = "Your Android devices, from your desk",
     subtitle = "All of this is included. The next pages set up what it needs.",
     features =
@@ -94,7 +93,6 @@ private fun deviceStep(
   val adb = env.adbFound
   return OnboardingStep.SetupStep(
     id = "adb_device_setup",
-    eyebrow = "Device",
     title = "Connect a device",
     subtitle =
       "On the phone, turn on USB debugging in Developer options and connect the cable. A running " +
@@ -166,7 +164,6 @@ private fun agentStep(
   val mcp = env.mcpStatus
   return OnboardingStep.SetupStep(
     id = "mcp_setup",
-    eyebrow = "Coding agents",
     title = "Let a coding agent use the device",
     subtitle =
       "Skip this if you don't use one. The MCP server runs only on this computer and needs a token.",
@@ -240,7 +237,6 @@ private fun mirrorStep(
   val device = env.onlineDevice
   return OnboardingStep.SetupStep(
     id = "mirror_setup",
-    eyebrow = "Screen",
     title = "Check the screen tools",
     subtitle = "Live mirroring needs scrcpy. Screenshots and the layout tree work without it.",
     items =
@@ -295,7 +291,6 @@ private fun readyStep(env: OnboardingEnvironmentState): OnboardingStep.ReadyStep
   val notChosen = env.deviceBar.bar is DeviceBarPresentation.SelectDevice
   return OnboardingStep.ReadyStep(
     id = "ready",
-    eyebrow = "Summary",
     title =
       when {
         device != null -> "AndroidWorld is ready"

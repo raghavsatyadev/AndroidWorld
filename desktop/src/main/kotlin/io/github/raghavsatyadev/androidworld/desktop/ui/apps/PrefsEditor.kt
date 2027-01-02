@@ -226,6 +226,12 @@ private fun PrefDialog(initial: PrefDraft, onDismiss: () -> Unit, onDone: (PrefD
           onValueChange = { draft = draft.copy(value = it) },
           placeholder = if (draft.type == PrefType.StringSet) "Values, one per line" else "Value",
           singleLine = draft.type != PrefType.StringSet && draft.type != PrefType.Text,
+          minLines =
+            when (draft.type) {
+              PrefType.StringSet -> 3
+              PrefType.Text -> 2
+              else -> 1
+            },
           maxLines = if (draft.type == PrefType.StringSet) 5 else 3,
           hue = EnergyHue.Cobalt,
           modifier = Modifier.fillMaxWidth(),

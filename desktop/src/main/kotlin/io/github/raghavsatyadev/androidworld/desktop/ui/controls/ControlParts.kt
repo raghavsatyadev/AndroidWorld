@@ -91,7 +91,7 @@ internal fun FieldSwitch(
             FieldError(field)
         }
         StableBusySlot(busy = busy, size = 32.dp, indicatorSize = 22.dp) {}
-        EnergySwitch(checked = checked, onCheckedChange = onChange, enabled = interactive, hue = EnergyHue.Cobalt)
+        EnergySwitch(checked = checked, onCheckedChange = null, enabled = interactive, hue = EnergyHue.Cobalt)
     }
 }
 

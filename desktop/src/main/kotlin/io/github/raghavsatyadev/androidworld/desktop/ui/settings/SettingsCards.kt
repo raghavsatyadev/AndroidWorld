@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.androidworld.core.domain.discovery.ToolId
 import io.github.raghavsatyadev.androidworld.core.domain.settings.SettingsState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
+import io.github.raghavsatyadev.androidworld.desktop.ui.files.LocalFiles
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import io.github.raghavsatyadev.appkit.energy.EnergyButton
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
@@ -26,6 +28,7 @@ import io.github.raghavsatyadev.appkit.energy.EnergySwitch
 import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import io.github.raghavsatyadev.appkit.energy.EnergyThemeSwitchRow
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ToolsCardContent(
@@ -37,6 +40,7 @@ internal fun ToolsCardContent(
   onHelpTool: (ToolId) -> Unit,
   onSave: () -> Unit,
 ) {
+  val scope = rememberCoroutineScope()
   SectionCard(title = "Tools and capture", hue = EnergyHue.Violet) {
     Text(
       "Leave a path empty to find it from ANDROID_HOME, the default SDK folder or PATH.",
@@ -44,22 +48,32 @@ internal fun ToolsCardContent(
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     ToolPathFieldContent(
-      ToolId.Adb,
-      "adb path",
-      state.adbPath,
-      onAdbChange,
-      state.adbOutcome,
+      tool = ToolId.Adb,
+      label = "adb path",
+      value = state.adbPath,
+      onValueChange = onAdbChange,
+      outcome = state.adbOutcome,
       validationError = state.adbError,
+      onBrowse = {
+        scope.launch {
+          LocalFiles.chooseSingleFile("Select adb executable", state.adbPath)?.let(onAdbChange)
+        }
+      },
     ) {
       onHelpTool(ToolId.Adb)
     }
     ToolPathFieldContent(
-      ToolId.Scrcpy,
-      "scrcpy path",
-      state.scrcpyPath,
-      onScrcpyChange,
-      state.scrcpyOutcome,
+      tool = ToolId.Scrcpy,
+      label = "scrcpy path",
+      value = state.scrcpyPath,
+      onValueChange = onScrcpyChange,
+      outcome = state.scrcpyOutcome,
       validationError = state.scrcpyError,
+      onBrowse = {
+        scope.launch {
+          LocalFiles.chooseSingleFile("Select scrcpy executable", state.scrcpyPath)?.let(onScrcpyChange)
+        }
+      },
     ) {
       onHelpTool(ToolId.Scrcpy)
     }
@@ -69,14 +83,30 @@ internal fun ToolsCardContent(
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      EnergyTextField(
-        value = state.captureDir,
-        onValueChange = onCaptureDirChange,
-        placeholder = "Screenshot folder",
-        singleLine = true,
-        hue = if (state.captureDirError != null) EnergyHue.Coral else EnergyHue.Violet,
-        modifier = Modifier.fillMaxWidth(),
-      )
+      Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        EnergyTextField(
+          value = state.captureDir,
+          onValueChange = onCaptureDirChange,
+          placeholder = "Screenshot folder",
+          singleLine = true,
+          hue = if (state.captureDirError != null) EnergyHue.Coral else EnergyHue.Violet,
+          modifier = Modifier.weight(1f),
+        )
+        EnergySecondaryButton(
+          onClick = {
+            scope.launch {
+              LocalFiles.chooseFolder("Select screenshot folder", state.captureDir)?.let(onCaptureDirChange)
+            }
+          },
+          hue = EnergyHue.Violet,
+        ) {
+          Text("Browse…")
+        }
+      }
       state.captureDirError?.let {
         Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
       }
@@ -164,6 +194,6 @@ internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> U
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(label, Modifier.weight(1f))
-    EnergySwitch(checked = checked, onCheckedChange = onChange, hue = EnergyHue.Violet)
+    EnergySwitch(checked = checked, onCheckedChange = null, hue = EnergyHue.Violet)
   }
 }

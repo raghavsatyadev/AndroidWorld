@@ -134,7 +134,7 @@ fun LayoutInspectorScreenContent(
                 Text("Highlight issues", style = MaterialTheme.typography.labelLarge)
                 EnergySwitch(
                     checked = state.highlightIssues,
-                    onCheckedChange = onHighlightIssuesChange,
+                    onCheckedChange = null,
                     hue = EnergyHue.Coral,
                 )
             }

@@ -2,6 +2,7 @@ package io.github.raghavsatyadev.androidworld.desktop.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,7 @@ import io.github.raghavsatyadev.androidworld.desktop.di.AppGraph
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,6 +91,7 @@ internal fun ToolPathFieldContent(
   onValueChange: (String) -> Unit,
   outcome: DiscoveryOutcome?,
   validationError: String? = null,
+  onBrowse: (() -> Unit)? = null,
   onHelp: () -> Unit,
 ) {
   val found = (outcome as? DiscoveryOutcome.Found)?.tool
@@ -103,22 +107,33 @@ internal fun ToolPathFieldContent(
       style = MaterialTheme.typography.labelMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    EnergyTextField(
-      value = value,
-      onValueChange = onValueChange,
-      placeholder = placeholder,
-      singleLine = true,
-      hue = if (validationError != null) EnergyHue.Coral else EnergyHue.Violet,
-      trailingIcon = {
-        val helpLabel = "How to install ${tool.name.lowercase()}"
-        IconTooltip(helpLabel) {
-          EnergyIconButton(onClick = onHelp, hue = EnergyHue.Violet) {
-            Icon(Icons.AutoMirrored.Outlined.HelpOutline, helpLabel)
+    Row(
+      Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      EnergyTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = placeholder,
+        singleLine = true,
+        hue = if (validationError != null) EnergyHue.Coral else EnergyHue.Violet,
+        trailingIcon = {
+          val helpLabel = "How to install ${tool.name.lowercase()}"
+          IconTooltip(helpLabel) {
+            EnergyIconButton(onClick = onHelp, hue = EnergyHue.Violet) {
+              Icon(Icons.AutoMirrored.Outlined.HelpOutline, helpLabel)
+            }
           }
+        },
+        modifier = Modifier.weight(1f),
+      )
+      if (onBrowse != null) {
+        EnergySecondaryButton(onClick = onBrowse, hue = EnergyHue.Violet) {
+          Text("Browse…")
         }
-      },
-      modifier = Modifier.fillMaxWidth(),
-    )
+      }
+    }
     Text(
       status,
       style = MaterialTheme.typography.labelSmall,

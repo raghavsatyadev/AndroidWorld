@@ -240,12 +240,7 @@ private fun PermissionRow(
         if (p.mutable) {
           EnergySwitch(
             checked = granted,
-            onCheckedChange = { grant ->
-              onIntent(
-                if (grant) AppDetailsIntent.GrantPermission(p.name)
-                else AppDetailsIntent.RevokePermission(p.name)
-              )
-            },
+            onCheckedChange = null,
             enabled = !anyBusy,
             hue = EnergyHue.Emerald,
           )

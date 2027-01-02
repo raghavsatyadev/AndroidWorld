@@ -41,7 +41,7 @@
       target: "AndroidWorld"
   visual_expectations:
     - "A left navigation rail shows the items Home, Screen, Apps, Logcat, a More (or Less) toggle, and Settings at the bottom"
-    - "A top header shows the current area title, a device picker (a device name, 'No device connected', 'Looking for devices…' or 'Select a device'), a theme toggle and a settings gear icon"
+    - "A top header shows the current area title, a device picker (a device name, 'No device connected', 'Looking for devices…' or 'Select a device') and a theme toggle"
     - "The content area is fully drawn with cards or lists, not a blank surface"
   forbidden_visuals:
     - "Blank white or black window after launch"
@@ -70,12 +70,12 @@
       note: "Dismiss the first-run diagnostics consent dialog if present (declines, captures nothing)"
     - action: click_text
       target: "Settings"
-      note: "Target the rail item or header gear, not the System area's 'Settings' tab"
+      note: "Target the rail item, not the System area's 'Settings' tab"
     - action: wait
       value: "2"
     - action: click_text
-      target: "Re-run Setup Guide"
-      note: "In the 'Setup & Onboarding' card, below the fold at 1280x840: driver must scroll it into view"
+      target: "Re-run setup guide"
+      note: "In the 'Setup & onboarding' card, below the fold at 1280x840: driver must scroll it into view"
     - action: wait
       value: "3"
     - action: click_text
@@ -87,7 +87,7 @@
       target: "AndroidWorld"
   visual_expectations:
     - "The Settings page shows the 'MCP server' card followed by 'Tools and capture' with 'adb path' and 'scrcpy path' fields"
-    - "The header keeps a single light/dark theme toggle and a highlighted settings gear"
+    - "The header keeps a single light/dark theme toggle"
     - "The setup guide opens on 'Your Android devices, from your desk' (a feature list, nothing to pick) with Skip and Continue controls"
     - "After Skip the Home page and navigation rail are shown again"
   forbidden_visuals:
@@ -117,7 +117,7 @@
       note: "Dismiss the first-run diagnostics consent dialog if present (declines, captures nothing)"
     - action: click_text
       target: "Settings"
-      note: "Target the rail item or header gear, not the System area's 'Settings' tab"
+      note: "Target the rail item, not the System area's 'Settings' tab"
     - action: wait
       value: "3"
       note: "MCP card is at the top of Settings. 'Support & Diagnostics' / 'Diagnostics & Logs' is further down and needs driver scroll support to inspect"

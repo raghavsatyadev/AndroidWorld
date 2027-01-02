@@ -40,6 +40,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.EmptyState
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.ScrollbarBox
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.desktopHover
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import io.github.raghavsatyadev.appkit.energy.EnergyButton
 import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
@@ -223,7 +224,8 @@ internal fun EditorBar(
           },
         style = MaterialTheme.typography.labelMedium,
         color =
-          if (dirty) EnergyHue.Gold.darkInk else MaterialTheme.colorScheme.onSurfaceVariant,
+          if (dirty) LocalSemanticColors.current.amber.accent
+          else MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
     extra()

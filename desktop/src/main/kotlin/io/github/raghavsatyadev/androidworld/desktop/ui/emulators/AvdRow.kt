@@ -47,6 +47,7 @@ import io.github.raghavsatyadev.androidworld.core.domain.emulator.Avd
 import io.github.raghavsatyadev.androidworld.core.domain.emulator.FormFactor
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.fadeThrough
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.appkit.energy.EnergyButton
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
@@ -101,7 +102,7 @@ internal fun AvdRow(
             formFactorIcon(avd.formFactor),
             avd.formFactor?.label,
             tint =
-              if (avd.running) EnergyHue.Emerald.darkInk
+              if (avd.running) LocalSemanticColors.current.emerald.accent
               else MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }

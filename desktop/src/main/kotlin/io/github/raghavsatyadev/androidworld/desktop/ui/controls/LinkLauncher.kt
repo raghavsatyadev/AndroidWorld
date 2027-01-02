@@ -166,7 +166,7 @@ private fun LinkForm(state: DeepLinkLauncherState, onIntent: (DeepLinkLauncherIn
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            EnergyCheckbox(checked = state.coldStart, onCheckedChange = { onIntent(DeepLinkLauncherIntent.SetColdStart(it)) }, hue = EnergyHue.Cobalt)
+            EnergyCheckbox(checked = state.coldStart, onCheckedChange = null, hue = EnergyHue.Cobalt)
             Text("Cold start (stop the app first)")
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {

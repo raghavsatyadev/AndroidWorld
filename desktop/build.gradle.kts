@@ -56,6 +56,35 @@ tasks.test {
 
 val isDevVariant = providers.gradleProperty("appVariant").orNull.equals("dev", ignoreCase = true)
 
+val generateBuildInfo by tasks.registering {
+    val versionProp = providers.gradleProperty("appVersion")
+    val outDir = layout.buildDirectory.dir("generated/source/buildInfo/main/kotlin")
+    inputs.property("appVersion", versionProp)
+    outputs.dir(outDir)
+    doLast {
+        val pkgDir = outDir.get().dir("io/github/raghavsatyadev/androidworld/desktop").asFile
+        pkgDir.mkdirs()
+        val escaped = versionProp.get().replace("\\", "\\\\").replace("\"", "\\\"")
+        pkgDir.resolve("BuildInfo.kt").writeText(
+            """
+            package io.github.raghavsatyadev.androidworld.desktop
+
+            internal object BuildInfo {
+                const val APP_VERSION: String = "$escaped"
+            }
+
+            /** Installed jpackage version when packaged, falling back to `gradle.properties` `appVersion`. */
+            fun resolveAppVersion(): String =
+                System.getProperty("jpackage.app-version")?.takeIf { it.isNotBlank() } ?: BuildInfo.APP_VERSION
+            """.trimIndent() + "\n"
+        )
+    }
+}
+
+kotlin.sourceSets.named("main") {
+    kotlin.srcDir(generateBuildInfo)
+}
+
 compose.desktop {
     application {
         mainClass = "io.github.raghavsatyadev.androidworld.desktop.MainKt"

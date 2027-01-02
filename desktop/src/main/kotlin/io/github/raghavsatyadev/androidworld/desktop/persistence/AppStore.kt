@@ -3,6 +3,7 @@ package io.github.raghavsatyadev.androidworld.desktop.persistence
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -133,27 +134,64 @@ class AppStore(private val file: Path = defaultFile()) {
     runCatching {
       val backup = file.resolveSibling("${file.fileName}.corrupt-${System.currentTimeMillis()}")
       Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING)
+      enforceOwnerOnlyFile(backup)
     }
     return StoredState()
   }
 
   private fun saveOrThrow(value: StoredState) {
-    Files.createDirectories(file.parent)
+    val parent = file.parent
+    if (parent != null) {
+      val existed = Files.exists(parent)
+      Files.createDirectories(parent)
+      if (!existed || parent == appDirectory()) {
+        enforceOwnerOnlyDirectory(parent)
+      }
+    }
     if (needsPreSaveBackup && Files.exists(file)) {
       val backup = file.resolveSibling("${file.fileName}.bak-${System.currentTimeMillis()}")
       Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING)
+      enforceOwnerOnlyFile(backup)
       needsPreSaveBackup = false
     }
     val tmp = file.resolveSibling("${file.fileName}.tmp")
+    createOwnerOnlyEmptyFile(tmp)
     Files.writeString(tmp, json.encodeToString(StoredState.serializer(), value))
+    enforceOwnerOnlyFile(tmp)
     try {
       Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     } catch (_: Exception) {
       Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
     }
+    enforceOwnerOnlyFile(file)
   }
 
   companion object {
+    private val OWNER_ONLY_FILE_PERMS = PosixFilePermissions.fromString("rw-------")
+    private val OWNER_ONLY_DIR_PERMS = PosixFilePermissions.fromString("rwx------")
+
+    private fun supportsPosix(path: Path): Boolean =
+      "posix" in path.fileSystem.supportedFileAttributeViews()
+
+    internal fun enforceOwnerOnlyFile(path: Path) {
+      if (supportsPosix(path) && Files.exists(path)) {
+        runCatching { Files.setPosixFilePermissions(path, OWNER_ONLY_FILE_PERMS) }
+      }
+    }
+
+    internal fun enforceOwnerOnlyDirectory(path: Path) {
+      if (supportsPosix(path) && Files.exists(path)) {
+        runCatching { Files.setPosixFilePermissions(path, OWNER_ONLY_DIR_PERMS) }
+      }
+    }
+
+    private fun createOwnerOnlyEmptyFile(path: Path) {
+      runCatching { Files.deleteIfExists(path) }
+      if (supportsPosix(path)) {
+        Files.createFile(path, PosixFilePermissions.asFileAttribute(OWNER_ONLY_FILE_PERMS))
+      }
+    }
+
     fun appDirectory(): Path = Path.of(System.getProperty("user.home"), ".androidworld")
 
     fun defaultFile(): Path = appDirectory().resolve("state.json")

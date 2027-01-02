@@ -47,6 +47,7 @@ import io.github.raghavsatyadev.androidworld.core.application.sdk.ImageTaskKind
 import io.github.raghavsatyadev.androidworld.core.application.sdk.SystemImagesState
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImage
 import io.github.raghavsatyadev.androidworld.core.domain.sdk.SystemImageServices
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.motion.conceal
@@ -289,7 +290,7 @@ internal fun ImageMessageBanner(message: ImageMessage?, onDismiss: () -> Unit) {
                 Icon(
                     if (shown.isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle,
                     null,
-                    tint = if (shown.isError) MaterialTheme.colorScheme.error else EnergyHue.Emerald.darkInk,
+                    tint = if (shown.isError) MaterialTheme.colorScheme.error else LocalSemanticColors.current.emerald.accent,
                 )
                 Text(shown.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                 IconTooltip("Dismiss") {

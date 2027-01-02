@@ -175,6 +175,7 @@ internal fun ValueEditDialog(
           onValueChange = { if (lockReason == null) value = it },
           placeholder = "Value",
           singleLine = false,
+          minLines = 3,
           maxLines = 6,
           enabled = lockReason == null,
           textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),

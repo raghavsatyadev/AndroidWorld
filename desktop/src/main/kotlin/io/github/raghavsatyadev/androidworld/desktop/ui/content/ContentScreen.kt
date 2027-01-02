@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,10 +65,13 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.components.StableBusySlo
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.Caption
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.ChoiceGroup
 import io.github.raghavsatyadev.androidworld.desktop.ui.controls.RefreshButton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 fun ContentScreen(module: ContentModule) {
     val state by module.viewer.state.collectAsState()
+    val scope = rememberCoroutineScope()
     var exported by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.table, state.serial) { exported = null }
     ContentScreenContent(
@@ -75,8 +79,17 @@ fun ContentScreen(module: ContentModule) {
         exported = exported,
         onIntent = module.viewer::handle,
         onExport = {
-            exported = runCatching { saveCsvWithDialog(state.csvFileName(), state.csv())?.let { "Saved ${it.absolutePath}" } }
-                .getOrElse { "Couldn't save: ${it.message}" }
+            val fileName = state.csvFileName()
+            val csvData = state.csv()
+            scope.launch {
+                exported = try {
+                    saveCsvWithDialog(fileName, csvData)?.let { "Saved ${it.absolutePath}" }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    "Couldn't save: ${e.message}"
+                }
+            }
         },
     )
 }

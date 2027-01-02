@@ -328,7 +328,7 @@ private fun CatalogHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("All ABIs", style = MaterialTheme.typography.labelLarge)
-                EnergySwitch(checked = showAllAbis, onCheckedChange = onToggleAllAbis, hue = EnergyHue.Emerald)
+                EnergySwitch(checked = showAllAbis, onCheckedChange = null, hue = EnergyHue.Emerald)
             }
             RefreshButton(onClick = onRefresh)
         }

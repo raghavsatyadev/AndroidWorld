@@ -33,7 +33,6 @@ import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsHost
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 import io.github.raghavsatyadev.appkit.theme.ThemeRevealHost
 import java.io.File
-import java.awt.SystemTray
 import java.lang.management.ManagementFactory
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.Dispatchers
@@ -60,18 +59,19 @@ fun main(args: Array<String>) {
     val showRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     if (!singleInstance.acquire(headless = false, onShow = { _ -> showRequests.tryEmit(Unit) })) return
 
+    val appVersion = resolveAppVersion()
     // Opt-in only: nothing is captured or written until the user agrees.
     DiagnosticsManager.initialize(
         DiagnosticsConfig(
             appName = "AndroidWorld",
-            appVersion = System.getProperty("jpackage.app-version") ?: "development build",
+            appVersion = appVersion,
             githubRepo = SOURCE_CODE_URL,
         ),
         DesktopDiagnosticsPlatform("androidworld"),
     )
 
     application {
-        val graph = remember { AppGraph() }
+        val graph = remember { AppGraph(version = appVersion) }
         val appScope = rememberCoroutineScope()
         val mcpStatus by graph.mcp.status.collectAsState()
         val recordingState by graph.recording.state.collectAsState()
@@ -80,7 +80,6 @@ fun main(args: Array<String>) {
             recordingState.presentationState is RecordingPresentationState.Stopping ||
             recordingState.presentationState is RecordingPresentationState.Pulling ||
             graph.recordingSessionManager.hasActiveRecording()
-        val traySupported = remember { runCatching { SystemTray.isSupported() }.getOrDefault(false) }
         var trayAdded by remember { mutableStateOf(false) }
         val appIcon = painterResource("app_icon.png")
         var themeMode by remember { mutableStateOf(graph.store.savedThemeMode()) }
@@ -134,7 +133,7 @@ fun main(args: Array<String>) {
 
         Window(
             onCloseRequest = {
-                if (traySupported && trayAdded) {
+                if (trayAdded) {
                     windowVisible = false
                 } else {
                     quitApp()

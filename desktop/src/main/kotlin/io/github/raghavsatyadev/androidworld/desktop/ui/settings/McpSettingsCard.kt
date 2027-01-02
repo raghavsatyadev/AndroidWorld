@@ -31,6 +31,7 @@ import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewFixtures
 import io.github.raghavsatyadev.androidworld.desktop.ui.PreviewSurface
 import io.github.raghavsatyadev.androidworld.desktop.ui.components.SectionCard
 import io.github.raghavsatyadev.androidworld.desktop.ui.theme.AppMonoFontFamily
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
@@ -87,7 +88,7 @@ fun McpSettingsCardContent(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Icon(Icons.Filled.Link, null, Modifier.size(18.dp), tint = EnergyHue.Emerald.darkInk)
+          Icon(Icons.Filled.Link, null, Modifier.size(18.dp), tint = LocalSemanticColors.current.emerald.accent)
           Text(
             status.url.orEmpty(),
             style =

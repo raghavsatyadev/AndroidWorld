@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.androidworld.desktop.ui.logcat
 
+import io.github.raghavsatyadev.androidworld.desktop.ui.theme.LocalSemanticColors
 import io.github.raghavsatyadev.appkit.components.IconTooltip
 
 import androidx.compose.foundation.HorizontalScrollbar
@@ -394,12 +395,12 @@ private fun Toolbar(
             val pauseLabel = if (paused) "Resume" else "Pause"
             IconTooltip(pauseLabel) {
                 EnergyIconButton(onClick = { onIntent(LogcatControlsIntent.TogglePause) }, hue = if (paused) EnergyHue.Gold else EnergyHue.Cobalt) {
-                    Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, pauseLabel, tint = if (paused) EnergyHue.Gold.darkInk else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, pauseLabel, tint = if (paused) LocalSemanticColors.current.amber.accent else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconTooltip("Follow") {
                 EnergyIconButton(onClick = { onIntent(LogcatControlsIntent.ToggleFollow) }, hue = if (follow) EnergyHue.Emerald else EnergyHue.Cobalt) {
-                    Icon(Icons.Filled.VerticalAlignBottom, "Follow", tint = if (follow) EnergyHue.Emerald.darkInk else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Filled.VerticalAlignBottom, "Follow", tint = if (follow) LocalSemanticColors.current.emerald.accent else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (unseen > 0) EnergyBadge(hue = EnergyHue.Gold) { Text("$unseen new") }
